@@ -1,0 +1,153 @@
+// Settings, accessibility, control layout editor, gamepad, haptics, full map, career stats, save codes, mid-contract resume
+'use strict';
+(function () {
+  const G = HP.game, F = HP.fx, I = HP.input, U = HP.ui, R = HP.render, AU = HP.audio;
+  const DEF = { vMaster: 1, vMusic: 1, vSfx: 1, vVoice: 1, shake: 1, flash: 1, hudScale: 1, btnAlpha: 1, dmgNum: true, aim: 1, lefty: false, fps: 60, quality: 'high', haptics: true, cb: 'off', text: 1, subs: true, layout: null };
+  const O = HP.opt = Object.assign({}, DEF, HP.load('opt', {}));
+  const saveOpt = () => HP.save('opt', O);
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
+
+  // ---------- styles + screens ----------
+  document.head.appendChild(el('style', null, `
+  .scr-x{align-items:stretch;justify-content:flex-start;text-align:left;background:rgba(3,5,8,.94);touch-action:pan-y}.scr-x *{touch-action:pan-y}
+  .ox-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.ox-top button{padding:8px 14px;min-height:38px;font-size:11px}
+  .ox-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 26px}
+  .ox-h{font-size:10px;letter-spacing:.3em;font-weight:800;color:#ffcf70;margin:12px 0 4px;grid-column:1/-1}
+  .ox-r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#c9d1db;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);min-height:40px}
+  .ox-r input[type=range]{width:46%;accent-color:#58ff86;touch-action:none}.ox-r button{padding:6px 12px;min-height:34px;font-size:10.5px}.ox-r span.v{color:#7c8794;font-size:10px;min-width:34px;text-align:right}
+  #lay-stage{position:fixed;inset:0;touch-action:none}#lay-stage .lb{position:absolute;border:1.6px solid rgba(255,255,255,.6);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:rgba(255,255,255,.08);touch-action:none;transform:translate(-50%,-50%)}
+  #lay-stage .lb.sel{border-color:#58ff86;color:#58ff86;background:rgba(88,255,134,.14)}
+  #lay-bar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:2;background:rgba(3,5,8,.8);padding:6px 8px;border:1px solid rgba(255,255,255,.16)}#lay-bar button{padding:6px 10px;min-height:34px;font-size:10px}
+  #map-cv{max-width:100%;max-height:calc(100vh - 110px);align-self:center;image-rendering:pixelated;border:1px solid rgba(255,255,255,.14)}
+  .cr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.cr-c{border:1px solid rgba(255,255,255,.14);padding:8px 10px;background:rgba(255,255,255,.03)}.cr-c b{display:block;font-size:20px;letter-spacing:.04em}.cr-c em{font-style:normal;font-size:9.5px;letter-spacing:.2em;color:#7c8794;text-transform:uppercase}
+  #hp-sub{position:fixed;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 64px));transform:translateX(-50%);max-width:min(560px,74vw);z-index:6;background:rgba(3,5,8,.72);border-left:3px solid #ffcf70;padding:7px 12px;font-size:13px;line-height:1.4;color:#e9edf2;display:none;pointer-events:none;text-align:left}#hp-sub b{color:#ffcf70;font-size:10px;letter-spacing:.22em;display:block}
+  #code-ta{width:100%;height:90px;background:#0b0f14;color:#b9c2cd;border:1px solid rgba(255,255,255,.2);font:11px monospace;padding:6px;-webkit-user-select:text;user-select:text}
+  `));
+  const mk = (id, html) => { const d = el('div', { id: 'scr-' + id, class: 'screen scr-x' }, html); document.body.insertBefore(d, $('rot')); return d; };
+  mk('opts', `<div class="ox-top"><div><div class="kicker">SETTINGS</div></div><div class="row" style="margin:0"><button data-go="layout">Edit controls</button><button data-go="career">Career</button><button class="primary" data-go="back">Done</button></div></div><div class="ox-grid" id="ox-body"></div>`);
+  mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button></div><div id="lay-stage"></div><div class="small" style="position:fixed;left:0;right:0;bottom:8px;text-align:center;pointer-events:none">Drag a button to move it. Tap one, then Smaller or Bigger.</div>`).style.background = 'rgba(3,5,8,.6)';
+  mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv"></canvas>`);
+  mk('career', `<div class="ox-top"><div><div class="kicker">CAREER</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
+  document.body.appendChild(el('div', { id: 'hp-sub' }));
+  // entry points on the existing screens
+  { const t = document.querySelectorAll('#scr-title .row')[2]; if (t) { t.appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); }
+    const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); }
+    const tr = document.querySelector('#scr-title .row'); if (tr) { const b = el('button', { 'data-go': 'continue', id: 'tt-cont', style: 'display:none;border-color:#58ff86;color:#58ff86' }, 'Resume contract'); tr.insertBefore(b, tr.children[1] || null); } }
+
+  // ---------- apply ----------
+  const svg = el('div', { style: 'position:absolute;width:0;height:0;overflow:hidden' }, `<svg xmlns="http://www.w3.org/2000/svg"><defs>
+    <filter id="cb-deut" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0.35 0.65 0 0 0  -0.7 0.7 1 0 0  0 0 0 1 0"/></filter>
+    <filter id="cb-prot" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.6 0.4 0 0 0  0 1 0 0 0  0.7 -0.7 1 0 0  0 0 0 1 0"/></filter>
+    <filter id="cb-trit" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0.3 0 0  0 1 0.3 0 0  0 0 0.6 0 0  0 0 0 1 0"/></filter></defs></svg>`);
+  document.body.appendChild(svg);
+  HP.applyOpt = () => {
+    AU.applyVol && AU.applyVol(); I.lefty = !!O.lefty; I.custom = O.layout; I.btnAlpha = O.btnAlpha; R.quality = O.quality !== 'low';
+    const cv = $('game'); if (cv) cv.style.filter = O.cb === 'off' ? '' : `url(#cb-${O.cb})`;
+    document.documentElement.style.setProperty('--tz', O.text); for (const s of document.querySelectorAll('.screen')) s.style.zoom = O.text === 1 ? '' : O.text;
+    if (R.resize && $('game') && R.w) R.resize();
+  };
+  // HUD scale rides on the layout scale every screen already uses
+  { const lay0 = I.layout; I.layout = (w, h, sc) => lay0(w, h, sc * (O.hudScale || 1)); }
+  { const sh0 = F.addShake; F.addShake = a => sh0(a * O.shake); const up0 = F.update; F.update = (dt, rdt) => { if (F.flash > O.flash) F.flash = O.flash; up0(dt, rdt); };
+    const tx0 = F.text; F.text = (x, y, s, col, lvl, big) => { if (!O.dmgNum && /^\d+!?$/.test(String(s))) return; tx0(x, y, s, col, lvl, big); };
+    const pl0 = AU.play; AU.play = function (id, x, y, v, r) { if (typeof id === 'string' && id.indexOf('vo_') === 0) v = (v == null ? 1 : v) * O.vVoice / Math.max(.05, O.vSfx); return pl0.call(AU, id, x, y, v, r); }; }
+  // haptics
+  HP.buzz = (ms) => { if (!O.haptics) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
+  { const PP = HP.Player.prototype, EP = HP.Enemy.prototype;
+    const h0 = PP.hit; PP.hit = function (b, hx, hy) { const hp = this.hp; h0.call(this, b, hx, hy); if (this.hp < hp) HP.buzz(45); };
+    const hm0 = PP.hurtMelee; PP.hurtMelee = function (d, a) { const hp = this.hp; hm0.call(this, d, a); if (this.hp < hp) HP.buzz(70); };
+    const k0 = EP.kill; EP.kill = function (o) { const was = this.dead; k0.call(this, o); if (!was && this.dead) { HP.buzz(o && o.head ? [18, 30, 18] : 22); const C = HP.career(); C.kills++; if (o && o.head) C.heads++; if (o && o.takedown) C.takedowns++; const w = G.player && G.player.w; if (w && !(o && o.takedown)) C.wk[w.name] = (C.wk[w.name] || 0) + 1; } };
+    const f0 = G.fire; G.fire = (owner, w, x, y, a, m) => { f0(owner, w, x, y, a, m); if (owner === G.player) HP.buzz(w.kind === 'shotgun' ? 26 : w.suppressed ? 6 : 12); }; }
+  // aim assist strength: 0 = you turn him yourself, 2 = generous
+  { const PP = HP.Player.prototype, pt0 = PP.pickTarget; PP.pickTarget = function (L) { if (O.aim <= 0 && !(I.mode === 'twin' && I.aim.active)) { const t = pt0.call(this, L); if (!t) return null; const a = Math.atan2(t.y - this.y, t.x - this.x); return Math.abs(HP.angDiff(this.ang, a)) < .22 ? t : null; } return pt0.call(this, L); }; }
+
+  // ---------- settings screen ----------
+  const ROWS = [
+    ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
+    ['h', 'CONTROLS'], ['c', 'mode', 'Fire control', [['hold', 'Fire button'], ['twin', 'Twin-stick']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
+    ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
+  ];
+  function drawOpts() {
+    const b = $('ox-body'); b.innerHTML = '';
+    for (const r of ROWS) {
+      if (r[0] === 'h') { b.appendChild(el('div', { class: 'ox-h' }, r[1])); continue; }
+      const row = el('div', { class: 'ox-r' }, `<span>${r[2]}</span>`);
+      if (r[0] === 's') { const inp = el('input', { type: 'range', min: r[3], max: r[4], step: .05, value: O[r[1]] }), v = el('span', { class: 'v' }, Math.round(O[r[1]] * 100) + '%'); inp.addEventListener('input', () => { O[r[1]] = +inp.value; v.textContent = Math.round(O[r[1]] * 100) + '%'; saveOpt(); if (r[1] !== 'text') HP.applyOpt(); }); inp.addEventListener('change', () => HP.applyOpt()); row.appendChild(inp); row.appendChild(v); }
+      else if (r[0] === 't') { const bt = el('button', O[r[1]] ? { class: 'sel' } : {}, O[r[1]] ? 'On' : 'Off'); bt.addEventListener('click', () => { O[r[1]] = !O[r[1]]; saveOpt(); HP.applyOpt(); drawOpts(); }); row.appendChild(bt); }
+      else { const cur = r[1] === 'mode' ? (I.mode === 'twin' ? 'twin' : 'hold') : O[r[1]], i = Math.max(0, r[3].findIndex(q => q[0] === cur)), bt = el('button', {}, r[3][i][1]); bt.addEventListener('click', () => { const n = r[3][(i + 1) % r[3].length][0]; if (r[1] === 'mode') { I.setMode(n); U.modeButtons && U.modeButtons(); } else O[r[1]] = n; saveOpt(); HP.applyOpt(); drawOpts(); }); row.appendChild(bt); }
+      b.appendChild(row);
+    }
+  }
+  // ---------- control layout editor ----------
+  let laySel = null;
+  function drawLayout() {
+    const st = $('lay-stage'); st.innerHTML = ''; const s = I.uiScale || 1, W = innerWidth, H = innerHeight;
+    for (const b of I.buttons) {
+      const q = (O.layout && O.layout[b.id]) || b, d = el('div', { class: 'lb' + (laySel === b.id ? ' sel' : '') }, b.label);
+      const x = O.lefty ? q.rx * s : W - q.rx * s, y = H - q.ry * s; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.width = d.style.height = q.r * 2 * s + 'px';
+      let drag = null;
+      d.addEventListener('pointerdown', e => { laySel = b.id; drag = { x: e.clientX, y: e.clientY, rx: q.rx, ry: q.ry }; d.setPointerCapture(e.pointerId); for (const o of st.children) o.classList.toggle('sel', o === d); e.preventDefault(); });
+      d.addEventListener('pointermove', e => { if (!drag) return; const L = O.layout = O.layout || {}; const c = L[b.id] = L[b.id] || { rx: b.rx, ry: b.ry, r: b.r }; const dx = (e.clientX - drag.x) / s, dy = (e.clientY - drag.y) / s; c.rx = HP.clamp(drag.rx + (O.lefty ? dx : -dx), c.r, W / s - c.r); c.ry = HP.clamp(drag.ry - dy, c.r, H / s - c.r); d.style.left = (O.lefty ? c.rx * s : W - c.rx * s) + 'px'; d.style.top = (H - c.ry * s) + 'px'; });
+      const end = () => { if (drag) { drag = null; saveOpt(); HP.applyOpt(); } }; d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
+      st.appendChild(d);
+    }
+  }
+  // ---------- gamepad ----------
+  const GP = { 0: 'action', 1: 'roll', 2: 'reload', 3: 'swap', 4: 'cover', 5: 'melee', 6: 'util', 7: 'fire', 8: 'utilsel', 9: 'pause', 10: 'sprint', 11: 'focus', 12: 'nv', 13: 'stance', 14: 'torch', 15: 'laser' }, gpHeld = {};
+  { const up0 = I.update; I.update = dt => {
+      up0(dt); let pad = null; try { for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) if (g && g.connected) { pad = g; break; } } catch (e) { }
+      if (!pad) { if (I.padOn) { I.padOn = false; I.move.x = I.move.y = I.move.mag = 0; I.aim.active = false; } return; }
+      const dz = v => Math.abs(v) < .18 ? 0 : v, lx = dz(pad.axes[0] || 0), ly = dz(pad.axes[1] || 0), rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0), lm = Math.min(1, Math.hypot(lx, ly)), rm = Math.min(1, Math.hypot(rx, ry));
+      if (lm > 0 || I.padMove) { I.move.x = lx; I.move.y = ly; I.move.mag = lm; I.padMove = lm > 0; I.padOn = true; }
+      if (rm > .3) { I.aim.x = rx / rm; I.aim.y = ry / rm; I.aim.mag = rm; I.aim.active = true; I.padAim = true; I.padOn = true; } else if (I.padAim) { I.padAim = false; I.aim.active = false; I.aim.mag = 0; }
+      for (const k in GP) { const b = pad.buttons[k], on = !!(b && (b.pressed || b.value > .45)), id = GP[k]; if (on && !gpHeld[k]) { gpHeld[k] = true; I.padOn = true; if (!I.held[id]) { I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; } else if (!on && gpHeld[k]) { gpHeld[k] = false; I.held[id] = Math.max(0, (I.held[id] || 1) - 1); if (!I.held[id]) I.released[id] = true; } }
+    }; }
+  // ---------- full map ----------
+  let mapLv = 0;
+  function drawMap() {
+    const p = G.player; if (!p) return; const L = G.levels[mapLv] || G.levels[p.level], cv = $('map-cv'), T = HP.T || 48, k = Math.max(4, Math.floor(Math.min((innerWidth - 60) / L.w, (innerHeight - 130) / L.h)));
+    cv.width = L.w * k; cv.height = L.h * k; const c = cv.getContext('2d'); c.fillStyle = '#05070a'; c.fillRect(0, 0, cv.width, cv.height);
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (!L.seen[y * L.w + x]) continue; const t = L.get(x, y); c.fillStyle = t === '#' ? '#5d6976' : L.walkable(x, y) ? '#18212b' : '#2b3642'; c.fillRect(x * k, y * k, k, k); }
+    const dot = (x, y, col, r) => { c.fillStyle = col; c.beginPath(); c.arc(x / T * k, y / T * k, r, 0, 7); c.fill(); };
+    for (const o of G.mission.objectives) { const s = G.obj[o.id]; if (o.level !== mapLv || o.x == null) continue; const cur = G.objective() === o; if (s.done) dot(o.x, o.y, '#3d5a46', k * .5); else if (cur) { dot(o.x, o.y, '#ffcf70', k * .8); c.strokeStyle = '#ffcf70'; c.lineWidth = 2; c.beginPath(); c.arc(o.x / T * k, o.y / T * k, k * 1.5, 0, 7); c.stroke(); } else dot(o.x, o.y, '#8a7440', k * .5); }
+    for (const e of G.enemies) { if (e.dead || e.level !== mapLv || !(e.shownA > .3 || e.marked || G.intelT > 0)) continue; dot(e.x, e.y, e.state === 'combat' ? '#ff4a3a' : '#e8eef5', k * .42); }
+    if (G.hides) for (const h of G.hides) if (h.level === mapLv && L.seen[Math.floor(h.y / T) * L.w + Math.floor(h.x / T)]) { c.fillStyle = '#4a7f9c'; c.fillRect(h.x / T * k - k * .3, h.y / T * k - k * .3, k * .6, k * .6); }
+    if (p.level === mapLv) dot(p.x, p.y, '#58ff86', k * .6);
+    const names = G.mission.levelNames || ['PENTHOUSE', 'ROOF']; $('map-k').textContent = 'MAP · ' + (names[mapLv] || ''); const o = G.objective(); $('map-o').textContent = o ? o.text + (o.level !== mapLv && o.level != null ? '  (' + (names[o.level] || 'another floor') + ')' : '') : '';
+    const lv = $('map-lv'); lv.innerHTML = ''; if (G.levels.length > 1) G.levels.forEach((q, i) => { const b = el('button', i === mapLv ? { class: 'sel' } : {}, names[i] || 'L' + i); b.addEventListener('click', e => { e.stopPropagation(); mapLv = i; drawMap(); }); lv.appendChild(b); });
+  }
+  // ---------- career ----------
+  HP.career = () => { const P = HP.profile; return P.career || (P.career = { kills: 0, heads: 0, takedowns: 0, shots: 0, hits: 0, time: 0, runs: 0, wins: 0, deaths: 0, ghost: 0, gold: 0, wk: {} }); };
+  { const r0 = U.results; U.results = (win) => { const C = HP.career(), S = G.stats; C.runs++; if (win) C.wins++; else C.deaths++; C.shots += S.shots || 0; C.hits += S.hits || 0; C.time += S.time || G.time || 0; if (win && !S.spotted) C.ghost++; HP.save('resume', null); r0(win); HP.saveProfile(); }; }
+  function drawCareer() {
+    const C = HP.career(), P = HP.profile, fav = Object.keys(C.wk).sort((a, b) => C.wk[b] - C.wk[a])[0], tm = Math.floor(C.time / 60);
+    const rows = [['Level', P.level], ['Contracts run', C.runs], ['Completed', C.wins], ['Never spotted', C.ghost], ['Kills', C.kills], ['Headshots', C.heads], ['Takedowns', C.takedowns], ['Accuracy', C.shots ? Math.round(C.hits / C.shots * 100) + '%' : '-'], ['Favourite weapon', fav || '-'], ['Time in the field', (tm >= 60 ? Math.floor(tm / 60) + 'h ' : '') + (tm % 60) + 'm'], ['Deaths', C.deaths], ['Gold on hand', P.gold]];
+    $('cr-body').innerHTML = rows.map(r => `<div class="cr-c"><em>${r[0]}</em><b style="${String(r[1]).length > 9 ? 'font-size:13px' : ''}">${r[1]}</b></div>`).join(''); $('code-ta').value = ''; $('code-msg').textContent = '';
+  }
+  const saveKeys = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('hp_') === 0) o[k] = localStorage.getItem(k); } return o; };
+  document.body.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.code === 'export') { HP.saveProfile(); const s = 'HP1.' + btoa(unescape(encodeURIComponent(JSON.stringify(saveKeys())))); $('code-ta').value = s; $('code-ta').select(); try { navigator.clipboard && navigator.clipboard.writeText(s); } catch (er) { } $('code-msg').textContent = 'Copied. Keep it somewhere safe.'; }
+    if (b.dataset.code === 'import') { try { const s = $('code-ta').value.trim(); if (s.indexOf('HP1.') !== 0) throw 0; const o = JSON.parse(decodeURIComponent(escape(atob(s.slice(4))))); if (!o.hp_profile) throw 0; for (const k in o) if (k.indexOf('hp_') === 0) localStorage.setItem(k, o[k]); $('code-msg').textContent = 'Imported. Reloading.'; setTimeout(() => location.reload(), 600); } catch (er) { $('code-msg').textContent = 'That code is not valid.'; } }
+    if (b.dataset.lay) { const L = O.layout = O.layout || {}; if (b.dataset.lay === 'reset') { O.layout = null; laySel = null; } else if (laySel) { const d = I.buttons.find(q => q.id === laySel), c = L[laySel] = L[laySel] || { rx: d.rx, ry: d.ry, r: d.r }; c.r = HP.clamp(c.r * (b.dataset.lay === 'plus' ? 1.1 : .9), 16, 72); } saveOpt(); HP.applyOpt(); drawLayout(); }
+  });
+  // ---------- navigation ----------
+  const stack = [];
+  { const go0 = HP.go; HP.go = (w) => {
+      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.show(w); if (w === 'opts') drawOpts(); else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
+      if (w === 'back') { const s = stack.pop() || 'title'; U.show(s); if (s === 'opts') drawOpts(); return; }
+      if (w === 'continue') { const sv = HP.load('resume', null); if (!sv || !HP.missions[sv.mission]) return; HP.profile.mission = sv.mission; G.cp = sv.cp; go0('checkpoint'); return; }
+      stack.length = 0; go0(w); if (w === 'title') refreshTitle();
+    }; }
+  const refreshTitle = () => { const sv = HP.load('resume', null), b = $('tt-cont'); if (b) b.style.display = sv && HP.missions[sv.mission] ? '' : 'none'; };
+  { const sh0 = U.show; U.show = (n) => { sh0(n); if (n === 'title') refreshTitle(); if (n === 'pause') { const b = $('ps-cp'); if (b) b.style.display = G.cp ? '' : 'none'; } }; }
+  // the last checkpoint is written to storage, so a closed tab is not a lost contract
+  let lastCp = null;
+  { const us0 = G.updateSecurity; G.updateSecurity = (dt) => { us0(dt); if (G.cp !== lastCp) { lastCp = G.cp; if (G.cp && !G.raid) { try { HP.save('resume', { mission: G.mission.id, cp: JSON.parse(JSON.stringify(G.cp)) }); } catch (e) { } } } };
+    const st0 = G.start; G.start = (m) => { st0(m); lastCp = G.cp; }; }
+  // subtitles: one line at a time, with the speaker's name
+  let subT = null; HP.sub = (who, text, dur) => { const d = $('hp-sub'); if (!O.subs) return; d.innerHTML = (who ? `<b>${who}</b>` : '') + text; d.style.display = 'block'; clearTimeout(subT); subT = setTimeout(() => { d.style.display = 'none'; }, (dur || Math.max(2.4, text.length * .06)) * 1000); };
+  HP.applyOpt();
+})();

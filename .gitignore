@@ -1,0 +1,7 @@
+# raw Blender frames and source art (11 GB): rebuilt with tools/b3d
+art/
+audio_raw/
+pubtmp/
+__pycache__/
+*.log
+node_modules/

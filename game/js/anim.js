@@ -1,0 +1,41 @@
+// Pre-rendered 3D character animation: every frame of every animation in 8 facings (atlas rows), packed by tools/b3d/pack.py.
+'use strict';
+(function () {
+  const D = HP.animData || { scale: 1, chars: {} }; const A = HP.anim = { img: {}, sh: {}, sheet: {}, scale: D.scale, chars: D.chars, pending: 0 };
+  const key = (ch, k) => ch + '_' + k;
+  // lazy loading: an atlas is fetched the first time it is asked for; A.preload warms the common ones
+  A.get = (ch, k) => {
+    const id = key(ch, k), e = D.chars[ch] && D.chars[ch][k]; if (!e) return null; let im = A.img[id];
+    // atlases ship merged into a few sheets per character (tools/b3d/sheet.py); an atlas is then a view {src, x, y, width, height} into its sheet
+    const SH = HP.animSheets, at = SH && SH.at[id];
+    if (!im && at) { im = A.img[id] = { view: 1, x: at[1], y: at[2], width: at[3], height: at[4], ok: false }; const fn = SH.files[at[0]]; let sh = A.sheet[fn];
+      if (!sh) { sh = A.sheet[fn] = new Image(); sh.wait = []; A.pending++; sh.onload = () => { A.pending--; sh.ok = true; for (const w of sh.wait) w(); sh.wait = null; }; sh.onerror = () => { A.pending--; }; sh.src = 'assets/sheets/' + fn; }
+      const done = () => { im.src = sh; im.ok = true; A.sh[id] = shadowOf(im); }; if (sh.ok) done(); else sh.wait.push(done); }
+    if (!im) { im = A.img[id] = new Image(); A.pending++; im.onload = () => { A.pending--; im.ok = true; A.sh[id] = shadowOf(im); }; im.onerror = () => { A.pending--; }; im.src = 'assets/anim/' + id + '.webp'; }
+    return im.ok ? e : null;
+  };
+  A.preload = (ch, keep) => { for (const k of Object.keys(D.chars[ch] || {})) if (!keep || keep(k)) A.get(ch, k); };
+  // quarter-res black silhouette of the atlas: drawn offset under the character as a soft cast shadow that matches the pose
+  function shadowOf(im) { const c = document.createElement('canvas'); c.width = Math.ceil(im.width / 4); c.height = Math.ceil(im.height / 4); const x = c.getContext('2d'); if (im.view) x.drawImage(im.src, im.x, im.y, im.width, im.height, 0, 0, c.width, c.height); else x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); return c; }
+  const Q = Math.PI / 4;
+  // frame index for an animation at time t (seconds); non-looping ones hold their last frame
+  A.frame = (ch, k, t) => { const e = D.chars[ch] && D.chars[ch][k]; if (!e) return 0; if (e.x2) return Math.max(0, Math.min((e.n - 1) / 2, Math.floor(t * e.fps * 2) / 2)); const f = Math.floor(t * e.fps); return e.loop ? ((f % e.n) + e.n) % e.n : Math.max(0, Math.min(e.n - 1, f)); };
+  // animations rendered with in-betweens (x2) keep their old frame numbering: frame 2.5 is the pose halfway between keys 2 and 3. A.half snaps a running index to the half step when the in-betweens exist
+  A.half = (ch, k, x) => { const e = D.chars[ch] && D.chars[ch][k]; return e && e.x2 ? Math.floor(x * 2) / 2 : Math.floor(x); };
+  // draw frame f of (ch,k) facing ang at x,y. The nearest of the 8 rendered facings is used and rotated by the small remainder,
+  // so shading stays lit from the same world direction whichever way the character turns.
+  A.draw = (c, ch, k, f, ang, x, y, o) => {
+    const e = A.get(ch, k); if (!e) return false; o = o || {}; const id = key(ch, k); const d = ((Math.round(ang / Q) % 8) + 8) % 8, rem = HP.angDiff(d * Q, ang);
+    f = Math.max(0, Math.min(e.n - 1, e.x2 ? Math.round(f * 2) : f | 0)); const s = A.scale * (o.sc || 1), r = e.r[d], w = r[0], h = r[1], dx = r[2] * s, dy = r[3] * s, dw = w * s, dh = h * s, sx = f * w, sy = r[4];
+    c.save(); c.translate(x, y);
+    if (o.shadow) { c.save(); c.translate(o.shadow[0], o.shadow[1]); c.rotate(rem); c.globalAlpha = o.shadow[2] == null ? .4 : o.shadow[2]; c.drawImage(A.sh[id], sx / 4, sy / 4, w / 4, h / 4, dx, dy, dw, dh); c.restore(); if (o.shadowOnly) { c.restore(); return true; } }
+    if (o.sq && o.sq !== 1) { c.rotate(ang); c.scale(1 / o.sq, o.sq); c.rotate(-ang); }
+    c.rotate(rem); if (o.alpha != null) c.globalAlpha = o.alpha;
+    const im = A.img[id], src = im.view ? im.src : im, X = src === im ? sx : sx + im.x, Y = src === im ? sy : sy + im.y;
+    c.drawImage(src, X, Y, w, h, dx, dy, dw, dh);
+    if (o.flash) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = o.flash; c.drawImage(src, X, Y, w, h, dx, dy, dw, dh); }
+    c.restore(); return true;
+  };
+  // legs must never moonwalk: if the body faces away from the travel direction the walk cycle plays backwards
+  A.legs = (faceAng, moveAng, cyc, n) => { const back = Math.abs(HP.angDiff(faceAng, moveAng)) > Math.PI * .58; const f = Math.floor((((cyc % 1) + 1) % 1) * n); return { ang: back ? moveAng + Math.PI : moveAng, f: back ? (n - 1 - f) : f }; };
+})();

@@ -1,0 +1,135 @@
+// Mission director: campaign, reactive missions (sweep teams, asset checks, timers), locked objectives, checkpoints, challenges
+'use strict';
+(function () {
+  const G = HP.game, F = HP.fx, U = HP.ui, I = HP.input, T = HP.T, P = HP.profile, $ = id => document.getElementById(id);
+  const c = (tx, ty) => ({ x: (tx + .5) * T, y: (ty + .5) * T });
+  if (I.mode === 'auto' || !I.mode) I.setMode('hold');
+  if (!P.cleared) P.cleared = {}; if (!P.chal) P.chal = {}; for (const id in (P.best || {})) P.cleared[id] = 1; if (P.gear && P.gear.eyes === 'thermal' && !P.cleared.club) { P.gear.eyes = 'nvg'; HP.calcMods(); }
+  // ---------------- contracts ----------------
+  const MT = HP.missions.tower, MD = HP.missions.docks;
+  MT.objectives[0].lock = 1; MT.objectives[0].text = 'Crack the safe: steal the Ledger drive'; MD.objectives[0].lock = 1; MD.objectives[0].text = 'Open the office safe: take the manifest';
+  MT.type = 'INFILTRATION'; MT.par = 420; MD.type = 'ASSASSINATION'; MD.par = 540; HP.missions.raid.type = 'SIEGE'; HP.missions.raid.par = 480;
+  MT.events = [{ on: 'obj:drive', banner: ['ASSET GONE', 'The helipad is the only way out. They know it too.'], spawn: ['striker', 'rifle'], at: { level: 1, ...c(5, 7) }, hostile: false, to: { level: 1, ...c(19, 19) } }];
+  MD.events = [{ on: 'obj:manifest', banner: ['KESSLER KNOWS', 'He is pulling his men in around him'], rally: 'kessler' }];
+  // Contract hit on the tower: two names, and the building empties if the alarm goes twice
+  HP.missions.audit = Object.assign({}, MT, {
+    id: 'audit', name: 'CLOSING THE BOOKS', act: 'ACT I', type: 'CONTRACT HIT', par: 480, maxAlarms: 1,
+    brief: 'Two names. Marek Voss, who keeps the books, and Chief Orlov, who keeps Voss alive. Both are in the penthouse tonight. Raise the alarm twice and they are evacuated: the contract is void.',
+    intro: 'Insertion: rooftop. 01:20 AM. Two targets.',
+    enemies: MT.enemies.map(e => e[5] && e[5].vip ? [e[0], e[1], e[2], e[3], [[8, 17], [14, 13.6], [20, 22], [8, 22]], Object.assign({}, e[5], { tag: 'voss' })] : e[1] === 'shield' ? [0, 'officer', 17, 7, [[17, 7], [24, 5.5], [26, 9.5], [12, 9.5]], { name: 'CHIEF ORLOV', tag: 'orlov', hp: 1.5 }] : e),
+    objectives: [{ id: 'voss', text: 'Eliminate Marek Voss', level: 0, ...c(8, 17), kind: 'kill' }, { id: 'orlov', text: 'Eliminate Chief Orlov', level: 0, ...c(17, 7), kind: 'kill' }, { id: 'exfil', text: 'Exfil from the helipad', level: 1, ...c(19, 19), kind: 'zone', r: 2.5 * T, after: 'orlov' }],
+    bonus: [], events: [{ on: 'obj:voss', banner: ['VOSS IS DOWN', 'Orlov will hear about it'], alert: 'orlov' }],
+  });
+  // Sabotage on the pier: three charges, then out through the gate before they go
+  HP.missions.burn = Object.assign({}, MD, {
+    id: 'burn', name: 'SCORCHED LEDGER', act: 'ACT II', type: 'SABOTAGE', par: 420, noSeal: true,
+    brief: 'The syndicate moves its money through Pier 9. Set three charges: the fuel store, the loading bay, the site office. When the third is armed you have 80 seconds to reach the gate, and every man on the pier will be between you and it.',
+    intro: 'Insertion: by water. 04:05 AM. Three charges.',
+    enemies: MD.enemies.map(e => e[1] === 'boss' ? [0, 'officer', 39, 20, [[39, 20], [44, 20], [44, 17.4]], {}] : e),
+    objectives: [{ id: 'c1', text: 'Set a charge in the fuel store', level: 0, ...c(19, 19), kind: 'pickup', label: 'CHARGE ONE', verb: 'PLANT' }, { id: 'c2', text: 'Set a charge in the loading bay', level: 0, ...c(34, 24), kind: 'pickup', label: 'CHARGE TWO', verb: 'PLANT', after: 'c1' },
+      { id: 'c3', text: 'Set a charge in the site office', level: 0, x: 47.5 * T, y: 9.7 * T, kind: 'pickup', label: 'CHARGE THREE', verb: 'PLANT', after: 'c2' }, { id: 'exfil', text: 'Get out through the gate', level: 0, ...c(51.5, 30), kind: 'zone', r: 2 * T, after: 'c3' }],
+    bonus: [], bossAdds: null,
+    events: [{ on: 'obj:c2', banner: ['PATROL DOUBLED', 'Somebody found the first charge'], spawn: ['rifle', 'guard'], at: { level: 0, ...c(51.5, 30) }, to: { level: 0, ...c(19, 19) } },
+      { on: 'obj:c3', banner: ['CHARGES ARMED', 'Eighty seconds. Run.'], timer: 80, text: 'DETONATION', fail: 'Caught in the blast.', alarm: true, spawn: ['striker', 'striker', 'rifle'], at: { level: 0, ...c(4, 33) }, hostile: true }],
+  });
+  HP.CAMPAIGN = ['tower', 'docks', 'audit', 'club', 'burn', 'villa', 'raid'];
+  HP.unlocked = () => HP.CAMPAIGN.filter((id, i) => i === 0 || P.cleared[HP.CAMPAIGN[i - 1]] || P.cleared[id]);
+  // ---------------- challenges ----------------
+  const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const CH = [
+    { id: 'ghost', name: 'Ghost', text: () => 'Never be spotted', ok: S => S.spotted === 0, stealth: 1 },
+    { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0, stealth: 1 },
+    { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 420), ok: (S, m) => S.time < (m.par || 420) },
+    { id: 'wick', name: 'Gun-fu', text: () => 'Three finishers', ok: S => S.finishers >= 3 },
+    { id: 'cell', name: 'Third Echelon', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
+    { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 },
+  ];
+  HP.challenges = m => CH.filter(q => !(m.raid && q.stealth));
+  const REWARD = 150;
+  // ---------------- director ----------------
+  const spawn = (types, at, to, hostile) => { let i = 0; for (const t of types) { const e = new HP.Enemy(t, at.level, at.x + (i % 2 ? 26 : -26), at.y + i * 14, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); i++; } };
+  const st0 = G.start; G.start = (m) => { st0(m); G.cp = null; G.tier = Math.max(0, HP.CAMPAIGN.indexOf(m.id)); for (const e of G.enemies) { if (!e.def.boss) e.maxHp = e.hp = Math.round(e.hp * (1 + G.tier * .03)); if (G.tier >= 6 && e.nadeN) e.nadeN = 2; if (G.tier < 3) e.nadeN = 0; } G.enemies.forEach((e, i) => { e.idx = i; }); G.dir = { n0: G.enemies.length, reserve: m.raid ? 0 : (m.reserve == null ? 6 : m.reserve), t: 0, seen: {}, fired: {}, timer: null, unlocked: {}, hack: null, resp: null, kills: 0, killAt: -9, prevAlert: 0, ok: false, cpT: 0 }; };
+  function fire(ev) {
+    const D = G.dir, p = G.player; if (ev.banner) U.banner(ev.banner[0], ev.banner[1], '#ff9040', 3);
+    if (ev.spawn) spawn(ev.spawn, ev.at || G.mission.reinforce, ev.to, ev.hostile);
+    if (ev.flee) { const tg = G.enemies.find(e => !e.dead && e.tag === ev.flee); if (tg) { tg.fleeTo = { x: ev.to.x, y: ev.to.y }; tg.fleeFail = ev.fail; D.flee = tg; HP.audio.play('alert'); } }
+    if (ev.cutAlarms) { for (const q of G.panels) { q.dead = true; q.known = true; } D.cut = true; }
+    if (ev.timer) D.timer = { t: ev.timer, text: ev.text || 'TIME', fail: ev.fail };
+    if (ev.alarm && !G.alarm.on) { G.alarm.on = true; G.alarm.t = 0; G.alarm.count++; G.alarm.reinforced = true; HP.audio.play('alert'); for (const e of G.enemies) if (!e.dead) e.alertTo(G.player, true); }
+    if (ev.rally || ev.alert) { const tg = G.enemies.find(e => !e.dead && e.tag === (ev.rally || ev.alert)); if (tg) { if (ev.alert) tg.alertTo({ x: tg.x, y: tg.y, level: tg.level }, false); let n = 0; for (const e of G.enemies) { if (e.dead || e === tg || e.level !== tg.level || e.state === 'combat' || e.def.beh === 'sniper' || n >= 4) continue; if (HP.dist(e.x, e.y, tg.x, tg.y) < 900) { if (!e.patrol) e.home = { x: tg.x + HP.rand(-90, 90), y: tg.y + HP.rand(-90, 90), ang: HP.rand(0, 6) }; e.alertTo({ x: tg.x + HP.rand(-70, 70), y: tg.y + HP.rand(-70, 70), level: tg.level }, false); n++; } } } }
+  }
+  HP.snapshot = () => snapshot();
+  function snapshot() {
+    const p = G.player, D = G.dir;
+    G.cp = { done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
+      dead: G.enemies.filter(e => e.dead && e.idx != null).map(e => e.idx), fired: Object.assign({}, D.fired), unlocked: Object.assign({}, D.unlocked), reserve: D.reserve, cut: !!D.cut, fleeTag: D.flee ? D.flee.tag : null, timer: D.timer ? Object.assign({}, D.timer) : null, stats: Object.assign({}, G.stats), time: G.time, gen: !!(G.power.gen && G.power.gen.dead), panels: G.panels.map(q => !!q.dead), cams: G.cams.map(q => !!q.dead) };
+    U.addFeed('CHECKPOINT', '#7fe0a0');
+  }
+  function restore(cp) {
+    const p = G.player, D = G.dir; for (const k of cp.done) if (G.obj[k]) G.obj[k].done = true; for (const k of cp.done) D.seen[k] = 1;
+    G.enemies = G.enemies.filter(e => cp.dead.indexOf(e.idx) < 0); p.x = cp.x; p.y = cp.y; p.level = cp.level; p.hp = cp.hp; p.armor = cp.armor; p.focus = cp.focus; p.util = Object.assign({}, cp.util); p.weapons = cp.weapons.map(w => w ? Object.assign({}, w) : null); p.wi = cp.wi; p.keycard = cp.keycard; p.coins = cp.coins; p.painkillers = cp.pk;
+    Object.assign(D.fired, cp.fired); Object.assign(D.unlocked, cp.unlocked); D.reserve = cp.reserve; D.timer = cp.timer ? Object.assign({}, cp.timer) : null; Object.assign(G.stats, cp.stats, { combo: 0 }); G.time = cp.time; D.kills = G.stats.kills;
+    if (cp.gen && G.power.gen) G.power.gen.dead = true; G.panels.forEach((q, i) => { if (cp.panels[i]) q.dead = true; }); G.cams.forEach((q, i) => { if (cp.cams[i]) { q.dead = true; q.live = false; } });
+    if (D.timer) for (const e of G.enemies) if (!e.dead) e.alertTo(p, true);
+    if (cp.cut) { D.cut = true; for (const q of G.panels) { q.dead = true; q.known = true; } } if (cp.fleeTag) { const ev = (G.mission.events || []).find(q => q.flee === cp.fleeTag); if (ev) { D.fired.alert = 0; } }
+    G.cp = cp; HP.render.cam.x = p.x; HP.render.cam.y = p.y; HP.render.prevLevel = -1; U.banner('CHECKPOINT', (G.objective() || {}).text || '', '#7fe0a0', 2.4);
+  }
+  const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
+    us0(dt); const D = G.dir, p = G.player, m = G.mission, S = G.stats; if (!D || G.done) return;
+    // objectives completing: events, checkpoint, and somebody notices the asset is gone
+    for (const o of m.objectives) { if (!G.obj[o.id].done || D.seen[o.id]) continue; D.seen[o.id] = 1;
+      for (const ev of (m.events || [])) if (ev.on === 'obj:' + o.id && !D.fired[ev.on]) { D.fired[ev.on] = 1; fire(ev); }
+      if (o.kind !== 'zone' && !G.raid) { D.cpT = .6; if (o.kind === 'pickup' && !D.timer) D.resp = { t: 10, pos: { x: o.x, y: o.y, level: o.level } }; } }
+    if (G.alert === 3 && !D.fired.alert) { D.fired.alert = 1; for (const ev of (m.events || [])) if (ev.on === 'alert') fire(ev); }
+    // a principal who runs keeps running: nothing short of a hand on his collar stops him
+    if (D.flee) { const e = D.flee; if (e.dead) D.flee = null; else if (e.state !== 'flee' && !(e.stag > 0) && !e.grabbed && !e.held) e.setState('flee'); }
+    if (D.cpT > 0) { D.cpT -= dt; if (D.cpT <= 0 && !p.dead && p.state !== 'dead') snapshot(); }
+    if (D.resp) { D.resp.t -= dt; if (D.resp.t <= 0) { const q = D.resp.pos; D.resp = null; let n = 0; const near = G.enemies.filter(e => !e.dead && e.level === q.level && e.state !== 'combat' && e.def.beh !== 'sniper' && !e.grabbed).sort((a, b) => HP.dist(a.x, a.y, q.x, q.y) - HP.dist(b.x, b.y, q.x, q.y)); for (const e of near) { if (n++ >= 3) break; e.alertTo(q, false); }
+      if (D.reserve >= 2 && G.power.on) { D.reserve -= 2; spawn(['rifle', 'guard'], m.reinforce, q, false); } U.addFeed('RADIO: "Check the asset. Now."', '#ffd060'); HP.audio.play('alert', null, null, .4); } }
+    // sweep teams: thin the garrison quietly and fresh men come up to find out why the posts went silent
+    const alive = G.enemies.reduce((n, e) => n + (e.dead ? 0 : 1), 0);
+    if (!G.raid && D.reserve >= 2 && alive < D.n0 * .62 && G.alert < 3 && !D.timer && G.power.on) { D.t += dt; if (D.t > 38) { D.t = 0; D.reserve -= 2; const b = G.bodies.filter(q => q.e && q.e.level === m.reinforce.level); const to = b.length ? HP.pick(b) : null; spawn(['rifle', 'guard'], m.reinforce, to ? { x: to.x, y: to.y, level: m.reinforce.level } : null, false); for (const e of G.enemies.slice(-2)) e.flash = true; U.addFeed('RADIO: "Sweep team moving in."', '#ffd060'); HP.audio.play('alert', null, null, .35); } }
+    // countdowns
+    if (D.timer) { D.timer.t -= dt; if (D.timer.t <= 10 && Math.floor(D.timer.t) !== Math.floor(D.timer.t + dt)) HP.audio.play('ui', null, null, .8, 1.6); if (D.timer.t <= 0) { const why = D.timer.fail; D.timer = null; if (why) { F.flash = 1; F.addShake(30); HP.audio.play('explosion', null, null, 1); G.failWhy = why; HP.endMission(false); } } }
+    if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms) { G.failWhy = m.alarmFail || 'The alarm went twice. The targets were evacuated.'; U.banner('TARGETS EVACUATED', 'Contract void', '#ff4a3a', 3); HP.endMission(false); }
+    // hacking a lock: stay on it, and it is not quiet
+    if (D.hack) { const h = D.hack, o = h.o; if (p.level !== o.level || HP.dist(p.x, p.y, o.x, o.y) > 80 || p.state !== 'normal') { D.hack = null; F.text(o.x, o.y - 30, 'HACK LOST', '#ff9040', o.level); }
+      else { const need = (HP.profile.cls === 'operator' ? 5 : 8) * HP.M.hack, t0 = h.t; h.t += dt; if (Math.floor(h.t / 1.4) !== Math.floor(t0 / 1.4)) { G.noise(o.x, o.y, o.level, 150, 'impact', p); F.ring(o.x, o.y, 40, '143,208,255', o.level, .4); F.text(o.x, o.y - 30, 'HACK ' + Math.round(h.t / need * 100) + '%', '#8fd0ff', o.level); HP.audio.play('ui', o.x, o.y, .5, 1.3); }
+        if (h.t >= need) { D.hack = null; D.unlocked[o.id] = 1; F.text(o.x, o.y - 34, 'LOCK OPEN', '#7fe0a0', o.level, true); HP.audio.play('loot_rare'); HP.addXP(40, 'Lock hacked'); const e = G.enemies.filter(q => !q.dead && q.level === o.level && q.state !== 'combat').sort((a, b) => HP.dist(a.x, a.y, o.x, o.y) - HP.dist(b.x, b.y, o.x, o.y))[0]; if (e) { e.alertTo(o, false); U.addFeed('TRACE: someone is coming to check the lock', '#ffd060'); } } } }
+    // the last man of a firefight goes down slowly
+    if (S.kills > D.kills) { D.kills = S.kills; D.killAt = G.time; }
+    if (D.prevAlert === 3 && G.alert < 3 && G.time - D.killAt < .5) { F.slowmo(.22, .9); F.zoomPunch = .12; } D.prevAlert = G.alert;
+    // OVERKILL: a five-kill chain and the magazine stops running dry
+    if (S.combo >= HP.M.okNeed && !D.ok) { D.ok = true; p.overkillT = HP.M.okDur; U.banner('OVERKILL', 'Bottomless magazine. They break.', '#ffcf70', 2); F.zoomPunch = .1; for (const e of G.enemies) if (!e.dead && e.level === p.level && e.state === 'combat' && HP.dist(e.x, e.y, p.x, p.y) < 420) e.stagger(.6, Math.atan2(e.y - p.y, e.x - p.x)); }
+    if (S.combo === 0) D.ok = false; if (p.overkillT > 0) { p.overkillT -= dt; p.w.ammo = p.w.mag; p.reloadT = 0; }
+  };
+  HP.Enemy.prototype.s_flee = function (dt, L) { const d = this.fleeTo; this.flash = false; if (this.goTo(d, this.def.run * 1.08, dt, L) || HP.dist(this.x, this.y, d.x, d.y) < 46) { if (!G.done) { G.failWhy = this.fleeFail || 'The target got away.'; U.banner('TARGET LOST', 'Contract void', '#ff4a3a', 3); HP.endMission(false); } } };
+  // a man with holes in him moves like it: he limps, he leaves a trail, and his aim goes
+  { const EP = HP.Enemy.prototype, gt0 = EP.goTo; EP.wounded = function () { return !this.def.boss && this.type !== 'dog' && this.hp < this.maxHp * .4; };
+    EP.goTo = function (d, sp, dt, L) { return gt0.call(this, d, this.wounded() ? sp * .6 : sp, dt, L); };
+    const up0 = EP.update; EP.update = function (dt) { up0.call(this, dt); if (this.dead || !this.wounded()) return; this.bleedT = (this.bleedT || 0) - dt; if (this.bleedT <= 0 && Math.hypot(this.vx, this.vy) > 20) { this.bleedT = .22; const x = this.x + HP.rand(-5, 5), y = this.y + HP.rand(-5, 5); HP.decal(this.level, d => { d.fillStyle = 'rgba(74,4,10,.55)'; d.beginPath(); d.ellipse(x, y, HP.rand(1.2, 3.2), HP.rand(1, 2.2), HP.rand(0, 3), 0, 7); d.fill(); }); } if (this.spreadMul) this.spreadMul *= 1.5; };
+    // a blinded man with a gun in his hand keeps pulling the trigger at where he thinks you were. deaf, too
+    const up1 = EP.update; EP.update = function (dt) { up1.call(this, dt); if (this.dead || !(this.blind > 0) || !this.weapon || this.state !== 'combat' || this.stag > 0 || this.level !== G.player.level) return; this.bfT = (this.bfT || 0) - dt; if (this.bfT <= 0) { this.bfT = HP.rand(.3, .65); this.aim += HP.rand(-.8, .8); this.spreadMul = 4; G.fire(this, this.weapon, this.x + Math.cos(this.aim) * 28, this.y + Math.sin(this.aim) * 28, this.aim, .6); this.an.rec.v -= 90; } };
+    const hr0 = EP.hear; EP.hear = function (x, y, kind, k, src) { if (this.deafT > G.time && kind !== 'blast') return; return hr0.call(this, x, y, kind, k, src); }; }
+  // keycards ride on officers and on the principal: search the body, or shake it out of him
+  const PP = HP.Player.prototype, lb0 = PP.lootBody, in0 = PP.interrogate;
+  const key = (p, e) => { if (p.keycard || !(e.def.officer || e.vip || e.def.boss)) return; p.keycard = true; F.text(p.x, p.y - 52, 'KEYCARD', '#8fd0ff', p.level, true); HP.audio.play('loot_rare'); };
+  PP.lootBody = function (e) { const r = lb0.call(this, e); key(this, e); return r; };
+  PP.interrogate = function () { const e = this.hostage; in0.call(this); G.stats.intel = (G.stats.intel || 0) + 1; if (e) key(this, e); };
+  // ---------------- screens ----------------
+  HP.opsHTML = () => { const un = HP.unlocked(); return '<div class="sf-grid" style="grid-template-columns:repeat(3,1fr)">' + HP.CAMPAIGN.map((id, i) => { const m = HP.missions[id], open = un.indexOf(id) >= 0, ch = HP.challenges(m), got = ch.filter(q => (P.chal[id] || {})[q.id]).length, b = (P.best || {})[id];
+    return `<div class="sf-card${P.mission === id || (!P.mission && i === 0) ? ' on' : open ? ' can' : ' lock'}" data-sf="op:${id}"><b>${i + 1} · ${m.name}</b><em>${m.type}${P.cleared[id] ? ' · cleared' : open ? '' : ' · locked'}</em>${open ? m.brief.split('. ')[0] + '.' : 'Clear the contract before it.'}<br><span style="color:#ffcf70">Challenges ${got}/${ch.length}</span>${b ? ` · <span style="color:#7fd0a0">${b.rating} ${fmt(b.time)}</span>` : ''}</div>`; }).join('') + '</div><p style="max-width:none;font-size:11px;color:#7c8794">Each challenge pays ' + REWARD + ' gold the first time. Contracts unlock in order.</p>'; };
+  const go1 = HP.go; HP.go = (w) => {
+    if (w === 'checkpoint') { const cp = G.cp; go1('play'); if (cp) restore(cp); return; }
+    go1(w);
+    if (w === 'brief') { const m = HP.mission(), i = HP.CAMPAIGN.indexOf(m.id); $('br-act').textContent = 'CONTRACT ' + (i + 1) + ' OF ' + HP.CAMPAIGN.length + ' · ' + (m.type || '') + ' · OPPOSITION: ' + (i < 2 ? 'STREET CREW, NO GRENADES' : i < 4 ? 'TRAINED, FLASH AND FRAG' : 'PROFESSIONAL, FULL KIT'); $('br-obj').innerHTML = m.objectives.map(o => `<li>${o.text}</li>`).join('') + HP.challenges(m).map(q => `<li class="bonus">${(P.chal[m.id] || {})[q.id] ? '✓ ' : ''}${q.text(m)}</li>`).join(''); }
+  };
+  const res0 = U.results; U.results = (win) => {
+    res0(win); const m = G.mission, el = $('res-stats'), cpB = $('res-cp'); if (cpB) cpB.style.display = !win && G.cp ? '' : 'none';
+    if (!win) { if (G.failWhy) $('res-sub').textContent = G.failWhy; G.failWhy = null; return; }
+    P.cleared[m.id] = 1; const mine = P.chal[m.id] || (P.chal[m.id] = {}); let h = '<div style="display:block;grid-column:1/-1;margin-top:8px;border-top:1px solid rgba(255,255,255,.15);border-bottom:0;padding-top:6px;text-align:left;font-size:12px;line-height:1.6">';
+    for (const q of HP.challenges(m)) { const ok = q.ok(G.stats, m), fresh = ok && !mine[q.id]; if (fresh) { mine[q.id] = 1; P.gold += REWARD; } h += `<div style="display:block;border:0;padding:0;color:${ok ? '#ffcf70' : '#6b7684'}">${ok ? '◆' : '◇'} ${q.name.toUpperCase()} · ${q.text(m)}${fresh ? ' · +' + REWARD + ' gold' : mine[q.id] && !ok ? ' · done before' : ''}</div>`; }
+    const nx = HP.CAMPAIGN[HP.CAMPAIGN.indexOf(m.id) + 1]; if (nx) { h += `<div style="display:block;border:0;padding:0;color:#8fd0ff;margin-top:4px">Next contract: ${HP.missions[nx].name} · ${HP.missions[nx].type}</div>`; P.mission = nx; }
+    el.insertAdjacentHTML('beforeend', h + '</div>'); HP.saveProfile();
+  };
+})();
