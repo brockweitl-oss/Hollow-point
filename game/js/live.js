@@ -14,6 +14,7 @@
   HP.rank = () => { let i = 0; for (let j = 0; j < HP.RANKS.length; j++) if (P.rep >= HP.RANKS[j][0]) i = j; return i; };
   const addRep = n => { const r0 = HP.rank(); P.rep += Math.round(n); if (HP.rank() > r0) setTimeout(() => U.banner && U.screen === 'play' && U.banner('REPUTATION: ' + HP.RANKS[HP.rank()][1].toUpperCase(), 'New stock on the market', '#ffcf70', 2.5), 50); };
 
+  HP.addRep = addRep;
   // ---------- difficulty tiers ----------
   HP.DIFF = [
     { name: 'Standard', col: '#cfd8e2', hp: 1, dmg: 1, vis: 1, pay: 1, rank: 0, desc: 'As the contracts were written.' },
