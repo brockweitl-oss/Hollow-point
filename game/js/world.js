@@ -154,6 +154,8 @@
         if (e.dead || e.level !== b.level || e.invuln > 0 || e === b.skip) continue;
         const t = segCircle(b.x, b.y, ex, ey, e.x, e.y, e.hitR || e.r); if (t >= 0 && t < bt) {
           // cover: low obstacle between shooter and a ducked target blocks the round
+          // tucked into cover: anything fired from in front of it hits the cover, not him. Only a flank gets through
+          if (e === G.player && e.cover && !e.cover.go && e.peekT <= 0 && e.state === 'normal' && b.owner) { const ox = b.owner.x - e.x, oy = b.owner.y - e.y, od = Math.hypot(ox, oy) || 1; if (-(ox * e.cover.nx + oy * e.cover.ny) / od > .34) { const cx = e.x - e.cover.nx * (e.r + 3) + (Math.random() - .5) * 20 * e.cover.ny, cy = e.y - e.cover.ny * (e.r + 3) + (Math.random() - .5) * 20 * e.cover.nx; HP.fx.impact(cx, cy, b.a, b.level, 'stone'); HP.audio.play('impact', cx, cy, .6); e.nearMiss(); dead = true; best = null; break; } }
           if (e.ducked && e.ducked()) { const sx = b.owner.x, sy = b.owner.y; if (!L.los(sx, sy, e.x, e.y, true)) { const cx = e.x - Math.cos(b.a) * 22, cy = e.y - Math.sin(b.a) * 22; HP.fx.impact(cx, cy, b.a, b.level, 'stone'); HP.audio.play('impact', cx, cy, .6); if (e === G.player) e.nearMiss(); dead = true; best = null; break; } }
           if (e.stance === 'prone' && b.dist + stepD * t > 170 && Math.random() < .45) continue; // low profile
           bt = t; best = e;
