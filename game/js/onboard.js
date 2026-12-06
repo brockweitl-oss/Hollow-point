@@ -34,7 +34,7 @@
     if (U.tipsOff || U.screen !== 'play' || p.dead || G.raid || !G.mission || G.mission.id !== 'tower' || (HP.profile.cleared || {}).tower) return;
     const S = G.stats, o = G.objective(), C = O.c; let s = null;
     const once = (k, secs) => { if (!C[k]) C[k] = G.time; return G.time - C[k] < secs; };
-    if (G.alert === 3 && once('seen', 9)) s = 'Seen. Tap COVER beside a wall, then FIRE: your aim is automatic. Break line of sight and they lose you.';
+    if (G.alert === 3 && once('seen', 9)) s = 'Seen. Tap COVER to slide to a wall or desk. Hold FIRE to pop out, let go to duck back. Break line of sight and they lose you.';
     else if (p.level === 1 && !O.land) s = 'Walk to a ring on the roof edge and tap RAPPEL. The middle rope drops you beside a guard looking the other way.';
     else if (p.level === 0 && G.alert < 2 && !S.kills && !S.takedowns && G.time - O.land < 45) s = 'He is watching the city. CROUCH, keep out of his torch beam, come up behind him and tap MELEE.';
     else if (p.level === 0 && G.alert < 2 && o && o.id === 'drive' && (S.kills || S.takedowns) && once('safe', 9)) s = 'Follow the amber arrow to the safe. A camera shows a pale wedge: tap it to shoot it out.';
@@ -67,6 +67,6 @@
     if (!win && O && !G.raid) { const by = O.by ? 'Killed by a ' + String(O.by).toLowerCase() + '. ' : '';
       if (O.alarmAt) s = by + 'The alarm went up at ' + fmt(O.alarmAt) + ' and a kill squad followed. Next time: tap a camera to shoot it out, or cut an alarm panel with ACT before it gets loud.';
       else if (S.spotted && !S.takedowns) s = by + 'You were seen ' + S.spotted + (S.spotted === 1 ? ' time' : ' times') + ' and never got behind anyone. Next time: CROUCH in the dark, come from behind and tap MELEE.';
-      else s = by + 'Next time: tap COVER beside a wall or a desk before you fire, and move after every few shots.'; }
+      else s = by + 'Next time: tap COVER to slide behind a wall or a desk, hold FIRE to pop out, and let go to duck back.'; }
     h.textContent = s; h.style.display = s ? 'block' : 'none'; return r; };
 })();

@@ -3,7 +3,7 @@
 (function () {
   const T = HP.T, G = HP.game, F = HP.fx, I = HP.input;
   const SC = .43; // sprite scale -> world
-  const SPEED = { sprint: 265, run: 195, walk: 105, crouch: 92, prone: 44, cover: 88 };
+  const SPEED = { sprint: 265, run: 195, walk: 105, crouch: 92, prone: 44, cover: 118 };
   const MOVES = [{ k: 'f_melee', D: .3, hit: .45, reach: 27, dm: 1 }, { k: 'f_melee2', D: .28, hit: .38, reach: 25, dm: .9 }, { k: 'f_kick', D: .4, hit: .34, reach: 40, dm: 1.25, kick: 1 }];
   class Player {
     constructor(s) {
@@ -62,7 +62,7 @@
       HP.spring(an.recoil, 0, 260, 17, dt); HP.spring(an.sq, 1, 220, 13, dt);
       const back = sp > 30 ? Math.atan2(-this.vy, -this.vx) : this.ang + Math.PI; an.coat.x += HP.angDiff(an.coat.x, back) * Math.min(1, dt * 7);
       an.coatLen = HP.lerp(an.coatLen, this.stance === 'stand' ? .26 + Math.min(1, sp / 260) * .5 : .5, Math.min(1, dt * 6));
-      an.breath += dt; an.pop = HP.lerp(an.pop, this.peekT > 0 ? 1 : 0, Math.min(1, dt * 16)); an.land = Math.max(0, an.land - dt * 4);
+      an.breath += dt; an.pop = HP.lerp(an.pop, this.peekT > 0 ? 1 : 0, Math.min(1, dt * 13)); an.land = Math.max(0, an.land - dt * 4);
       this.context();
       this.pickups(dt);
       this.objectives();
@@ -76,10 +76,27 @@
       if (I.released.stance) { if (!this._stProned) this.setStance(this.stance === 'stand' ? 'crouch' : 'stand'); this._stProned = false; }
       if (I.pressed.prone) this.setStance(this.stance === 'prone' ? 'crouch' : 'prone');
       // cover
-      if (I.pressed.cover) { if (this.cover) this.leaveCover(); else { const c = L.coverNear(this.x, this.y, 46); if (c) this.enterCover(c); else F.text(this.x, this.y - 30, 'NO COVER', '#889', this.level); } }
-      if (this.cover) {
-        const c = this.cover; // slide along the wall; push away to leave
-        const away = mx * c.nx + my * c.ny; if (away > .72 && mag > .6) { this.leaveCover(); }
+      if (I.pressed.cover) { if (this.cover) this.leaveCover(); else { const c = this.findCover(L); if (c) this.enterCover(c); else F.text(this.x, this.y - 30, 'NO COVER', '#889', this.level); } }
+      if (this.cover && this.cover.go) {
+        // the slide in: a fast, committed move to the cover spot
+        const c = this.cover, dx = c.go.x - this.x, dy = c.go.y - this.y, d = Math.hypot(dx, dy), stp = 440 * dt; c.goT += dt;
+        if (d <= stp + 2) { this.x = c.go.x; this.y = c.go.y; c.go = null; an.sq.x = .8; an.land = 1; F.dust(this.x, this.y, this.level, c.far ? 6 : 3); HP.audio.play('step', this.x, this.y, .8); if (c.far) F.addShake(1.5); }
+        else if (c.goT > .55) this.leaveCover();
+        else { this.x += dx / d * stp; this.y += dy / d * stp; L.collide(this); this.moveAng = Math.atan2(dy, dx); if (c.far && Math.random() < .5) F.p({ x: this.x, y: this.y, vx: -dx / d * 40, vy: -dy / d * 40, life: .3, size: 5, color: '160,160,170', layer: 0, kind: 'smoke', level: this.level, grow: 14, alpha: .16 }); }
+        mx = my = mag = 0; this.vx = this.vy = 0;
+      }
+      else if (this.cover) {
+        const c = this.cover, lean = c.fire && c.peek && !c.low;
+        if (lean && !c.home) { c.home = { x: this.x, y: this.y }; c.lp = c.peek; c.k = 0; }
+        if (c.home) {
+          // leaning out round the corner while FIRE is held, back behind it the moment it is let go
+          const pk = c.lp, D = Math.hypot(pk.x - c.home.x, pk.y - c.home.y) || 1, on = lean && c.peek.x === pk.x && c.peek.y === pk.y;
+          c.k = HP.clamp(c.k + (on ? 1 : -1.25) * 330 / D * dt, 0, 1); const e = c.k * c.k * (3 - 2 * c.k);
+          this.x = c.home.x + (pk.x - c.home.x) * e; this.y = c.home.y + (pk.y - c.home.y) * e; mx = my = mag = 0; this.vx = this.vy = 0;
+          if (c.k > .3) this.peekT = Math.max(this.peekT, .1); if (c.k <= 0) { c.home = null; c.lp = null; }
+        }
+        // slide along the wall; pull away to leave
+        else if (mx * c.nx + my * c.ny > .72 && mag > .6) { this.leaveCover(); }
         else { const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along) * mag;
           const ahead = L.coverNear(this.x + mx * 12, this.y + my * 12, 30); if (!ahead && mag > .1) { mx = my = mag = 0; } else if (ahead) { c.low = ahead.low; }
           this.x += (c.wx + c.nx * (this.r + 1) - this.x) * (c.nx ? 1 : 0) * Math.min(1, dt * 12); this.y += (c.wy + c.ny * (this.r + 1) - this.y) * (c.ny ? 1 : 0) * Math.min(1, dt * 12); }
@@ -189,7 +206,34 @@
       this.stance = s; this.an.sq.x = s === 'stand' ? 1.12 : .86; if (s === 'prone') { this.leaveCover(); F.dust(this.x, this.y, this.level, 3); }
       HP.audio.play('roll', this.x, this.y, .25);
     }
-    enterCover(c) { this.cover = c; this.an.sq.x = .88; HP.audio.play('roll', this.x, this.y, .3); if (c.low && this.stance === 'stand') this.stance = 'crouch'; }
+    // COVER: the nearest cover the way the stick points, else the nearest at all; it has to be a clear run
+    findCover(L) {
+      const m = I.move, n = Math.hypot(m.x, m.y) || 1, r = this.r + 1;
+      const clear = c => { const gx = c.nx ? c.wx + c.nx * r : c.wx, gy = c.ny ? c.wy + c.ny * r : c.wy, d = Math.hypot(gx - this.x, gy - this.y), k = Math.ceil(d / 12);
+        for (let i = 1; i <= k; i++) { const x = this.x + (gx - this.x) * i / k, y = this.y + (gy - this.y) * i / k; if (!L.walkable(Math.floor(x / T), Math.floor(y / T))) return null; }
+        c.go = { x: gx, y: gy }; c.goT = 0; c.far = d > 56; return c; };
+      let c = m.mag > .3 ? L.coverNear(this.x + m.x / n * 62, this.y + m.y / n * 62, 80) : null; c = c && clear(c);
+      if (!c) { c = L.coverNear(this.x, this.y, 124); c = c && clear(c); }
+      if (!c) { c = L.coverNear(this.x, this.y, 46); if (c) { c.go = null; } }
+      return c;
+    }
+    // high cover: the spots just past each end of the wall he can lean out to
+    coverPeeks(L, hx, hy) {
+      const c = this.cover, px = Math.floor(hx / T), py = Math.floor(hy / T), tx = -c.ny, ty = c.nx, out = [];
+      for (const s of [1, -1]) {
+        if (L.blocksSight(px - c.nx + s * tx, py - c.ny + s * ty, false) || !L.walkable(px + s * tx, py + s * ty)) continue;
+        const dx = s * tx, dy = s * ty; out.push({ x: dx ? (dx > 0 ? (px + 1) * T : px * T) + dx * (this.r - 2) : hx, y: dy ? (dy > 0 ? (py + 1) * T : py * T) + dy * (this.r - 2) : hy });
+      }
+      return out;
+    }
+    // behind a wall he aims at whoever he could hit by leaning out, and remembers which corner
+    coverPick(L) {
+      const c = this.cover, x = this.x, y = this.y, hx = c.home ? c.home.x : x, hy = c.home ? c.home.y : y; let t;
+      this.x = hx; this.y = hy; t = this.pickTarget(L); c.peek = null;
+      if (!t) for (const pk of this.coverPeeks(L, hx, hy)) { this.x = pk.x; this.y = pk.y; t = this.pickTarget(L); if (t) { c.peek = pk; break; } }
+      this.x = x; this.y = y; return t;
+    }
+    enterCover(c) { this.cover = c; this.an.sq.x = .88; HP.audio.play(c.far ? 'whoosh' : 'roll', this.x, this.y, c.far ? .4 : .3); if (c.low && this.stance === 'stand') this.stance = 'crouch'; }
     leaveCover() { if (!this.cover) return; this.cover = null; }
     // ---------------- aiming and firing ----------------
     pickTarget(L) {
@@ -208,7 +252,7 @@
     }
     aimAndFire(dt, rdt, L) {
       const w = this.w, twin = I.mode === 'twin';
-      if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.pickTarget(L); this.lockT = .12; }
+      if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.cover && !this.cover.low && !this.cover.go ? this.coverPick(L) : this.pickTarget(L); this.lockT = .12; }
       let want = this.moveAng, turn = 9; this.firing = false; const tg = this.target;
       if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 16; if (tg) want = Math.atan2(tg.y - this.y, tg.x - this.x); }
       else if (I.mouse.used && twin) { const wp = HP.screenToWorld(I.mouse.x, I.mouse.y); want = Math.atan2(wp.y - this.y, wp.x - this.x); turn = 20; }
@@ -222,6 +266,8 @@
       else if (twin) fire = (I.aim.active || (I.mouse.used && I.held.fire));
       else if (this.focusOn) fire = false;   // dead eye: you are choosing shots, not taking them
       else if (I.held.fire) fire = true;
+      // in cover: FIRE held pops him up or out, and he only shoots once he is clear of it
+      const cv = this.cover; if (cv) { cv.fire = fire && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
       if (tg && !aimed && !twin) fire = false;
       if (this.stance === 'prone' && Math.hypot(this.vx, this.vy) > 30) fire = false;
       if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight); }
@@ -231,7 +277,7 @@
       const w = this.w; if (this.fireCd > 0 || this.reloadT > 0) return false;
       if (w.ammo <= 0) { if (w.reserve > 0) this.startReload(); else { HP.audio.play('empty', this.x, this.y, .5); this.fireCd = .3; if (this.weapons[1 - this.wi]) this.swap(); } return false; }
       w.ammo--; this.fireCd = 1 / w.rof; G.stats.shots++;
-      if (this.cover) this.peekT = .38;
+      if (this.cover) this.peekT = Math.max(this.peekT, .2);
       const m = this.muzzlePos(); const L = G.levels[this.level];
       // muzzle inside a wall (hugging it) -> fire from the body
       if (L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T))) { m.x = this.x; m.y = this.y; }
@@ -253,6 +299,16 @@
     startRollOrDive() {
       if (this.stance === 'prone') { this.setStance('crouch'); return; }
       const mag = I.move.mag; const dir = mag > .2 ? Math.atan2(I.move.y, I.move.x) : this.ang + Math.PI;
+      const cv = this.cover; if (cv && !cv.go && !cv.home && mag > .4) {
+        const n = Math.hypot(I.move.x, I.move.y) || 1, ux = I.move.x / n, uy = I.move.y / n, tx = -cv.ny, ty = cv.nx, al = ux * tx + uy * ty, s = Math.sign(al), L = G.levels[this.level];
+        if (cv.low && ux * cv.nx + uy * cv.ny < -.6) { const v = this.findVault(Math.atan2(-cv.ny, -cv.nx)); if (v) return this.startVault(v); }
+        if (Math.abs(al) > .6 && !L.coverNear(this.x + tx * s * 20, this.y + ty * s * 20, 30)) for (const d of [70, 96, 122, 148, 174]) {
+          const q = L.coverNear(this.x + tx * s * d, this.y + ty * s * d, 30); if (!q || q.nx !== cv.nx || q.ny !== cv.ny) continue;
+          const gx = q.nx ? q.wx + q.nx * (this.r + 1) : q.wx, gy = q.ny ? q.wy + q.ny * (this.r + 1) : q.wy; let ok = true;
+          for (let i = 1; i <= 12; i++) if (!L.walkable(Math.floor((this.x + (gx - this.x) * i / 12) / T), Math.floor((this.y + (gy - this.y) * i / 12) / T))) ok = false;
+          if (ok) { q.go = { x: gx, y: gy }; q.goT = 0; q.far = true; this.enterCover(q); return; }
+        }
+      }
       this.leaveCover(); this.rollDir = dir; this.st = 0; this.reloadKeep = this.reloadT;
       { this.state = 'roll'; this.invuln = .3; if (HP.M.vanish && this.light < .3 && this.vanishCd <= 0) { this.vanishT = HP.M.vanishT; this.vanishCd = HP.M.vanishCd; F.text(this.x, this.y - 40, 'VANISH', '#7fd0a0', this.level, true); } this.an.sq.x = .8; HP.audio.play('roll', this.x, this.y, .6); F.dust(this.x, this.y, this.level, 4); G.noise(this.x, this.y, this.level, 80, 'step', this); }
     }
@@ -592,6 +648,7 @@
       else if (st === 'roll') { full = 'f_roll'; f = Math.min(5, Math.floor(an.spin * 6)); fa = this.rollDir; }
       else if (st === 'dive') { const k = this.st / .62; full = 'f_' + wk + '_dive'; f = k < .12 ? 0 : k < .4 ? 1 : k < .68 ? 2 : k < .9 ? 3 : 4; }
       else if (st === 'breach') { const k = this.st / .5; full = 'f_' + wk + '_dive'; f = k < .3 ? 0 : k < .6 ? 1 : k < .85 ? 2 : 3; }
+      else if (this.cover && this.cover.go && this.cover.far) { full = 'f_slide'; f = 1; fa = this.moveAng; }
       else if (st === 'slide') { const k = this.st / .5; full = 'f_slide'; f = k < .1 ? 0 : k < .2 ? .5 : k < .78 ? 1 : k < .88 ? 1.5 : 2; fa = this.rollDir; }
       else if (st === 'vault') { full = 'f_vault'; f = Math.min(4, Math.floor(this.st / this.vault.d * 10) / 2); }
       else if (st === 'rappel') { full = 'f_rappel'; f = A.frame(CH, full, this.st); }
@@ -602,9 +659,9 @@
       else if (this.stance === 'prone') { const fired = tm - (an.fireAt == null ? -9 : an.fireAt); full = 'f_' + wk + (sp > 12 ? '_crawl' : fired < .1 ? '_pfire' : '_prone'); f = sp > 12 ? Math.floor(((((an.walk * 30 / 40) % 1) + 1) % 1) * 6) : fired < .1 ? Math.floor(fired * 20) : 0; }
       if (st === 'hang' || st === 'rappel' || st === 'climb') { const r = this.rap; c.strokeStyle = '#0c0c0e'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(x, y); c.stroke(); }
       if (full) { put(full, f, fa, x, y)(); return; }
-      const crouch = this.stance === 'crouch', moving = sp > 14;
+      const crouch = this.stance === 'crouch' && !(this.cover && this.cover.low && an.pop > .5), moving = sp > 14;
       // pop out of cover when firing
-      if (this.cover) { x += this.cover.nx * an.pop * 7 - this.cover.nx * (1 - an.pop) * 3; y += this.cover.ny * an.pop * 7 - this.cover.ny * (1 - an.pop) * 3; }
+      if (this.cover && !this.cover.go) { const k = this.cover.home ? 0 : 3 + (this.cover.low ? an.pop * 3 : 0); x -= this.cover.nx * k; y -= this.cover.ny * k; }
       // legs follow the travel direction (walk cycle is distance-driven so feet do not slide); torso follows the aim
       const run = !crouch && sp > 175 && !!A.get(CH, 'l_run');
       let lk = crouch ? (moving ? 'l_cwalk' : 'l_cstand') : (moving ? (run ? 'l_run' : 'l_walk') : 'l_stand'), la = a, lf = 0;

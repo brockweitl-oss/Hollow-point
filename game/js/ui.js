@@ -42,7 +42,7 @@
     ['sniper', () => G.enemies.some(e => e.def.beh === 'sniper' && !e.dead), 'A red beam is a marksman. Cross his lane in the dark.'],
     ['boss', () => G.enemies.some(e => e.def.boss && !e.dead && e.state === 'combat'), 'Red lane: the boss is charging. Sidestep so he hits a wall.'],
     ['officer', () => G.enemies.some(e => e.def.officer && !e.dead && e.state === 'combat'), 'Gold chevrons: an OFFICER. Drop him first.'],
-    ['roll', () => G.alert >= 3, 'Tap ROLL to roll through fire. Hold it and the roll opens into a slow-motion DIVE. COVER snaps you to a wall.'],
+    ['roll', () => G.alert >= 3, 'Tap ROLL to roll through fire. Hold it and the roll opens into a slow-motion DIVE. COVER slides you to a wall: hold FIRE to pop out, let go to duck.'],
   ];
   U.tipSeen = HP.load('tips', {}); U.tipsOff = HP.load('tipsOff', false);
 
