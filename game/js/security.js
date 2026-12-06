@@ -126,7 +126,7 @@
         // what it can see: a wedge clipped by walls, tinted by how close it is to calling it in
         const R = CAM_R * HP.lerp(.4, 1, Math.max(.22, p.vis)), N = 10, col = cm.det > .5 ? '255,80,60' : cm.det > .02 ? '255,208,96' : '150,220,255';
         c.beginPath(); c.moveTo(cm.x, cm.y); for (let i = 0; i <= N; i++) { const a = cm.ang - CAM_FOV + i / N * CAM_FOV * 2, d = L.ray(cm.x, cm.y, a, R, (tx, ty) => L.blocksSight(tx, ty, false)); c.lineTo(cm.x + Math.cos(a) * d, cm.y + Math.sin(a) * d); } c.closePath();
-        c.fillStyle = `rgba(${col},${.055 + cm.det * .1})`; c.fill(); c.strokeStyle = `rgba(${col},${.22 + cm.det * .4})`; c.lineWidth = 1; c.setLineDash([5, 5]); c.lineDashOffset = -t * 12; c.stroke(); c.setLineDash([]);
+        c.fillStyle = `rgba(${col},${.085 + cm.det * .1})`; c.fill(); c.strokeStyle = `rgba(${col},${.38 + cm.det * .4})`; c.lineWidth = 1; c.setLineDash([5, 5]); c.lineDashOffset = -t * 12; c.stroke(); c.setLineDash([]);
         const sd = L.ray(cm.x, cm.y, cm.ang, R, (tx, ty) => L.blocksSight(tx, ty, false)); c.strokeStyle = `rgba(${col},.18)`; c.beginPath(); c.moveTo(cm.x, cm.y); c.lineTo(cm.x + Math.cos(cm.ang) * sd, cm.y + Math.sin(cm.ang) * sd); c.stroke();
       }
       if (!onS(cm.x, cm.y)) continue;

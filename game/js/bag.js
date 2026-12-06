@@ -89,7 +89,12 @@
     while (n-- > 0) out.push(pickNew(out, cw, q, rnd));
     if (lt.util) out.push(lt.util); else if (HP.M.pickpocket >= 2) out.push(HP.pick(['frag', 'flash', 'smoke'])); if (lt.med) out.push('medkit');
     return out.map(id => ({ id })); };
-  const B = HP.bag = { open: false, src: null, sel: null, t: 0, pend: [], hp: 0, alert: 0, bad: -1, msg: null };
+  const B = HP.bag = { open: false, src: null, sel: null, t: 0, pend: [], hp: 0, alert: 0, bad: -1, msg: null, secW: 0 };
+  const TCH = 'ontouchstart' in window, siege = () => !!(G.raid && G.mission && G.mission.id === 'endless');
+  // the drag in progress (grid item or list row); paint() waits for it to end
+  let dg = null;
+  // on a touch screen the panel takes the controls' place: the buttons are parked off screen while it is open
+  const hideBtns = on => { if (!TCH) return; for (const b of I.buttons) { if (on) { if (b.x > -9000) { b.bx0 = b.x; b.x = -99999; } } else if (b.x < -9000 && b.bx0 != null) b.x = b.bx0; } };
   const spawn = (kind, level, x, y, data) => { const a = HP.rand(0, 6.283), s = HP.rand(70, 150); G.pickups.push({ kind, level, x, y, data, t: 0, bob: Math.random() * 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, auto: 1 }); };
   const popCoins = (level, x, y, coins) => { coins = Math.round(coins); if (coins <= 0) return; const n = coins >= 30 ? 3 : coins >= 12 ? 2 : 1; let left = coins; for (let i = 0; i < n; i++) { const v = i === n - 1 ? left : Math.floor(coins / n); left -= v; spawn('coin', level, x, y, v); } };
   // gold and ammunition never need a search: they pop out of the man as he drops (outermost wrap, after rpg.js and live.js have had their say)
@@ -145,7 +150,7 @@
     G.boxes = all;
   }
   { const st0 = G.start; G.start = (m) => {
-      st0(m); closeP(); fen(); G.bag = { cols: 5, rows: HP.clamp(P.bagRows || 4, 4, 6), items: [] }; B.pend = []; G.boxes = []; try { place(m); } catch (e) { G.boxes = []; }
+      st0(m); closeP(); fen(); G.bag = { cols: 5, rows: HP.clamp(P.bagRows || 4, 4, 6), items: [] }; B.pend = []; B.secW = 0; G.boxes = []; try { place(m); } catch (e) { G.boxes = []; }
       if (P.fence.kit > 0 && !B.noKit) { P.fence.kit--; for (const id of ['medkit', 'stim', 'frag', 'flash', 'smoke']) stow({ id }); HP.saveProfile(); }
     }; }
   const drawBox = (c, b) => {
@@ -175,7 +180,7 @@
 
   // ---------- the loot panel ----------
   const css = document.createElement('style'); css.textContent = `
-  #bag{position:fixed;left:50%;bottom:max(6px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(55vw,470px);min-width:min(96vw,400px);z-index:7;display:none;background:rgba(6,9,13,.94);border:1px solid rgba(255,207,112,.55);box-shadow:0 6px 30px rgba(0,0,0,.6);padding:6px 8px 8px;text-align:left;font-size:11px;color:#b9c2cd}
+  #bag{position:fixed;left:50%;bottom:max(6px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(55vw,470px);min-width:min(96vw,400px);max-width:calc(100vw - 8px);box-sizing:border-box;z-index:7;display:none;background:rgba(6,9,13,.94);border:1px solid rgba(255,207,112,.55);box-shadow:0 6px 30px rgba(0,0,0,.6);padding:6px 8px 8px;text-align:left;font-size:11px;color:#b9c2cd}
   #bag.bad{border-color:#ff4a3a}
   #bag button{padding:5px 9px;min-height:32px;font-size:10px;letter-spacing:.1em}#bag button:disabled{opacity:.3}
   .bg-head{display:flex;align-items:center;gap:8px;margin-bottom:5px}.bg-head b{color:#ffcf70;letter-spacing:.2em;font-size:11px;white-space:nowrap}.bg-head span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:#9aa5b2}
@@ -189,31 +194,38 @@
   .bg-it{position:absolute;border:1px solid;background:rgba(22,28,36,.95);cursor:pointer}.bg-it img{width:100%;height:100%;display:block;pointer-events:none}.bg-it.sel{outline:2px solid #fff;z-index:2;background:rgba(64,74,88,.97)}.bg-it.drag{z-index:3;opacity:.85;pointer-events:none}
   .bg-btns{display:flex;gap:4px;margin-top:5px}.bg-btns button{flex:1;padding:5px 2px}
   .fn-ic{width:30px;height:30px;object-fit:contain;flex:none}.sf-card.fn-card{display:flex;align-items:center;gap:7px;padding:5px 7px}.fn-tx{flex:1;min-width:0}.fn-card em{margin:1px 0 0}.fn-card button{flex:none;width:auto;margin:0;padding:5px 8px;min-height:36px;font-size:10px}.fn-need{display:block;font-size:10.5px;line-height:1.5}.sf-card .row button{padding:6px 9px;min-height:34px;font-size:10px}
-  @media (orientation:portrait){#bag{width:96vw;min-width:0}}`;
+  #bag.tch{width:min(96vw,540px);min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#bag.tch button{min-height:40px}#bag.tch .bg-row{min-height:42px}#bag.tch .bg-head{margin-bottom:4px}
+  #bg-list.drop{border-color:#ffcf70;background:rgba(255,207,112,.1)}.bg-row.drag{opacity:.35}.bg-it.drag{opacity:.3}
+  .bg-it.sec::after{content:'';position:absolute;right:2px;bottom:2px;width:6px;height:6px;border-radius:50%;background:#7fe0a0;box-shadow:0 0 0 1px #06090d}
+  .bg-ghost{position:fixed;z-index:9;pointer-events:none;border:1px solid;background:rgba(40,48,60,.9);opacity:.92;box-shadow:0 4px 14px rgba(0,0,0,.6)}.bg-ghost img{width:100%;height:100%;display:block}
+  .bg-mark{position:absolute;pointer-events:none;z-index:1;border:2px solid #7fe0a0;background:rgba(127,224,160,.16);box-sizing:border-box}.bg-mark.no{border-color:#ff5a4a;background:rgba(255,90,74,.16)}
+  @media (orientation:portrait){#bag,#bag.tch{width:96vw;min-width:0}}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'bag';
   el.innerHTML = '<div class="bg-head"><b id="bg-title"></b><span id="bg-info"></span><button data-bag="close">Close</button></div><div class="bg-body"><div class="bg-left"><div class="bg-sub" id="bg-st"></div><div id="bg-list"></div><div class="bg-btns"><button data-bag="all">Take all</button></div></div><div class="bg-right"><div class="bg-sub" id="bg-cap"></div><div id="bg-grid"></div><div class="bg-btns"><button data-bag="drop">Drop</button><button data-bag="use">Use</button><button data-bag="rot">Rotate</button></div></div></div>';
   document.body.appendChild(el);
-  const cell = () => Math.min(36, Math.floor(172 / G.bag.rows));
+  // a cell is a finger wide on a touch screen (40 px and up where the screen allows it)
+  const cell = () => { const b = G.bag; if (!TCH) return Math.min(36, Math.floor(172 / b.rows)); return HP.clamp(Math.min(Math.floor((innerHeight - 132) / b.rows), Math.floor((Math.min(innerWidth * .96, 540) - 170) / b.cols)), 30, 44); };
   // what the left column holds: the source's items, then any weapon lying within reach
   const entries = () => { const p = G.player, s = B.src, a = s ? s.items.map(it => ({ it })) : []; for (const pk of G.pickups) if (pk.kind === 'weapon' && pk.level === p.level && HP.dist(pk.x, pk.y, p.x, p.y) < 74) a.push({ pk, it: { id: '_w', wd: pk.data } }); return a; };
   function paint() {
-    if (!B.open) return; const b = G.bag, s = B.src, cs = cell(), en = entries(), sel = b.items.indexOf(B.sel) >= 0 ? B.sel : (B.sel = null);
+    if (!B.open || (dg && dg.on)) return; const b = G.bag, s = B.src, cs = cell(), en = entries(), sel = b.items.indexOf(B.sel) >= 0 ? B.sel : (B.sel = null), sg = siege(); el.classList.toggle('tch', TCH);
     $('bg-title').textContent = s.kind === 'ground' ? 'BAG' : 'SEARCH'; $('bg-st').textContent = s.title; $('bg-cap').textContent = 'BAG ' + used() + '/' + b.cols * b.rows;
     const msg = B.msg && B.msg.t > performance.now() ? B.msg.s : null; el.classList.toggle('bad', !!msg);
-    $('bg-info').innerHTML = msg ? `<b style="color:#ff6a5a;letter-spacing:.16em">${msg}</b>` : sel ? `<span style="color:${D(sel).col}">${D(sel).name}</span> · ${CATS[D(sel).cat][0].toLowerCase()} · ${D(sel).val} gold` : b.items.length ? 'carrying ' + worth(b.items) + ' gold of goods · lost if you fall' : 'yours only if you get out';
+    $('bg-info').innerHTML = msg ? `<b style="color:#ff6a5a;letter-spacing:.16em">${msg}</b>` : sel ? `<span style="color:${D(sel).col}">${D(sel).name}</span> · ${CATS[D(sel).cat][0].toLowerCase()} · ${D(sel).val} gold${sg ? sel.sec ? ' · <span style="color:#7fe0a0">secured</span>' : ' · not secured yet' : ''}` : sg ? (b.items.some(it => !it.sec) ? worth(b.items.filter(it => !it.sec)) + ' gold of goods at risk · secured when the wave is cleared' : b.items.length ? 'all secured · ' + worth(b.items) + ' gold of goods' : 'secured each time a wave is cleared') : b.items.length ? 'carrying ' + worth(b.items) + ' gold of goods · lost if you fall' : 'yours only if you get out';
     const L = $('bg-list'); L.style.height = b.rows * cs + 'px';
     L.innerHTML = en.length ? en.map((q, i) => { const d = D(q.it); return `<div class="bg-row${B.bad === i ? ' bad' : ''}" data-bi="${i}" style="border-left-color:${d.col}"><img src="${icon(q.it, 1)}" alt=""><span><b style="color:${d.col}">${d.name}</b><em>${q.pk ? 'ON THE FLOOR' : CATS[d.cat][0]} · ${d.w}x${d.h}</em></span><i>${d.val}g</i></div>`; }).join('') : `<div class="bg-empty">${s.kind === 'ground' ? 'Nothing at your feet. Tap an item in the bag, then DROP, USE or ROTATE.' : 'Empty.'}</div>`;
+    L.style.touchAction = L.scrollHeight > L.clientHeight + 2 ? 'pan-y' : 'none';
     const g = $('bg-grid'); g.style.width = b.cols * cs + 'px'; g.style.height = b.rows * cs + 'px'; g.style.backgroundSize = cs + 'px ' + cs + 'px';
-    g.innerHTML = b.items.map((it, i) => { const [w, h] = dims(it); return `<div class="bg-it${it === sel ? ' sel' : ''}" data-gi="${i}" style="left:${it.x * cs + 1}px;top:${it.y * cs + 1}px;width:${w * cs - 1}px;height:${h * cs - 1}px;border-color:${D(it).col}"><img src="${icon(it)}" alt=""></div>`; }).join('');
+    g.innerHTML = b.items.map((it, i) => { const [w, h] = dims(it); return `<div class="bg-it${it === sel ? ' sel' : ''}${sg && it.sec ? ' sec' : ''}" data-gi="${i}" style="left:${it.x * cs + 1}px;top:${it.y * cs + 1}px;width:${w * cs - 1}px;height:${h * cs - 1}px;border-color:${D(it).col}"><img src="${icon(it)}" alt=""></div>`; }).join('');
     const bt = k => el.querySelector('[data-bag="' + k + '"]'); bt('all').disabled = !en.length; bt('drop').disabled = !sel; bt('rot').disabled = !sel || D(sel).w === D(sel).h; bt('use').disabled = !sel || !(sel.wd || IT[sel.id].use); bt('use').textContent = sel && sel.wd ? 'Equip' : 'Use';
   }
   const flash = (s, i) => { B.msg = { s, t: performance.now() + 900 }; B.bad = i == null ? -1 : i; HP.audio.play('ui', null, null, .6); HP.buzz && HP.buzz(30); paint(); setTimeout(() => { B.bad = -1; paint(); }, 950); };
   const ground = () => { const p = G.player, pile = (G.boxes || []).find(b => b.type === 'pile' && b.level === p.level && HP.dist(b.x, b.y, p.x, p.y) < 56); return pile ? { kind: 'pile', items: pile.items, title: 'DROPPED HERE', x: pile.x, y: pile.y, c: pile } : { kind: 'ground', items: [], title: 'AT YOUR FEET', x: p.x, y: p.y, level: p.level }; };
   const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) near.items.push(...items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
-  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; el.style.left = 'ontouchstart' in window && innerWidth > innerHeight ? (I.lefty ? 'calc(50% + 50px)' : 'calc(50% - 50px)') : '50%'; el.style.display = 'block'; paint(); return true; }
+  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
   function closeP() {
-    if (!B.open) return; B.open = false; el.style.display = 'none'; const s = B.src; B.src = null; B.sel = null; if (!s) return;
+    if (!B.open) return; B.open = false; el.style.display = 'none'; endDrag(); hideBtns(false); const s = B.src; B.src = null; B.sel = null; if (!s) return;
     if (s.kind === 'body') { const e = s.e; e.looted = true; if (s.items.length) { const p = G.player, d = HP.dist(e.x, e.y, p.x, p.y) || 1, k = Math.min(1, 26 / d); mkPile(e.level, e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k, s.items.splice(0)); } }
     else if (s.kind === 'ground') { if (s.items.length) mkPile(s.level, s.x, s.y, s.items); }
     else if (s.kind === 'pile' && !s.items.length) { const i = G.boxes.indexOf(s.c); if (i >= 0) G.boxes.splice(i, 1); }
@@ -242,14 +254,28 @@
     const gi = t.closest('.bg-it'); if (gi) { const it = G.bag.items[+gi.dataset.gi]; B.sel = B.sel === it ? null : it; paint(); return; }
     if (t.closest('#bg-grid') && B.sel) { B.sel = null; paint(); }
   });
-  // drag an item to another cell of the grid (the tap flow above never needs it)
-  { let dg = null; const g = $('bg-grid');
-    g.addEventListener('pointerdown', ev => { const n = ev.target.closest('.bg-it'); if (!n || !B.open) return; const it = G.bag.items[+n.dataset.gi]; if (!it) return; dg = { it, n, x0: ev.clientX, y0: ev.clientY, on: false, id: ev.pointerId }; });
-    addEventListener('pointermove', ev => { if (!dg || ev.pointerId !== dg.id) return; const dx = ev.clientX - dg.x0, dy = ev.clientY - dg.y0; if (!dg.on && Math.hypot(dx, dy) < 9) return; dg.on = true; dg.n.classList.add('drag'); dg.n.style.transform = `translate(${dx}px,${dy}px)`; });
-    const end = ev => { if (!dg || ev.pointerId !== dg.id) return; const q = dg; dg = null; if (!q.on) return; dragged = true; setTimeout(() => { dragged = false; }, 60);
-      if (B.open && G.bag.items.indexOf(q.it) >= 0 && ev.type === 'pointerup') { const cs = cell(), [w, h] = dims(q.it), nx = Math.round(q.it.x + (ev.clientX - q.x0) / cs), ny = Math.round(q.it.y + (ev.clientY - q.y0) / cs); if (free(G.bag, nx, ny, w, h, q.it)) { q.it.x = nx; q.it.y = ny; } else if (nx !== q.it.x || ny !== q.it.y) { flash('NO ROOM'); return; } }
-      paint(); };
-    addEventListener('pointerup', end); addEventListener('pointercancel', end); }
+  // drag: a bag item to another cell or back onto the list (drops it), a list row onto the grid (stows it in that cell). Tapping still does everything.
+  let ghost = null, mark = null;
+  function endDrag() { dg = null; if (ghost) { ghost.remove(); ghost = null; } if (mark) { mark.remove(); mark = null; } $('bg-list').classList.remove('drop'); }
+  const inR = (r, x, y, m) => x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m;
+  // the cell the dragged thing would land in, or null when the finger is off the grid
+  const cellAt = (q, x, y) => { const g = $('bg-grid').getBoundingClientRect(), cs = cell(), b = G.bag, [w, h] = dims(q.it); if (!inR(g, x, y, cs * .45)) return null; const gx = q.kind === 'g' ? q.it.x * cs + x - q.x0 : x - g.left - w * cs / 2, gy = q.kind === 'g' ? q.it.y * cs + y - q.y0 : y - g.top - h * cs / 2 - (q.touch ? 18 : 0); return { x: HP.clamp(Math.round(gx / cs), 0, Math.max(0, b.cols - w)), y: HP.clamp(Math.round(gy / cs), 0, Math.max(0, b.rows - h)) }; };
+  const overList = (x, y) => inR(el.querySelector('.bg-left').getBoundingClientRect(), x, y, 0);
+  const lift = q => { const cs = cell(), [w, h] = dims(q.it), d = D(q.it), r0 = q.n.getBoundingClientRect(); q.gx = r0.left; q.gy = r0.top; q.on = true; q.n.classList.add('drag'); ghost = document.createElement('div'); ghost.className = 'bg-ghost'; ghost.style.width = w * cs - 1 + 'px'; ghost.style.height = h * cs - 1 + 'px'; ghost.style.borderColor = d.col; ghost.innerHTML = `<img src="${icon(q.it)}" alt="">`; document.body.appendChild(ghost); mark = document.createElement('div'); mark.className = 'bg-mark'; mark.style.display = 'none'; $('bg-grid').appendChild(mark); };
+  const track = (q, x, y) => { const cs = cell(), [w, h] = dims(q.it), c = cellAt(q, x, y); ghost.style.left = (q.kind === 'g' ? q.gx + x - q.x0 : x - w * cs / 2) + 'px'; ghost.style.top = (q.kind === 'g' ? q.gy + y - q.y0 : y - h * cs / 2 - (q.touch ? 18 : 0)) + 'px';
+    if (c) { mark.style.display = 'block'; mark.style.left = c.x * cs + 'px'; mark.style.top = c.y * cs + 'px'; mark.style.width = w * cs + 1 + 'px'; mark.style.height = h * cs + 1 + 'px'; mark.classList.toggle('no', !free(G.bag, c.x, c.y, w, h, q.kind === 'g' ? q.it : null)); } else mark.style.display = 'none';
+    $('bg-list').classList.toggle('drop', q.kind === 'g' && !c && overList(x, y)); };
+  const land = (q, x, y) => { const b = G.bag, it = q.it, c = cellAt(q, x, y), [w, h] = dims(it);
+    if (q.kind === 'g') { if (b.items.indexOf(it) < 0) return; if (c) { if (free(b, c.x, c.y, w, h, it)) { it.x = c.x; it.y = c.y; } else if (c.x !== it.x || c.y !== it.y) flash('NO ROOM'); } else if (overList(x, y)) { B.sel = it; act.drop(); } return; }
+    const s = B.src; if (!c || !s || (q.pk ? G.pickups.indexOf(q.pk) < 0 : s.items.indexOf(it) < 0)) return;
+    if (free(b, c.x, c.y, w, h)) { it.x = c.x; it.y = c.y; b.items.push(it); } else if (!stow(it)) { flash('NO ROOM', q.i); return; }
+    if (q.pk) G.pickups.splice(G.pickups.indexOf(q.pk), 1); else s.items.splice(s.items.indexOf(it), 1); HP.audio.play(D(it).rar >= 3 ? 'loot_rare' : 'pickup', null, null, .6); };
+  el.addEventListener('pointerdown', ev => { if (!B.open || dg || (ev.pointerType === 'mouse' && ev.button)) return; const n = ev.target.closest('.bg-it'), row = n ? null : ev.target.closest('.bg-row'), base = { x0: ev.clientX, y0: ev.clientY, on: false, id: ev.pointerId, touch: ev.pointerType !== 'mouse' };
+    if (n) { const it = G.bag.items[+n.dataset.gi]; if (it) dg = Object.assign(base, { kind: 'g', it, n }); }
+    else if (row) { const i = +row.dataset.bi, q = entries()[i]; if (q) dg = Object.assign(base, { kind: 'l', it: q.it, pk: q.pk, i, n: row }); } });
+  addEventListener('pointermove', ev => { if (!dg || ev.pointerId !== dg.id) return; if (!dg.on) { if (Math.hypot(ev.clientX - dg.x0, ev.clientY - dg.y0) < 9) return; lift(dg); } track(dg, ev.clientX, ev.clientY); });
+  { const end = ev => { if (!dg || ev.pointerId !== dg.id) return; const q = dg; endDrag(); if (!q.on) return; dragged = true; setTimeout(() => { dragged = false; }, 60); if (B.open && ev.type === 'pointerup') land(q, ev.clientX, ev.clientY); paint(); };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('resize', () => { if (B.open) { endDrag(); paint(); } }); }
   document.body.addEventListener('click', ev => { const b = ev.target.closest('[data-bag="pause"]'); if (!b) return; HP.go('resume'); openP(); });
   { const row = document.querySelector('#scr-pause .row'); if (row) { const b = document.createElement('button'); b.dataset.bag = 'pause'; b.textContent = 'Bag'; row.appendChild(b); } }
   addEventListener('keydown', ev => { if ((ev.key === 'b' || ev.key === 'B') && U.screen === 'play' && !ev.repeat) { if (B.open) closeP(); else openP(); } });
@@ -285,14 +311,20 @@
       if (B.open) { B.t += dt / Math.max(.05, F.timeScale || 1); F.slowmo(.3, .15); const s = B.src;
         if (p.dead || G.done || U.screen !== 'play' || p.state !== 'normal' || p.hp < B.hp - .01 || (G.alert === 3 && B.alert < 3) || (I.move.mag > .35 && B.t > .3) || I.pressed.fire || I.pressed.roll || I.pressed.melee || HP.dist(p.x, p.y, s.x, s.y) > 100) { const hit = p.hp < B.hp - .01; closeP(); if (hit && !p.dead) F.text(p.x, p.y - 44, 'BAG CLOSED', '#ff9a6a', p.level); }
         else { B.hp = p.hp; B.alert = Math.min(B.alert, G.alert); } }
-      if (G.cp && !G.cp.bag) { try { G.cp.bag = JSON.parse(JSON.stringify({ items: G.bag.items, boxes: (G.boxes || []).map(b => ({ level: b.level, x: b.x, y: b.y, ax: b.ax, ay: b.ay, type: b.type, items: b.items, opened: b.opened, seen: b.seen || 0, coins: b.coins || 0, prog: 0 })) })); if (!G.raid) HP.save('resume', { mission: G.mission.id, cp: JSON.parse(JSON.stringify(G.cp)) }); } catch (e) { } }
+      // the siege has no exfil: the bag is secured each time a wave is cleared, and only what came after that is at risk
+      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n++; } if (n) { U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
+      // a checkpoint remembers the bag, every container, and what is still on the bodies (they are gone after a reload, so their pockets become piles where they lay)
+      if (G.cp && !G.cp.bag) { try { const bx = (G.boxes || []).map(b => ({ level: b.level, x: b.x, y: b.y, ax: b.ax, ay: b.ay, k: b.k, out: b.out, type: b.type, items: b.items, opened: b.opened, seen: b.seen || 0, coins: b.coins || 0, prog: 0 })), pile = (level, x, y, items, seen) => bx.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, seen: seen ? 1 : 0, coins: 0, prog: 0 });
+          for (const e of G.enemies) if (e.dead && e.loot && e.loot.items && e.loot.items.length) pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
+          if (B.open && B.src && B.src.kind === 'ground' && B.src.items.length) pile(B.src.level, B.src.x, B.src.y, B.src.items, 1);
+          G.cp.bag = JSON.parse(JSON.stringify({ items: G.bag.items, boxes: bx })); if (!G.raid) HP.save('resume', { mission: G.mission.id, cp: JSON.parse(JSON.stringify(G.cp)) }); } catch (e) { } }
     }; }
   { const go0 = HP.go; HP.go = (w) => { closeP(); const cpGo = w === 'checkpoint' || w === 'continue'; B.noKit = cpGo; try { go0(w); } finally { B.noKit = false; } const cp = G.cp; if (cpGo && cp && cp.bag && G.bag && U.screen === 'play') { const q = JSON.parse(JSON.stringify(cp.bag)); G.bag.items = q.items; G.boxes = q.boxes; } };
     const pa0 = HP.pause; HP.pause = () => { closeP(); pa0(); }; }
 
   // ---------- HUD: tap the vitals to open the bag; a quiet count beneath them ----------
-  { const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return true; } const s = I.uiScale || 1; if (U.screen === 'play' && x > 6 && x < 20 + 150 * s && y < 12 + 68 * s && x < HP.render.w - 60) { openP(); return true; } return tap0(x, y); };
-    const d0 = U.draw; U.draw = (c, W, H, rdt) => { d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows, 14 + (p.keycard ? 50 * s : 0), 12 + 62 * s); }; }
+  { const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const s = I.uiScale || 1; if (U.screen === 'play' && x > 6 && x < 20 + 150 * s && y < 12 + 68 * s && x < HP.render.w - 60) { openP(); return true; } return tap0(x, y); };
+    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows, 14 + (p.keycard ? 50 * s : 0), 12 + 62 * s); }; }
 
   // ---------- extraction: the bag is yours only if you get out ----------
   const GOALS = [
@@ -304,7 +336,7 @@
   const goalTxt = g => [g[4] ? g[4] + ' gold' : '', g[5] ? g[5] + ' salvage' : '', g[6] ? g[6] + ' upgrade token' + (g[6] > 1 ? 's' : '') : ''].filter(Boolean).join(' · ');
   const checkGoals = () => { const f = fen(), got = []; for (const g of GOALS) if (!f.goals[g[0]] && g[3]()) { f.goals[g[0]] = 1; P.gold += g[4]; P.salv = (P.salv || 0) + g[5]; f.tokens += g[6]; got.push(g); } return got; };
   { const r0 = U.results; U.results = (win) => {
-      closeP(); const f = fen(), b = G.bag, items = b ? b.items : [], n = items.length, val = worth(items), keep = win || (G.mission && G.mission.id === 'endless'); let extra = '';
+      closeP(); const f = fen(), b = G.bag, all = b ? b.items : [], sg = !win && siege(), items = win ? all : sg ? all.filter(it => it.sec) : [], n = items.length, lost = all.length - n, val = worth(items), keep = win || n > 0; let extra = '';
       if (keep && n) { let sold = 0;
         for (const it of items) { if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + 1; continue; } const w = it.wd; if (w.stash) continue; if (P.stash.length < STASH_MAX) { const s = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null }; if (w.uniq) { s.uniq = w.uniq; (P.uniq || (P.uniq = {}))[w.uniq] = 1; } P.stash.push(s); } else { P.gold += WSELL[Math.min(w.rar, 5)]; sold++; } }
         f.ext += n; f.val += val; f.best = Math.max(f.best, n); const C = HP.career ? HP.career() : null; if (C) { C.loot = (C.loot || 0) + n; C.lootVal = (C.lootVal || 0) + val; } if (sold) extra = ' · stash full, ' + sold + ' weapon' + (sold > 1 ? 's' : '') + ' sold';
@@ -312,8 +344,9 @@
       const goals = keep ? checkGoals() : []; if (b) b.items = [];
       r0(win);
       const rl = $('res-loot'), rs = $('res-stats');
-      if (rl && n) rl.insertAdjacentHTML('beforeend', keep ? `<br>EXTRACTED: <b style="color:#ffcf70">${n} item${n > 1 ? 's' : ''}</b> worth <b style="color:#ffcf70">${val} gold</b>${extra} · sell them at the Fence` : `<br><b style="color:#ff6a5a">LOST IN THE FIELD: ${n} item${n > 1 ? 's' : ''}</b>`);
-      if (rs) rs.insertAdjacentHTML('beforeend', (n ? `<div class="bonus"><span>${keep ? 'Loot extracted' : 'Loot lost'}</span><b>${n}${keep ? ' · ' + val + ' gold' : ''}</b></div>` : '') + goals.map(g => `<div class="bonus"><span>LOOT GOAL · ${g[1]}</span><b>+${goalTxt(g)}</b></div>`).join(''));
+      if (rl && n) rl.insertAdjacentHTML('beforeend', `<br>${sg ? 'SECURED' : 'EXTRACTED'}: <b style="color:#ffcf70">${n} item${n > 1 ? 's' : ''}</b> worth <b style="color:#ffcf70">${val} gold</b>${extra} · sell them at the Fence`);
+      if (rl && lost) rl.insertAdjacentHTML('beforeend', `<br><b style="color:#ff6a5a">LOST IN THE FIELD: ${lost} item${lost > 1 ? 's' : ''}</b>${sg ? ' · picked up after the last cleared wave' : ''}`);
+      if (rs) rs.insertAdjacentHTML('beforeend', (n ? `<div class="bonus"><span>${sg ? 'Loot secured' : 'Loot extracted'}</span><b>${n} · ${val} gold</b></div>` : '') + (lost ? `<div class="bonus"><span>Loot lost</span><b>${lost}</b></div>` : '') + goals.map(g => `<div class="bonus"><span>LOOT GOAL · ${g[1]}</span><b>+${goalTxt(g)}</b></div>`).join(''));
       HP.saveProfile();
     }; }
 

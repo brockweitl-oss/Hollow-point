@@ -490,7 +490,7 @@
           if (this.level === 0 && a.used && !a.hang && HP.dist(this.x, this.y, a.land.x, a.land.y) < 50) { c = { label: 'CLIMB', kind: 'climb', a }; break; }
         }
         if (!c) for (const k of G.mission.links) { for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) if (from.level === this.level && HP.dist(this.x, this.y, from.x, from.y) < 60) c = { label: 'STAIRS', kind: 'stairs', to }; }
-        if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { c = { label: 'TAKE', kind: 'take', p }; break; }
+        if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { const sm = this.weapons.some(x => x && p.data && x.id === p.data.id); c = { label: sm ? 'TAKE AMMO' : this.weapons[1] ? 'SWAP GUN' : 'TAKE GUN', kind: 'take', p }; break; }
         if (!c) for (const b of G.bodies) if (b.e && !b.e.looted && b.e.loot && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 50) { c = { label: 'SEARCH', kind: 'loot', e: b.e }; break; }
         if (this.hostage) c = { label: this.hostage.talked ? 'RELEASE' : 'INTERROGATE', kind: 'hostage' };
         else if (this.grabE && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
@@ -504,7 +504,7 @@
       let be = null, bs = 1e9, bdist = 0; this.meleeCtx = null;
       if (this.state === 'normal') for (const e of G.enemies) { if (e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22; if (sc < bs) { bs = sc; be = e; bdist = d; } }
       if (be) {
-        const behind = Math.cos(HP.angDiff(be.ang, Math.atan2(be.y - this.y, be.x - this.x))) > .35;
+        const calm = be.state === 'idle' || be.state === 'patrol' || be.state === 'return'; const behind = Math.cos(HP.angDiff(be.ang, Math.atan2(be.y - this.y, be.x - this.x))) > (calm ? -.05 : .35);
         if (behind && bdist < 60 && be.def.takedown !== false && be.stag <= 0) { this.meleeCtx = { kind: 'takedown', e: be, label: 'TAKEDOWN' }; this.grabE = be; this.grabAt = G.time; }
         else if (this.finCd <= 0 && (be.stag > 0 || be.blind > 0 || be.hp < be.maxHp * (be.def.finishAt || .45)) && !(be.def.frontArmor && be.hp > be.maxHp * Math.min(.4, be.def.finishAt || .4))) this.meleeCtx = { kind: 'finish', e: be, label: 'FINISH' };
         else this.meleeCtx = { kind: 'strike', e: be, label: 'STRIKE' };
