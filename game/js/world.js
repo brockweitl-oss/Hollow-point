@@ -201,12 +201,12 @@
   };
   // ---------- alarm ----------
   G.raiseAlarm = () => {
-    if (G.alarm.on || !G.alarmLive()) return; G.alarm.on = true; G.alarm.t = 0; G.stats.alarms++; G.alarm.count++; if (G.alarm.count <= 3) G.alarm.reinforced = false; HP.audio.play('alarm'); HP.ui.banner('ALARM RAISED', G.raid ? 'Reinforcements inbound' : 'Lockdown: exfil sealed. Reinforcements inbound.', '#ff4040');
+    if (G.alarm.on || !G.alarmLive()) return; G.alarm.on = true; G.alarm.t = 0; G.stats.alarms++; G.alarm.count++; if (G.alarm.count <= 3) G.alarm.reinforced = false; HP.audio.play('alarm'); HP.ui.banner('ALARM RAISED', G.raid ? 'Reinforcements inbound' : 'Exfil sealed for 45 seconds. Kill squad inbound.', '#ff4040');
     for (const e of G.enemies) if (!e.dead) e.alertTo(G.lkp || G.player, true);
   };
   G.updateAlarm = (dt) => {
     const A = G.alarm; if (!A.on) return; A.t += dt;
-    if (!A.reinforced && A.t > 5 && G.power.on && !G.raid) {   // the elevator needs power
+    if (!A.reinforced && A.t > 5 && G.power.on && !G.raid && (A.t > 14 || !G.mission.reinforce || G.player.level !== G.mission.reinforce.level || HP.dist(G.player.x, G.player.y, G.mission.reinforce.x, G.mission.reinforce.y) > 380)) {   // the elevator needs power
       A.reinforced = true; const R = G.mission.reinforce; let i = 0;
       for (const type of (A.count <= 1 ? R.squad : R.squad.slice(0, 3))) { const e = new HP.Enemy(type, R.level, R.x + (i % 2 ? 30 : -30), R.y + i * 14, null, { reinforce: 1 }); G.enemies.push(e); e.alertTo(G.lkp || G.player, true); i++; }
       HP.ui.banner((R.banner || ['ELEVATOR'])[0], 'Kill squad has arrived', '#ff8040'); HP.audio.play('alert');

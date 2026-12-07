@@ -3,8 +3,8 @@
 (function () {
   const T = HP.T, G = HP.game, F = HP.fx;
   const segDist = (x0, y0, x1, y1, cx, cy) => { const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1; let t = ((cx - x0) * dx + (cy - y0) * dy) / l2; t = HP.clamp(t, 0, 1); return Math.hypot(x0 + dx * t - cx, y0 + dy * t - cy); };
-  const UT = HP.UTIL = { frag: { name: 'FRAG', fuse: 1.5, col: '255,90,60', r: 175 }, flash: { name: 'FLASH', fuse: 1.15, col: '235,240,255', r: 340 }, smoke: { name: 'SMOKE', fuse: .9, col: '170,180,190', r: 130 }, coin: { name: 'COIN', fuse: 0, col: '255,217,138', r: 230 } };
-  HP.UTIL_ORDER = ['flash', 'frag', 'smoke', 'coin'];
+  const UT = HP.UTIL = { frag: { name: 'FRAG', fuse: 1.5, col: '255,90,60', r: 175 }, flash: { name: 'FLASH', fuse: 1.15, col: '235,240,255', r: 340 }, smoke: { name: 'SMOKE', fuse: .9, col: '170,180,190', r: 130 }, coin: { name: 'COIN', fuse: 0, col: '255,217,138', r: 230 }, gas: { name: 'SLEEP GAS', fuse: .7, col: '150,230,170', r: 105 } };
+  HP.UTIL_ORDER = ['flash', 'frag', 'smoke', 'gas', 'coin'];
   const FOGC = '#565c6c';
 
   G.initTactics = (mission) => {
@@ -64,6 +64,12 @@
       for (const e of G.enemies) { if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const full = Math.cos(HP.angDiff(e.aim, Math.atan2(y - e.y, x - e.x))) > -.15, k = (full ? 1 : .35) * (1 - d / R * .55) * (n.owner === p ? HP.M.flashK : 1); e.blind = Math.max(e.blind || 0, 5 * k); e.deafT = G.time + 3 + 4 * k; e.stagger(full ? 1.2 : .45, Math.atan2(e.y - y, e.x - x)); e.vx *= .2; e.vy *= .2; e.bfT = HP.rand(.5, 1); F.text(e.x, e.y - 40, full ? 'BLINDED' : 'DAZED', '#fff', lv); }   // like a real bang: look at it and you are out of the fight; turn away and you only lose a beat
       if (here && !p.dead) { const d = HP.dist(x, y, p.x, p.y); if (d < R * .8 && L.los(x, y, p.x, p.y)) { const facing = Math.cos(HP.angDiff(p.ang, Math.atan2(y - p.y, x - p.x))) > -.3 ? 1 : .4; G.whiteout = Math.max(G.whiteout, 2.2 * facing * (1 - d / (R * .8)) + .3); } }
       G.noise(x, y, lv, 620, 'blast', n.owner);
+    } else if (n.kind === 'gas') {
+      // sleep gas: a soft pop and a green cloud. Unarmoured men inside it go down unconscious and nobody hears a thing
+      const R = UT.gas.r; HP.audio.play('impact', x, y, .5, .6); F.ring(x, y, R, '150,230,170', lv, .7); G.noise(x, y, lv, 60, 'impact', n.owner);
+      for (let i = 0; i < 22; i++) { const a = HP.rand(0, 7), s = HP.rand(10, 70); F.p({ x: x + Math.cos(a) * HP.rand(0, R * .5), y: y + Math.sin(a) * HP.rand(0, R * .5), vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(1.2, 2.6), size: HP.rand(9, 18), color: i % 3 ? '150,230,170' : '210,245,220', layer: 2, kind: 'smoke', level: lv, drag: 2 }); }
+      for (const e of G.enemies) { if (e.dead || e.level !== lv || e.type === 'dog') continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue;
+        if (e.def.boss || e.tag || e.def.frontArmor || e.def.shield) { e.stagger(1.4, null); e.blind = Math.max(e.blind || 0, 2.5); F.text(e.x, e.y - 34, 'COUGHING', '#9fe0b0', lv); } else { e.kill({ silent: true, ko: true, ang: e.ang, force: 0 }); F.text(e.x, e.y - 34, 'ASLEEP', '#9fe0b0', lv, true); } }
     } else if (n.kind === 'coin') {
       // a coin on the floor: every man in earshot turns to look, the nearest walks over
       HP.audio.play('impact', x, y, .7, 1.8); F.ring(x, y, UT.coin.r, '255,217,138', lv, .5); G.noise(x, y, lv, UT.coin.r, 'impact', n.owner);
@@ -88,10 +94,10 @@
 
   // ---------- building power ----------
   G.cutPower = (by) => {
-    const P = G.power; if (!P.on) return; P.on = false; P.t = 0; P.prog = 0; P.fixer = null; P.wait = 3.5;
+    const P = G.power; if (!P.on) return; P.on = false; P.t = 0; P.prog = 0; P.fixer = null; P.wait = 16;
     for (const L of G.levels) { for (const l of L.lights) { if (l.emergency) l.on = true; else if (l.on) { l.on = false; l.cut = true; } } G.bakeLight(L); }
-    HP.audio.play('power_down', null, null, 1); HP.ui.banner('POWER CUT', G.power.gen && !G.power.gen.dead ? 'It stays dark until a guard reaches the breaker. Another will go for the generator.' : 'It stays dark until a guard reaches the breaker', '#8fd0ff', 2.6);
-    let said = false; for (const e of G.enemies) { if (e.dead) continue; if (e.weapon) e.flash = true; if (e.state === 'idle' || e.state === 'patrol' || e.state === 'return') { e.sus = Math.max(e.sus, .32); e.pause = Math.max(e.pause, HP.rand(1, 2.2)); e.lookBase = e.aim; if (!said && e.level === G.player.level) { e.say('power'); said = true; } } }
+    HP.audio.play('power_down', null, null, 1); HP.ui.banner('POWER CUT', G.power.gen && !G.power.gen.dead ? 'Dark until a guard reaches the breaker. One in three carries a torch. Another goes for the generator.' : 'Dark until a guard reaches the breaker. One in three carries a torch', '#8fd0ff', 2.6);
+    let said = false; for (const e of G.enemies) { if (e.dead) continue; if (e.weapon && (e.def.light || e.state === 'combat' || e.state === 'search' || G.enemies.indexOf(e) % 3 === 0)) e.flash = true; if (e.state === 'idle' || e.state === 'patrol' || e.state === 'return') { e.sus = Math.max(e.sus, .32); e.pause = Math.max(e.pause, HP.rand(1, 2.2)); e.lookBase = e.aim; if (!said && e.level === G.player.level) { e.say('power'); said = true; } } }
     G.cautionT = Math.max(G.cautionT || 0, 6);
   };
   G.restorePower = () => {

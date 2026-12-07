@@ -16,7 +16,7 @@
       this.invuln = 0; this.painkillers = M.lastStands; this.lsN = 0; this.vanishT = 0; this.vanishCd = 0; this.execReady = false; this.execT = 0; this.streak = 0; this.tags = []; this.drag = null; this.concealed = false;
       this.coins = 0; this.noiseR = 0; this.vis = 0; this.light = 0; this.ctx = null; this.finCd = 0; this.pushT = 0; this.z = 0;
       this.an = { walk: 0, recoil: { x: 0, v: 0 }, sq: { x: 1, v: 0 }, coat: { x: this.ang, v: 0 }, coatLen: .3, lean: { x: 0, y: 0 }, hurt: 0, flash: 0, spin: 0, stepSide: 1, pop: 0, breath: 0, land: 0 };
-      this.util = { flash: 2 + M.xFlash + M.xUtil, frag: 1 + M.xFrag + M.xUtil, smoke: 1 + M.xSmoke + M.xUtil, coin: 99 }; this.utilSel = 'flash'; this.meleeCd = 0; this.aimUtil = null; this.meleeCtx = null;
+      this.util = { flash: 2 + M.xFlash + M.xUtil, frag: 1 + M.xFrag + M.xUtil, smoke: 1 + M.xSmoke + M.xUtil, gas: 1 + M.xUtil, coin: 99 }; this.utilSel = 'flash'; this.meleeCd = 0; this.aimUtil = null; this.meleeCtx = null;
       this.dead = false; this.sprinting = false; this.comboT = 0; this.shotLight = null; this.onPlat = false;
     }
     get w() { return this.weapons[this.wi]; }
@@ -180,7 +180,7 @@
       if (e.def.shield && aware && e.stag <= 0) { dmg = 14; stg = 1.6; e.blockN = 0; F.text(e.x, e.y - 36, 'GUARD BROKEN', '#ffd070', this.level); }
       e.hp -= dmg; e.an.hurt = .18; e.sq = .7; HP.audio.play('punch', e.x, e.y, 1); F.addShake(6); F.stop(.055); F.hitFx(e.x - Math.cos(a) * 8, e.y - Math.sin(a) * 8, a, this.level, mv.kick ? 1.3 : 1); F.kickCam(a, 5);
       this.focus = Math.min(100, this.focus + 6); this.an.recoil.v -= 120; G.noise(e.x, e.y, this.level, 110, 'body', this);
-      if (e.hp <= 0) { e.kill({ ang: a, force: 260, silent: true }); F.text(e.x, e.y - 34, 'KNOCKOUT', '#ffcf70', this.level, true); }
+      if (e.hp <= 0) { e.kill({ ang: a, force: 260, silent: true, ko: true }); F.text(e.x, e.y - 34, 'KNOCKOUT', '#ffcf70', this.level, true); }
       else { e.stagger(stg, a); if (mv.kick && !e.def.boss) { e.reelT = .8; const kb = e.def.frontArmor ? 120 : 330; e.vx += Math.cos(a) * kb; e.vy += Math.sin(a) * kb; F.dust(e.x, e.y, this.level, 3); F.addShake(4); } if (!aware) { e.sus = 1; e.spot(); } }
       if (this.cmb === 2) F.text(e.x, e.y - 46, 'COMBO', '#ffcf70', this.level);
     }
@@ -492,7 +492,7 @@
     get sprintK() { return HP.M.sprint; }
     onFocusButton() {
       if (this.execSeq) return;
-      if (this.focusOn) { const n = (this.tags || []).length; this.focus = Math.min(100, this.focus + n * 3); F.text(this.x, this.y - 30, 'CANCELLED', '#889', this.level); return this.endFocus(false); }
+      if (this.focusOn) { const n = (this.tags || []).length; this.focus = Math.min(100, this.focus + n * 9); F.text(this.x, this.y - 30, 'CANCELLED', '#889', this.level); return this.endFocus(false); }
       if (this.focus >= 15 && this.state !== 'dead') { this.focusOn = true; this.tags = []; HP.audio.play('focus', null, null, .8); F.zoomPunch = .06; if (this.w.ammo <= 0 && this.w.reserve > 0) { const w = this.w, take = Math.min(w.mag, w.reserve); w.ammo = take; w.reserve -= take; this.reloadT = 0; } }
       else F.text(this.x, this.y - 30, 'NO FOCUS', '#889', this.level);
     }
@@ -500,7 +500,8 @@
     tagEnemy(e) {
       if (!this.focusOn || this.execSeq || e.dead) return false;
       if (this.tags.length >= this.tagCap()) { F.text(e.x, e.y - 44, this.w.ammo <= this.tags.length ? 'MAG EMPTY' : 'MAX TAGS', '#889', this.level); return true; }
-      this.tags.push({ e, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 3); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
+      if (this.tags.filter(q => q.e === e).length >= 2) { F.text(e.x, e.y - 44, 'TWO ROUNDS ON HIM', '#889', this.level); return true; } if (this.focus < 9) { F.text(e.x, e.y - 44, 'NO FOCUS', '#889', this.level); return true; }
+      this.tags.push({ e, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 9); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
     }
     endFocus(fire) {
       if (!this.focusOn) return; this.focusOn = false; const t = (this.tags || []).filter(q => !q.e.dead); this.tags = [];
@@ -516,9 +517,9 @@
         const w = this.w, m = this.muzzlePos(); this.ang = Math.atan2(e.y - this.y, e.x - this.x); w.ammo--; G.stats.shots++; G.stats.hits++; this.an.fireAt = G.time;
         F.muzzle(m.x, m.y, this.ang, this.level, w); HP.audio.play(w.snd, m.x, m.y, 1); F.tracer(m.x, m.y, e.x + tg.ox, e.y + tg.oy, this.level, '255,240,210', 2.4); this.an.recoil.v -= 120; F.addShake(4); F.kickCam(this.ang, 5); G.noise(m.x, m.y, this.level, w.noise, 'shot', this);
         if (!e.dead) {
-          let dmg = w.dmg * (w.pellets || 1) * (w.pellets ? 1.6 : 3) * HP.M.focusDmg; if (e.def.frontArmor || e.def.shield) dmg *= .6; if (e.state !== 'combat' && !(e.hostileT > 0)) dmg *= 1.5;
+          let dmg = w.dmg * (w.pellets || 1) * (w.pellets ? 1.6 : 3) * HP.M.focusDmg; if (e.def.frontArmor || e.def.shield) dmg *= .6; if (e.state !== 'combat' && !(e.hostileT > 0)) dmg *= 1.5; if (e.def.boss || e.tag) dmg = Math.min(dmg, (e.maxHp || e.hp) * .12);
           F.blood(e.x, e.y, this.ang, this.level, 2); HP.ui.hitmarker(true, e.hp - dmg <= 0); e.hp -= dmg; e.an.hurt = .2;
-          if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260 }); G.stats.headshots++; HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
+          if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260 }); HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
         }
         q.i++; q.t = Math.max(.07, .5 / Math.max(3, w.rof)); F.stop(.02);
       }
@@ -537,6 +538,7 @@
       if (this.state === 'hang') c = { label: 'BREACH', kind: 'breach' };
       else if (this.state !== 'normal') c = null;
       else {
+        if (!c) { const o = G.objective(); if (o && o.kind === 'pickup' && o.level === this.level && HP.dist(this.x, this.y, o.x, o.y) < 60) { const D = G.dir; if (o.lock && D && !D.unlocked[o.id]) c = this.keycard ? { label: 'UNLOCK', kind: 'unlock', o } : { label: D.hack ? 'HACKING' : 'HACK', kind: 'hack', o }; else c = { label: o.verb || 'GRAB', kind: 'grab', o }; } }
         if (!c && G.power.gen && !G.power.gen.dead && G.power.gen.level === this.level && HP.dist(this.x, this.y, G.power.gen.x, G.power.gen.y) < 62) c = { label: 'SABOTAGE', kind: 'gen' };
         if (!c) for (const pn of G.panels) if (!pn.dead && pn.level === this.level && HP.dist(this.x, this.y, pn.x, pn.y) < 60) { c = { label: 'CUT ALARM', kind: 'panel', pn }; break; }
         if (!c && G.secPower()) for (const cm of G.cams) if (!cm.dead && cm.loop <= 0 && cm.level === this.level && !cm.sees && HP.dist(this.x, this.y, cm.x, cm.y) < 64) { c = { label: 'LOOP CAM', kind: 'cam', cm }; break; }
@@ -546,13 +548,12 @@
           if (this.level === 0 && a.used && !a.hang && HP.dist(this.x, this.y, a.land.x, a.land.y) < 50) { c = { label: 'CLIMB', kind: 'climb', a }; break; }
         }
         if (!c) for (const k of G.mission.links) { for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) if (from.level === this.level && HP.dist(this.x, this.y, from.x, from.y) < 60) c = { label: 'STAIRS', kind: 'stairs', to }; }
-        if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { const sm = this.weapons.some(x => x && p.data && x.id === p.data.id); c = { label: sm ? 'TAKE AMMO' : this.weapons[1] ? 'SWAP GUN' : 'TAKE GUN', kind: 'take', p }; break; }
-        if (!c) for (const b of G.bodies) if (b.e && !b.e.looted && b.e.loot && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 50) { c = { label: 'SEARCH', kind: 'loot', e: b.e }; break; }
+        if (!c && this.stance !== 'crouch') for (const b of G.bodies) if (b.e && !b.e.looted && b.e.loot && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 50) { c = { label: 'SEARCH', kind: 'loot', e: b.e }; break; }
         if (this.hostage) c = { label: this.hostage.talked ? 'RELEASE' : 'INTERROGATE', kind: 'hostage' };
         else if (this.grabE && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
         else if (this.drag) c = { label: HP.dropLabel ? HP.dropLabel(this) : 'DROP', kind: 'drop' };
-        if (!c && this.stance !== 'prone') for (const b of G.bodies) if (b.e && (b.e.looted || !b.e.loot) && b.e.type !== 'dog' && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 46) { c = { label: 'DRAG', kind: 'drag', e: b.e }; break; }
-        if (!c) { const o = G.objective(); if (o && o.kind === 'pickup' && o.level === this.level && HP.dist(this.x, this.y, o.x, o.y) < 60) { const D = G.dir; if (o.lock && D && !D.unlocked[o.id]) c = this.keycard ? { label: 'UNLOCK', kind: 'unlock', o } : { label: D.hack ? 'HACKING' : 'HACK', kind: 'hack', o }; else c = { label: o.verb || 'GRAB', kind: 'grab', o }; } }
+        if (!c && this.stance !== 'prone') for (const b of G.bodies) if (b.e && (b.e.looted || !b.e.loot || this.stance === 'crouch') && b.e.type !== 'dog' && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 46) { c = { label: 'DRAG', kind: 'drag', e: b.e }; break; }
+        if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { const sm = this.weapons.some(x => x && p.data && x.id === p.data.id); c = { label: sm ? 'TAKE AMMO' : this.weapons[1] ? 'SWAP GUN' : 'TAKE GUN', kind: 'take', p }; break; }
         if (!c && this.stance !== 'prone') { const v = this.findVault(I.move.mag > .3 ? Math.atan2(I.move.y, I.move.x) : this.ang); if (v) c = { label: v.climb ? 'CLIMB' : 'VAULT', kind: 'vault', v }; }
       }
       this.ctx = c;
@@ -613,7 +614,7 @@
     }
     objectives() {
       const o = G.objective(); if (!o || G.done) return;
-      if (o.kind === 'zone' && o.level === this.level && HP.dist(this.x, this.y, o.x, o.y) < o.r) { if (G.alarm.on && !G.raid && !G.mission.noSeal) { if (G.time - (this.sealAt || -9) > 2.5) { this.sealAt = G.time; F.text(this.x, this.y - 40, 'LOCKDOWN: EXFIL SEALED', '#ff5a40', this.level, true); } } else { G.obj[o.id].done = true; HP.endMission(true); } }
+      if (o.kind === 'zone' && o.level === this.level && HP.dist(this.x, this.y, o.x, o.y) < o.r) { if (G.alarm.on && G.alarm.t < 45 && !G.raid && !G.mission.noSeal) { if (G.time - (this.sealAt || -9) > 2.5) { this.sealAt = G.time; F.text(this.x, this.y - 40, 'LOCKDOWN: EXFIL SEALED', '#ff5a40', this.level, true); } } else { G.obj[o.id].done = true; HP.endMission(true); } }
     }
     // ---------------- damage ----------------
     nearMiss() { F.chroma = Math.max(F.chroma, .5); }

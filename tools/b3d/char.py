@@ -333,6 +333,16 @@ class Char:
             s.add(loft('shieldw', [(0, -.415, .22, .47, .47), (0, -.415, .4, .47, .47)], mat('visorc', (.35, .45, .5), .05, metal=.3, coat=1), seg=8, arc=(pi / 2 - .32, pi / 2 + .32), sub=1, solid=.034), 'SH', 'U')
             s.add(box('shieldh', .03, .05, .2, polymer, at=(0, -.01, 0)), 'SH', 'U')
 
+        if sp.get('props'):
+            s.add(cyl('cutter', .011, .15, steel, axis='Y', seg=8), 'TR', 'U'); s.add(box('cuthead', .03, .02, .03, polymer, at=(0, .15, 0)), 'TR', 'U')
+            s.add(cyl('sucker', .055, .03, polymer, axis='Y', at=(0, .03, 0), seg=14), 'TL', 'U'); s.add(box('suckgrip', .025, .05, .09, steel, at=(0, .0, 0)), 'TL', 'U')
+            suit = mat('cb_suit', (.036, .038, .046), .5, bump=.5, bscale=200, coat=.3); FL = Rx(pi)
+            s.add(ball('cb_hip', .155, .17, .11, suit), 'B0', 'U'); s.add(loft('cb_belt', [(0, 0, -.03, .16, .175), (0, 0, .03, .16, .175)], strap, sub=0), 'B0', 'U', Rx(pi / 2))
+            s.add(capsule('cb_torso', .125, .15, .44, suit, flat=.7, fold=.016), 'B1', 'U', FL); s.add(ball('cb_head', .088, .1, .11, skin, at=(0, .012, -.63)), 'B1', 'U'); s.add(ball('cb_hair', .092, .1, .1, hair, at=(0, -.02, -.645)), 'B1', 'U')
+            for sx in (1, -1):
+                s.add(capsule('cb_arm%d' % sx, .055, .044, .5, suit, fold=.014), 'B1', 'U', T(sx * .2, 0, -.4) @ FL); s.add(ball('cb_hand%d' % sx, .036, .045, .05, skin, at=(sx * .2, 0, -.96)), 'B1', 'U')
+                s.add(capsule('cb_leg%d' % sx, .088, .056, .8, suit, fold=.014), 'B2', 'U', T(sx * .088, 0, 0) @ FL); s.add(box('cb_boot%d' % sx, .1, .25, .1, boot, at=(sx * .088, .05, -.88)), 'B2', 'U')
+
     # ---------------- pose
     def apply(s, p, layer, root):
         S = s.S; F = {}
@@ -350,6 +360,10 @@ class Char:
         F['W'] = W if W is not None else ZERO
         if p.get('shield'): sh = p['shield']; F['SH'] = C @ T(*sh[:3]) @ rot(*sh[3:6])
         Wr = W.to_3x3().to_4x4() if W is not None else None
+        def xframes():
+            for nm, (par, m) in (p.get('xf') or {}).items():
+                if nm not in F and par in F: F[nm] = F[par] @ m
+        xframes()
         for sd, sx in (('R', 1), ('L', -1)):
             sh = C @ V((sx * S.shw, 0, S.shz)); tg = p.get('h' + sd); hrot = None
             if tg is None and W is not None and sd == 'R': wr = W @ V((0, -.05, .0)); hrot = Wr
@@ -370,12 +384,12 @@ class Char:
             pole = p.get('k' + sd); pole = (P.to_3x3() @ V(pole)) if pole else (P.to_3x3() @ V((sx * .18, 1, .12)))
             kn, an = ik(hip, fm.translation.copy(), S.th, S.sh, pole); fm.translation = an
             F['th' + sd] = align(hip, kn, pole); F['sh' + sd] = align(kn, an, pole); F['f' + sd] = fm
-        F['ROOT'] = M.Identity(4)
+        F['ROOT'] = M.Identity(4); xframes()
         wk = p.get('wkind')
         for ob, fr, ly, local, tag in s.parts:
             vis = layer == 'F' or ly == layer
             if tag and tag.startswith('wpn:'): vis = vis and W is not None and tag[4:] == wk
-            if fr == 'SH' and 'SH' not in F: vis = False
+            if fr not in F: vis = False
             if tag == 'skirt': vis = vis and not p.get('noskirt')
             ob.matrix_world = (root @ F[fr] @ local) if vis else ZERO
         if s.skirt and (layer in ('F', 'L')) and not p.get('noskirt'):
@@ -695,6 +709,124 @@ def hero_idle(S, wc, i, n):
     p['pel'][0] = .012 * s2; p['pel'][5] = .02 * s2; p['chest'][1] -= .03 * b; p['chest'][2] = -.015 * s2; p['head'][1] += .02 * b2; p['head'][0] += .05 * sin(ph - 1.4)
     p['wpn'][2] += .012 * b2; return p
 
+# ------------------------------------------------------------------ traversal set (hero) and surrender / alert set (guards)
+# Every clip is keyed for the twelve principles: a counter-move before the action, a stretched pose on the travel, a squashed one on the catch,
+# limbs and cloth arriving a beat after the hips (the "lag" phases below), and a settle past the final pose before it rests.
+def hang_ledge(S, i, n):
+    # both hands on the edge, body hung below it: the hips swing like a pendulum, the legs and head trail them
+    p = base(S); ph = 2 * pi * i / n; s = sin(ph); lag = sin(ph - 1.1); lag2 = sin(ph - 1.9)
+    p['pel'] = [.045 * s, -.22, 1.0, .05 * lag, .3, -.1 * s]; p['chest'] = [.04 * lag, .1, .05 * s]; p['head'] = [.1 * lag2, -.5, 0]
+    p['hR'] = (.2, .38, 1.72); p['hL'] = (-.2, .38, 1.72)
+    p['fR'] = ('P', .1 + .07 * lag, -.06 + .03 * lag2, -.84, -.1, .55); p['fL'] = ('P', -.1 + .07 * lag, -.1 - .03 * lag2, -.8, .1, .6)
+    p['sway'] = (.06 * lag2, -.08); p['spread'] = .04; return p
+def shimmy(S, i, n):
+    # hand over hand to the right: the lead hand lifts and arcs out (wide = stretch), the body swings across under it, the trail hand closes up (narrow = squash)
+    RX = [.14, .30, .42, .35, .28, .21][i]; LX = [-.21, -.28, -.35, -.42, -.28, -.14][i]; ar = i == 1; al = i == 4
+    p = base(S); ph = 2 * pi * i / n; s = sin(ph - .6); lag = sin(ph - 1.7); wide = (RX - LX - .35) / .42
+    p['pel'] = [.05 * s, -.22, 1.0 - .05 * wide, .08 * lag, .3, -.12 * s]; p['chest'] = [[-.05, -.2, -.12, 0, .12, .05][i], .1, .06 * s]; p['head'] = [-.5 + .08 * lag, -.4, 0]
+    p['hR'] = (RX, .38 - (.08 if ar else 0), 1.72 + (.1 if ar else 0)); p['hL'] = (LX, .38 - (.08 if al else 0), 1.72 + (.1 if al else 0))
+    p['fR'] = ('P', .1 + .11 * lag, -.06, -.84, -.1, .55); p['fL'] = ('P', -.1 + .11 * lag, -.1, -.8, .1, .6)
+    p['sway'] = (.08 * lag, -.08); p['spread'] = .05; return p
+def climbup(S, i, n):
+    # sink (anticipation) -> pull -> hook the right heel on the edge -> roll the hips over it -> land low on top (squash) -> settle in a crouch
+    p = base(S); A = S.ank; Z = 1.72
+    F = [dict(pel=[0, -.24, .9, 0, .28, 0], chest=[0, .08, 0], head=[0, -.55, 0], hR=(.2, .38, Z), hL=(-.2, .38, Z), fR=[.1, -.55, .14, -.1, .6], fL=[-.1, -.58, .18, .1, .6]),
+         dict(pel=[0, -.1, 1.32, 0, .3, 0], chest=[0, .1, 0], head=[0, -.2, 0], hR=(.2, .38, Z), hL=(-.2, .38, Z), eR=(.9, -.2, -.3), eL=(-.9, -.2, -.3), fR=[.1, -.38, .5, -.1, .5], fL=[-.12, .1, .7, .1, -.3]),
+         dict(pel=[-.05, -.02, 1.55, .3, .55, -.25], chest=[-.2, .2, .1], head=[.1, -.1, 0], hR=(.22, .36, Z + .02), hL=(-.24, .4, Z + .02), eR=(1, -.2, .2), eL=(-1, -.2, .2), fR=[.52, .34, 1.8, -1.2, 0], kR=(1, .3, .4), fL=[-.14, -.3, .75, .1, .5]),
+         dict(pel=[.1, .22, 1.95, .25, .85, -.3], chest=[-.15, .25, .1], head=[0, -.3, 0], hR=(.34, .46, Z + .02), hL=(-.18, .3, Z + .02), eR=(1, -.2, .3), eL=(-1, -.2, .2), fR=[.46, .5, 1.8, -.7, 0], kR=(1, .4, .3), fL=[-.2, -.25, 1.5, .2, .9]),
+         dict(pel=[0, .3, Z + .42, 0, .5, 0], chest=[0, .5, 0], head=[0, -.35, 0], hR=(.24, .68, Z + .04), hL=(-.24, .64, Z + .04), fR=[.2, .42, Z + A, -.4, 0], kR=(.7, 1, 0), fL=[-.18, .02, Z + A + .06, .3, .7], kL=(-.6, 1, -.2)),
+         dict(pel=[0, .3, Z + .6, 0, .25, 0], chest=[0, .3, 0], head=[0, -.3, 0], hR=(.22, .55, Z + .34), hL=(-.22, .5, Z + .3), fR=[.2, .42, Z + A, -.4, 0], kR=(.7, 1, 0), fL=[-.18, .02, Z + A + .06, .3, .7], kL=(-.6, 1, -.2))]
+    p.update(F[i]); p['spread'] = .08; p['sway'] = (0, [-.08, -.02, .04, .08, -.06, -.02][i]); return p
+def perch(S, i, n):
+    # gargoyle crouch on top of something: heels up, knees wide, one hand down on the edge, the head slowly scanning
+    p = base(S); A = S.ank; ph = 2 * pi * i / n; b = sin(ph); b2 = sin(ph - .9)
+    p['pel'] = [.008 * b2, -.02, .5 + .008 * b, 0, .35, 0]; p['chest'] = [.05 * b2, .5 - .025 * b, 0]; p['head'] = [.3 * sin(ph - 1.5), -.45 + .02 * b2, 0]
+    p['fR'] = [.21, .08, A + .05, -.5, .55]; p['fL'] = [-.21, .08, A + .05, .5, .55]; p['kR'] = (.75, 1, 0); p['kL'] = (-.75, 1, 0)
+    p['hR'] = (.19, .52, .05); p['eR'] = (.9, -.2, -.2); p['hL'] = (-.37, .25, .44 + .008 * b); p['eL'] = (-.7, -.7, .3); p['sway'] = (.015 * b2, -.1); p['spread'] = .14; return p
+def dropkill(S, i, n):
+    # coil on the ledge -> stretched in the air, arms high -> knees drive him down -> crushed low, arm drawn back -> the blow -> up into a crouch
+    p = base(S); A = S.ank
+    F = [dict(pel=[0, -.3, .75, 0, .55, 0], chest=[0, .3, 0], head=[0, -.5, 0], hR=(.38, -.6, .95), hL=(-.38, -.6, .95), fR=[.14, -.2, A + .02, -.2, .3], fL=[-.14, -.35, A + .06, .2, .6], kR=(.5, 1, 0), kL=(-.5, 1, 0)),
+         dict(pel=[0, -.05, 1.5, 0, .3, 0], chest=[0, -.15, 0], head=[0, .3, 0], hR=(.5, .1, 2.15), hL=(-.5, .05, 2.1), fR=[.16, .2, 1.15, -.2, .4], fL=[-.16, .1, 1.05, .2, .6]),
+         dict(pel=[0, .12, .72, 0, .5, 0], chest=[0, .35, 0], head=[0, 0, 0], hR=(.2, .5, .95), hL=(-.2, .5, 1.0), fR=[.2, -.1, .16, -.2, 1.0], fL=[-.2, -.14, .2, .2, 1.1], kR=(.4, 1, -.2), kL=(-.4, 1, -.2)),
+         dict(pel=[0, .15, .4, -.15, .6, 0], chest=[-.55, .25, 0], head=[.45, .15, 0], hR=(.55, -.3, 1.1), eR=(.9, -.6, .3), hL=(-.1, .58, .3), fR=[.22, -.22, .09, -.2, 1.3], fL=[-.2, -.28, .09, .2, 1.3], kR=(.4, 1, -.2), kL=(-.4, 1, -.2)),
+         dict(pel=[0, .22, .38, .18, .75, 0], chest=[.5, .5, 0], head=[-.4, .15, 0], hR=(-.02, .74, .26), hL=(-.3, .3, .5), fR=[.22, -.22, .09, -.2, 1.3], fL=[-.2, -.28, .09, .2, 1.3], kR=(.4, 1, -.2), kL=(-.4, 1, -.2)),
+         dict(pel=[0, .12, .56, 0, .3, 0], chest=[0, .28, 0], head=[0, -.25, 0], hR=(.24, .4, .7), hL=(-.22, .4, .66), fR=[.2, .12, A, -.3, 0], fL=[-.2, -.24, .09, .2, 1.3], kR=(.6, 1, 0), kL=(-.4, 1, -.2))]
+    p.update(F[i]); p['spread'] = .1; p['sway'] = (0, [-.05, -.2, .12, .06, .04, -.02][i]); return p
+def breach(S, i, n):
+    # coil back -> launch, right shoulder leading and both forearms across the face -> balled up through the glass -> opening for the floor -> deep landing, hand down -> crouch
+    p = base(S); A = S.ank; grd = dict(hR=('H', -.05, .15, .16), hL=('H', .05, .17, .08), eR=(.5, .9, -.2), eL=(-.5, .9, -.2))
+    F = [dict(pel=[0, -.25, .78, .5, .3, -.15], chest=[.3, .25, 0], head=[-.5, .1, 0], hR=('H', .2, .15, -.15), hL=('H', -.2, .2, -.2), fR=[.16, -.1, A, .3, 0], fL=[-.14, -.4, A + .05, .5, .5]),
+         dict(grd, pel=[0, .0, 1.02, 1.1, .15, .6], chest=[.1, .3, .15], head=[-.6, .15, 0], fR=('P', .12, .1, -.5, 0, .4), fL=('P', -.1, -.25, -.8, 0, .9)),
+         dict(grd, pel=[0, .2, 1.12, 1.25, .3, .85], chest=[.1, .55, .1], head=[-.5, .2, 0], fR=('P', .13, .3, -.38, 0, .3), fL=('P', -.12, .2, -.45, 0, .5)),
+         dict(grd, pel=[0, .3, .9, .8, .35, .35], chest=[0, .4, 0], head=[-.4, .1, 0], fR=('P', .14, .3, -.6, 0, -.2), fL=('P', -.12, .05, -.6, 0, .3)),
+         dict(pel=[0, .3, .4, .25, .55, 0], chest=[-.1, .5, 0], head=[0, .2, 0], hR=(.34, .3, .55), hL=(-.26, .72, .06), fR=[.22, .5, A, -.4, 0], kR=(.7, 1, 0), fL=[-.2, .02, A + .06, .4, .8], kL=(-.5, 1, -.3)),
+         dict(pel=[0, .28, .6, 0, .25, 0], chest=[0, .3, 0], head=[0, -.3, 0], hR=(.26, .55, .75), hL=(-.24, .55, .7), fR=[.2, .48, A, -.3, 0], kR=(.7, 1, 0), fL=[-.2, .02, A + .06, .4, .8], kL=(-.5, 1, -.3))]
+    p.update(F[i]); p['spread'] = .1; p['sway'] = ([0, -.08, -.1, -.06, .05, 0][i], [-.04, -.2, -.22, -.14, .1, -.02][i]); return p
+def cutglass(S, i, n):
+    # one knee down at a pane: the left hand holds the suction cup still, the right walks the cutter round it; head and shoulders follow the tool
+    p = base(S); ph = 2 * pi * i / n; c1, s1 = cos(ph), sin(ph); q = legs(S, 'stand', 0, 1, True)
+    for k_ in ('fR', 'fL', 'kR', 'kL', 'spread'): p[k_] = q[k_]
+    p['pel'] = crouch_pel(S); p['pel'][1] = -.1; p['pel'][0] = .012 * c1; p['chest'] = [-.1 - .07 * c1, .34, .03 * s1]; p['head'] = [.12 + .12 * cos(ph - .5), -.1, 0]
+    p['hR'] = (.1 + .12 * c1, .5 + .012 * sin(2 * ph), 1.0 + .12 * s1); p['eR'] = (.8, -.3, -.3 - .25 * s1); p['hL'] = (-.13, .5, 1.02); p['eL'] = (-.9, -.2, -.2)
+    p['xf'] = {'TR': ('hR', T(0, .07, 0)), 'TL': ('hL', T(0, .07, 0))}; return p
+def ropeclimb(S, i, n):
+    # hand over hand up a rope: reach long with one arm (stretch), haul so that elbow flares out as the knees pump up (squash), clamp the feet, swap sides
+    p = base(S); h = i % 3; sd = 1 if i < 3 else -1; q = [0, .6, 1][h]
+    p['pel'] = [.03 * sd * (1 - q), -.1, .95, .16 * sd * (1 - q), -.05, .09 * sd * (1 - q)]; p['chest'] = [.3 * sd * (1 - q), .12, 0]; p['head'] = [-.14 * sd * (1 - q), -.22, .06 * sd * q]
+    hi = (.03 * sd, .38, 1.9 - .2 * q); lo = (-.03 * sd, .36, 1.45 - .1 * q) if h < 2 else (-.22 * sd, .3, 1.68)
+    p['hR' if sd > 0 else 'hL'] = hi; p['hL' if sd > 0 else 'hR'] = lo; p['eL' if sd > 0 else 'eR'] = (-sd * 1., -.15, 0); p['eR' if sd > 0 else 'eL'] = (sd * .4, -.3, -.8)
+    fz = [.2, .42, .56][h]; kw = [.5, 1, 1][h]
+    p['fR'] = [.07, .24, fz, -.6, .5]; p['fL'] = [-.07, .22, fz + .08, .6, .5]; p['kR'] = (kw, .5, .1); p['kL'] = (-kw, .5, .1); p['sway'] = (.04 * sd * (1 - q), -.06); p['spread'] = .05 + .06 * q; return p
+def carry(S, i, n):
+    # a man over the left shoulder: short heavy steps, the hips sink on each one, the dead weight (his arms, head, legs) swings a beat behind
+    p = legs(S, 'walk', i, n); ph = 2 * pi * i / n; b = cos(2 * ph)
+    for f in ('fR', 'fL'): p[f][1] *= .8
+    p['pel'][2] -= .05 + .02 * b; p['pel'][4] = .12; p['pel'][5] = .05 + .03 * sin(ph); p['chest'] = [-.5 * p['pel'][3], .2, .08]; p['head'] = [.12, .06, .14]
+    p['xf'] = {'B0': ('C', T(-.2, 0, .34)), 'B1': ('C', T(-.2, -.1, .33) @ rot(0, .6 + .09 * sin(2 * ph - 1.0), .07 * sin(ph - .8))), 'B2': ('C', T(-.2, .13, .3) @ rot(0, -.55 + .07 * sin(2 * ph - 1.4), .06 * sin(ph - 1.2)))}
+    p['hL'] = ('B2', 0, .1, -.3); p['eL'] = (-.6, .3, -.8); p['hR'] = (.27 * S.w, .1 - .45 * p['fR'][1], .98 + .03 * b); p['spread'] = p.get('spread', 0) + .04; return p
+
+def kneel_legs(p, S):
+    p['fR'] = [.14 * S.w, -.44 * S.k, .08, 0, 1.4]; p['fL'] = [-.14 * S.w, -.44 * S.k, .08, 0, 1.4]; p['kR'] = (.25, 1, 0); p['kL'] = (-.25, 1, 0)
+def handsup(S, wc, i, n):
+    # on his knees, fingers laced behind the head, weapon on the floor in front of him: breathing hard, elbows and head trailing the chest
+    p = base(S); k = S.k; ph = 2 * pi * i / n; b = sin(ph); b2 = sin(ph - .9)
+    p['pel'] = [0, 0, (.5 + .008 * b) * k, 0, -.04, 0]; p['chest'] = [0, -.06 - .03 * b, 0]; p['head'] = [.07 * sin(ph - 1.6), .28 + .03 * b2, 0]
+    p['hR'] = ('H', .075, -.105, .13); p['hL'] = ('H', -.075, -.105, .13); p['eR'] = (1, -.05, .25 + .08 * b2); p['eL'] = (-1, -.05, .25 + .08 * b2)
+    kneel_legs(p, S); p['wkind'] = wc; p['wpn'] = [.3, .52, .035, .7, 0, pi / 2]; p['spread'] = .1; return p
+def handsup_in(S, wc, i, n):
+    # the give-up: flinch back and let go of the weapon -> hands shoot straight up as the knees buckle -> knees hit, he folds forward -> rocks back upright
+    p = base(S); k = S.k; A = S.ank; w = S.w; p['wkind'] = wc
+    if i == 0: p.update(pel=[0, -.05, .94 * k, 0, -.1, 0], chest=[0, -.14, 0], head=[0, -.1, 0], hR=('C', .4, .22, 0), hL=('C', -.4, .22, .02), eR=(.9, -.3, -.5), eL=(-.9, -.3, -.5), wpn=[.3, .42, .55, .3, .5, .6], fR=[.13 * w, -.08, A, -.2, 0], fL=[-.13 * w, .04, A, .2, 0])
+    elif i == 1: p.update(pel=[0, -.02, .76 * k, 0, .05, 0], chest=[0, -.05, 0], head=[0, .05, 0], hR=('C', .36, .12, .58), hL=('C', -.36, .12, .58), eR=(1, -.2, 0), eL=(-1, -.2, 0), wpn=[.3, .5, .08, .6, 0, 1.2], fR=[.14 * w, -.22, A + .04, -.1, .7], fL=[-.14 * w, -.2, A + .04, .1, .7])
+    elif i == 2: p.update(pel=[0, .02, .46 * k, 0, .22, 0], chest=[0, .2, 0], head=[0, .4, 0], hR=('H', .14, -.02, .2), hL=('H', -.14, -.02, .2), eR=(1, .3, .3), eL=(-1, .3, .3), wpn=[.3, .52, .035, .7, 0, pi / 2]); kneel_legs(p, S)
+    else: p = handsup(S, wc, 0, 4); p['chest'][1] = -.11; p['head'][1] = .2
+    p['spread'] = .1; return p
+def callout(S, wc, i, n, shield=False):
+    # breath in and rock back (anticipation) -> hand cupped to the mouth, chest and head thrown forward on the shout -> holds, settling -> hand drops
+    p = upper(S, wc, 'low', 0, 3, shield=shield)
+    p['chest'][1] += [-.08, -.14, .2, .15, .14, .05][i]; p['chest'][0] += [0, .05, -.1, -.08, -.08, -.02][i]; p['head'][1] += [-.08, -.16, .12, .06, .05, 0][i]; p['head'][0] += [0, -.04, .06, .05, .05, 0][i]
+    p['pel'][1] = [-.01, -.03, .05, .04, .04, .01][i]; p['wpn'][2] -= [0, 0, .05, .04, .04, .01][i]
+    if not shield:
+        p['hL'] = [('C', -.16, .24, .08), ('H', -.1, .1, .06), ('H', -.09, .115, .07), ('H', -.09, .11, .07), ('H', -.09, .11, .07), ('C', -.17, .22, 0)][i]
+        if 0 < i < 5: p['eL'] = (-1, .25, .1)
+    return p
+def radio2(S, wc, i, n, shield=False):
+    # weapon low, free hand squeezing the handset on the left shoulder, head turned and tipped down to it; nods as he talks
+    p = upper(S, wc, 'low', 0, 3, shield=shield); ph = 2 * pi * i / n
+    p['head'] = [.5 + .05 * sin(ph - .7), .22 + .04 * sin(2 * ph), -.3]; p['chest'][0] += .1; p['chest'][1] += .05 + .02 * sin(ph); p['chest'][2] = -.06
+    if not shield: p['hL'] = ('C', -.15 * S.w + .006 * sin(2 * ph), .105, .285); p['eL'] = (-1, .15, .05 + .05 * sin(ph))
+    return p
+def pulled(S, wc, i, n):
+    # hauled over an edge from below: jolts upright, arms thrown wide -> jack-knifes over it -> the legs come up behind -> head first, kicking -> gone
+    p = base(S); k = S.k; A = S.ank; p['wkind'] = wc
+    F = [dict(pel=[0, .05, .95 * k, 0, .1, 0], chest=[.1, -.25, 0], head=[0, -.35, 0], wpn=('C', .42, .12, .2, -.6, -.5, .3), hL=(-.46, .1, 1.55 * k), fR=[.13, -.02, A, -.15, 0], fL=[-.13, -.1, A + .03, .15, .3]),
+         dict(pel=[0, .24, .93 * k, 0, .7, 0], chest=[-.1, .5, 0], head=[0, -.3, 0], wpn=('C', .36, .4, .1, .2, .5, 0), hL=(-.34, .85, .75), fR=[.14, -.06, A + .06, -.1, .7], fL=[-.14, -.14, A + .1, .1, .9]),
+         dict(pel=[.03, .36, 1.02 * k, .08, 1.45, .1], chest=[.1, .6, 0], head=[.1, -.25, 0], wpn=('C', .45, .25, .2, .5, .3, .4), hL=(-.42, .9, .4), fR=('P', .15, -.12, -.8, -.2, 1.0), fL=('P', -.13, -.3, -.68, .2, 1.1)),
+         dict(pel=[.05, .5, .85, .14, 2.2, .16], chest=[.15, .3, 0], head=[.2, -.3, 0], wpn=('C', .5, .05, .3, .9, 0, .6), hL=('C', -.5, .1, .35), fR=('P', .2, -.25, -.74, -.3, 1.2), fL=('P', -.14, .1, -.8, .2, .6)),
+         dict(pel=[.06, .6, .45, .2, 2.75, .2], chest=[.2, .1, 0], head=[.25, -.35, 0], wpn=('C', .52, -.1, .3, 1.2, 0, .8), hL=('C', -.52, -.05, .4), fR=('P', .24, .1, -.8, -.4, .8), fL=('P', -.2, -.3, -.7, .3, 1.2))]
+    p.update(F[i]); p['spread'] = .1; p['sway'] = (0, -.1); return p
+
 # ------------------------------------------------------------------ civilians (unarmed)
 def civ_idle(S, i, n):
     p = base(S); ph = 2 * pi * i / n; p['chest'] = [.06 * sin(ph), .06, 0]; p['head'] = [.22 * sin(ph), .03, 0]; p['hR'] = (.2, .2, 1.02 * S.k); p['eR'] = (.9, -.3, -.5); return p
@@ -716,7 +848,7 @@ def civ_cower(S, i, n):
 # ------------------------------------------------------------------ specs
 SPECS = {
  'hero': dict(col=dict(top=(.022, .023, .027), pant=(.02, .02, .024), vest=(.02, .021, .024), skin=(.62, .42, .33), hair=(.018, .016, .016)),
-              skirt=(.62, 1.5), collar=True, harness=True, hair='messy', nvg=True, holster=True, watch=True, wet=.75, weapons=['pistol', 'smg', 'shotgun', 'rifle']),
+              skirt=(.62, 1.5), collar=True, harness=True, hair='messy', nvg=True, holster=True, watch=True, wet=.75, weapons=['pistol', 'smg', 'shotgun', 'rifle'], props=True),
  'guard': dict(col=dict(top=(.035, .036, .042), pant=(.032, .033, .038), vest=(.03, .03, .034), skin=(.6, .42, .34), hair=(.025, .02, .018), glove=(.5, .36, .3)),
                skirt=(.2, 1.12), shirt=(.55, .56, .6), hair='slick', earpiece=True, armband=True, wet=.4, top_bump=220, weapons=['pistol']),
  'vip': dict(col=dict(top=(.3, .29, .27), pant=(.28, .27, .25), vest=(.3, .3, .3), skin=(.6, .42, .34), hair=(.45, .45, .46), glove=(.6, .42, .34)),
@@ -772,6 +904,10 @@ def anims(ch):
         for wc in sp['weapons']: add(f'u_{wc}_run', 'U', 4, lambda i, wc=wc: run_arms(S, wc, i, 4), 8)
         for wc in sp['weapons']: add(f'u_{wc}_idle', 'U', 8, lambda i, wc=wc: hero_idle(S, wc, i, 8), 2.5)
         add('f_melee2', 'F', 5, lambda i: melee2(S, i, 5), 14, False); add('f_kick', 'F', 5, lambda i: kick(S, i, 5), 12, False); add('f_tdknee', 'F', 6, lambda i: td_knee(S, i, 6), 9, False); add('f_throw', 'F', 6, lambda i: throw(S, i, 6), 9, False)
+        # traversal set, played by name from game/js/moves.js (no layer prefix: these are whole-body clips with their own names)
+        add('hang', 'F', 6, lambda i: hang_ledge(S, i, 6), 5); add('shimmy', 'F', 6, lambda i: shimmy(S, i, 6), 8); add('climbup', 'F', 6, lambda i: climbup(S, i, 6), 9, False); add('perch', 'F', 4, lambda i: perch(S, i, 4), 3)
+        add('dropkill', 'F', 6, lambda i: dropkill(S, i, 6), 10, False); add('breach', 'F', 6, lambda i: breach(S, i, 6), 12, False); add('cutglass', 'F', 6, lambda i: cutglass(S, i, 6), 8)
+        add('ropeclimb', 'F', 6, lambda i: ropeclimb(S, i, 6), 8); add('carry', 'F', 8, lambda i: carry(S, i, 8), 10)
     elif sp.get('civ'):
         add('u_idle', 'U', 3, lambda i: civ_idle(S, i, 3), 2); add('u_dance', 'U', 6, lambda i: civ_dance(S, i, 6), 9); add('u_panic', 'U', 4, lambda i: civ_panic(S, i, 4), 10)
         add('l_dance', 'L', 6, lambda i: civ_dlegs(S, i, 6), 9); add('f_cower', 'F', 2, lambda i: civ_cower(S, i, 2), 3)
@@ -788,6 +924,9 @@ def anims(ch):
         add('f_kneel', 'F', 6, lambda i: kneel(S, i, 6), 9, False); add('f_thrown', 'F', 5, lambda i: thrown(S, i, 5), 9, False); add('f_reel', 'F', 3, lambda i: reel(S, i, 3), 8, False)
         add('u_idle_look', 'U', 8, lambda i: idle_look(S, wc, i, 8, sh), 4, False); add('u_idle_shift', 'U', 8, lambda i: idle_shift(S, wc, i, 8, sh), 5, False)
         var = list(SPECS).index(CHAR); add('f_death', 'F', 5, lambda i: death(S, i, 5, var), 9, False)
+        # surrender / alert set: handsup + pulled are whole-body, radio + callout are upper-body (they play over the walking legs)
+        add('handsup', 'F', 4, lambda i: handsup(S, wc, i, 4), 3); add('handsup_in', 'F', 4, lambda i: handsup_in(S, wc, i, 4), 8, False)
+        add('callout', 'U', 6, lambda i: callout(S, wc, i, 6, sh), 8, False); add('radio', 'U', 4, lambda i: radio2(S, wc, i, 4, sh), 3); add('pulled', 'F', 5, lambda i: pulled(S, wc, i, 5), 9, False)
     add('l_stand', 'L', 1, lambda i: legs(S, 'stand', i, 1), 1); add('l_walk', 'L', 8, lambda i: legs(S, 'walk', i, 8), 12)
     add('l_cstand', 'L', 1, lambda i: legs(S, 'stand', i, 1, True), 1); add('l_run', 'L', 8, lambda i: legs(S, 'run', i, 8), 14)
     if CHAR == 'hero': add('l_cwalk', 'L', 8, lambda i: legs(S, 'walk', i, 8, True), 10)
@@ -804,7 +943,7 @@ def tw(fn):
         if j % 2 == 0: return fn(j // 2)
         a, b = fn(j // 2), fn(j // 2 + 1); return {k: (mix(a[k], b[k]) if k in b else a[k]) for k in a}
     return g
-X2 = ('f_takedown', 'f_tdknee', 'f_throw', 'f_melee', 'f_melee2', 'f_kick', 'f_choked', 'f_kneel', 'f_thrown', 'f_death', 'f_death2', 'f_vault', 'f_slide')
+X2 = ('f_takedown', 'f_tdknee', 'f_throw', 'f_melee', 'f_melee2', 'f_kick', 'f_choked', 'f_kneel', 'f_thrown', 'f_death', 'f_death2', 'f_vault', 'f_slide', 'climbup', 'dropkill', 'breach', 'pulled')
 def main():
     sc = setup_scene(); os.makedirs(OUT, exist_ok=True)
     if CHAR == 'dog':

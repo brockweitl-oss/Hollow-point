@@ -39,7 +39,7 @@
   const CH = [
     { id: 'ghost', name: 'Ghost', text: () => 'Never be spotted', ok: S => S.spotted === 0, stealth: 1 },
     { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0, stealth: 1 },
-    { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 420), ok: (S, m) => S.time < (m.par || 420) },
+    { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 240), ok: (S, m) => S.time < (m.par || 240) },
     { id: 'wick', name: 'Gun-fu', text: () => 'Three finishers', ok: S => S.finishers >= 3 },
     { id: 'cell', name: 'Third Echelon', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
     { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 },
@@ -91,7 +91,8 @@
     if (!G.raid && D.reserve >= 2 && alive < D.n0 * .5 && G.alert < 3 && !D.timer && G.power.on) { D.t += dt; if (D.t > 60) { D.t = 0; D.reserve -= 2; const b = G.bodies.filter(q => q.e && !q.tuck && q.e.level === m.reinforce.level); const to = b.length ? HP.pick(b) : null; spawn(['rifle', 'guard'], m.reinforce, to ? { x: to.x, y: to.y, level: m.reinforce.level } : null, false); for (const e of G.enemies.slice(-2)) e.flash = true; U.addFeed('RADIO: "Sweep team moving in."', '#ffd060'); HP.audio.play('alert', null, null, .35); } }
     // countdowns
     if (D.timer) { D.timer.t -= dt; if (D.timer.t <= 10 && Math.floor(D.timer.t) !== Math.floor(D.timer.t + dt)) HP.audio.play('ui', null, null, .8, 1.6); if (D.timer.t <= 0) { const why = D.timer.fail; D.timer = null; if (why) { F.flash = 1; F.addShake(30); HP.audio.play('explosion', null, null, 1); G.failWhy = why; HP.endMission(false); } } }
-    if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms) { G.failWhy = m.alarmFail || 'The alarm went twice. The targets were evacuated.'; U.banner('TARGETS EVACUATED', 'Contract void', '#ff4a3a', 3); HP.endMission(false); }
+    if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms && G.alarm.on && !D.alWarn) { D.alWarn = 1; U.addFeed('ALARM  ten seconds before the call gets out. Cut the last live panel to stop it', '#ff5a40'); }
+    if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms && G.alarm.on && G.alarm.t > 10 && G.alarmLive()) { G.failWhy = m.alarmFail || 'The alarm went twice. The targets were evacuated.'; U.banner('TARGETS EVACUATED', 'Contract void', '#ff4a3a', 3); HP.endMission(false); }
     // hacking a lock: stay on it, and it is not quiet
     if (D.hack) { const h = D.hack, o = h.o; if (p.level !== o.level || HP.dist(p.x, p.y, o.x, o.y) > 80 || p.state !== 'normal') { D.hack = null; F.text(o.x, o.y - 30, 'HACK LOST', '#ff9040', o.level); }
       else { const need = (HP.profile.cls === 'operator' ? 5 : 8) * HP.M.hack, t0 = h.t; h.t += dt; if (Math.floor(h.t / 1.4) !== Math.floor(t0 / 1.4)) { G.noise(o.x, o.y, o.level, 150, 'impact', p); F.ring(o.x, o.y, 40, '143,208,255', o.level, .4); F.text(o.x, o.y - 30, 'HACK ' + Math.round(h.t / need * 100) + '%', '#8fd0ff', o.level); HP.audio.play('ui', o.x, o.y, .5, 1.3); }
@@ -106,6 +107,9 @@
   HP.Enemy.prototype.s_flee = function (dt, L) {
     const d = this.fleeTo, F = HP.fx; this.flash = false; this.fleeT = (this.fleeT || 0) + dt;
     if (this.fleeT < 5) { this.vx *= .7; this.vy *= .7; this.look(this.aim + Math.sin(this.fleeT * 6) * .08, 4, dt); if (!this.fleeSaid) { this.fleeSaid = 1; F.text(this.x, this.y - 44, 'Get the car! Now!', '#ffd060', this.level, true); } return; }
+    // his two closest men go with him: he is never alone on the way to the car
+    if (!this.fleeEsc) this.fleeEsc = G.enemies.filter(e => e !== this && !e.dead && e.level === this.level && e.weapon && e.type !== 'dog' && !e.def.hold && HP.dist(e.x, e.y, this.x, this.y) < 460).sort((a, b) => HP.dist(a.x, a.y, this.x, this.y) - HP.dist(b.x, b.y, this.x, this.y)).slice(0, 2);
+    this.fleeEt = (this.fleeEt || 0) - dt; if (this.fleeEt <= 0) { this.fleeEt = 1.4; this.fleeEsc.forEach((e, i) => { if (e.dead || e.state === 'combat' || e.stag > 0) return; const a = this.aim + (i ? 2.4 : -2.4); e.state = 'investigate'; e.st = 0; e.alertPos = { x: this.x + Math.cos(a) * 46, y: this.y + Math.sin(a) * 46, level: this.level }; e.dest = e.alertPos; e.hostileT = 20; e.sus = Math.max(e.sus, .7); e.flash = true; }); }
     if (this.goTo(d, this.def.run * .74, dt, L) || HP.dist(this.x, this.y, d.x, d.y) < 46) {
       this.vx *= .5; this.vy *= .5; const was = this.carT || 0; this.carT = was + dt; const left = Math.ceil(12 - this.carT);
       if (!was) { U.banner((this.name || 'TARGET') + ' IS AT THE CAR', 'Twelve seconds before he is gone', '#ff8040', 2.6); HP.audio.play('alert', null, null, .6); }

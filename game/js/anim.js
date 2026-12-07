@@ -21,6 +21,10 @@
   // frame index for an animation at time t (seconds); non-looping ones hold their last frame
   A.frame = (ch, k, t) => { const e = D.chars[ch] && D.chars[ch][k]; if (!e) return 0; if (e.x2) return Math.max(0, Math.min((e.n - 1) / 2, Math.floor(t * e.fps * 2) / 2)); const f = Math.floor(t * e.fps); return e.loop ? ((f % e.n) + e.n) % e.n : Math.max(0, Math.min(e.n - 1, f)); };
   // animations rendered with in-betweens (x2) keep their old frame numbering: frame 2.5 is the pose halfway between keys 2 and 3. A.half snaps a running index to the half step when the in-betweens exist
+  // named clips (hang, shimmy, climbup, handsup, callout ...): A.play draws clip k at time t since it started; A.dur is how long a one-shot runs; A.has tells whether a character has it
+  A.has = (ch, k) => !!(D.chars[ch] && D.chars[ch][k]);
+  A.dur = (ch, k) => { const e = D.chars[ch] && D.chars[ch][k]; return e ? (e.x2 ? (e.n + 1) / 2 : e.n) / e.fps : 0; };
+  A.play = (c, ch, k, t, ang, x, y, o) => A.draw(c, ch, k, A.frame(ch, k, t), ang, x, y, o);
   A.half = (ch, k, x) => { const e = D.chars[ch] && D.chars[ch][k]; return e && e.x2 ? Math.floor(x * 2) / 2 : Math.floor(x); };
   // draw frame f of (ch,k) facing ang at x,y. The nearest of the 8 rendered facings is used and rotated by the small remainder,
   // so shading stays lit from the same world direction whichever way the character turns.

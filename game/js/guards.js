@@ -151,7 +151,7 @@
     // 1. radio check-ins: a post that goes quiet is called, then visited
     if (G.alert < 3) {
       D.chkCd = (D.chkCd || 0) - tk;
-      for (const b of G.bodies) { if (b.gd || !b.e) continue; b.gd = 1; b.missed = true; const e = b.e; if (b.found || e.reinforce || e.type === 'dog' || !e.def.radio || e.gdSurr) continue; D.q.push({ b, t: rand(16, 26), s: 0, n: G.enemies.indexOf(e) + 1 }); }
+      for (const b of G.bodies) { if (b.gd || !b.e) continue; b.gd = 1; b.missed = true; const e = b.e; if (b.found || e.reinforce || e.type === 'dog' || !e.def.radio || e.gdSurr) continue; D.q.push({ b, t: rand(32, 46), s: 0, n: G.enemies.indexOf(e) + 1 }); }
       const c = D.q[0];
       if (c) {
         const b = c.b, h = (b.e || b.e0 || b).home || b; c.t -= tk;
@@ -174,7 +174,7 @@
     }
     // 5. what makes them stay rattled
     if (G.alert === 3) { D.hadCombat = true; D.wasHot = true; }
-    if (!D.rattled && ((D.wasHot && G.alert < 3) || G.alarm.on || G.bodies.some(b => b.found && !b.stash))) rattle(G.alarm.on ? 'the alarm went up' : D.wasHot ? 'they have seen you' : 'they found a body');
+    if (!D.rattled && ((D.wasHot && G.alert < 3 && (HP.guardsKnow() > 0 || (D.wasHot = false))) || G.alarm.on || G.bodies.some(b => b.found && !b.stash))) rattle(G.alarm.on ? 'the alarm went up' : D.wasHot ? 'they have seen you' : 'they found a body');
     // searching guards open the lockers
     for (const e of G.enemies) {
       if (!reg(e) || e.state !== 'search' || e.delayT > 0) { if (e.gdLock && e.state !== 'search') e.gdLock = null; continue; }
@@ -188,7 +188,7 @@
     D.peak = cs.length ? Math.max(D.peak, cs.length) : (D.calmT = (D.calmT || 0) + tk) > 6 ? 0 : D.peak; if (cs.length) D.calmT = 0;
     if (cs.length === 1 && reg(cs[0])) {
       const e = cs[0], others = G.enemies.filter(o => o !== e && reg(o));
-      if (others.length && !e.gdLone) { e.gdLone = G.time; say(e, pick(['Need backup, now!', "I'm alone here! Get to me!", 'Contact! I need bodies here!']), '#ff9a80', true); e.radio(G.lkp || p, 1400); e.radioT = 1.2; }
+      if (others.length && !e.gdLone && !(e.callT > 0)) { e.gdLone = G.time; say(e, pick(['Need backup, now!', "I'm alone here! Get to me!", 'Contact! I need bodies here!']), '#ff9a80', true); e.radio(G.lkp || p, 1400); e.radioT = 1.2; }
       if (e.gdLone && G.time - e.gdLone < 10) e.role = 'hold';
       const help = others.some(o => o.level === e.level && (o.state === 'search' || o.state === 'alarmrun') && dist(o.x, o.y, e.x, e.y) < 700);
       if (D.peak >= 3 && !help && !e.gdBroke && !e.def.frontArmor && !e.def.shield && !e.def.officer && e.st > 1.5) { if (e.gdRoll == null) e.gdRoll = Math.random(); e.gdTry = (e.gdTry || 0) + 1; if (!(e.hp < e.maxHp * .6 || e.gdRoll < .55) || breakMorale(e) || e.gdTry > 5) e.gdBroke = true; }
@@ -213,7 +213,29 @@
     else if (s.kind === 'dark') F.text(e.x, e.y - 30, 'HIDDEN IN THE DARK', '#7fd0a0', this.level);
     else F.text(e.x, e.y - 30, 'IN THE OPEN', '#ffb060', this.level);
   };
-  const ed0 = EP.draw; EP.draw = function (c) { if (this.gdStash) return; return ed0.call(this, c); };
+  // ---------- named clips on a guard: e.playAnim('callout') / e.playAnim('radio', 3) / e.playAnim('pulled') / e.stopAnim() ----------
+  // Enemy.draw picks its sprites from state (legs l_* under a torso u_*). A requested clip is swapped in while that draw runs, so every overlay drawn by the
+  // other wrappers stays: an upper-body clip (manifest l:'U': radio, callout) replaces the resting torso and the legs keep walking; a whole-body clip
+  // (l:'F': handsup, pulled) replaces legs and torso. Firing, reloading, flinching, staggering and dying always show through. A surrendered guard
+  // (gdSurr) drops to his knees (handsup_in) and stays there with his hands behind his head (handsup).
+  const clipOf = (e, k) => { const d = HP.animData.chars[e.spr]; return d && d[k]; };
+  const REST = { u_low: 1, u_aim: 1, uc_aim: 1, u_radio: 1, u_scan: 1, u_hurt: 1, u_idle_look: 1, u_idle_shift: 1 };
+  EP.playAnim = function (k, dur) { const m = clipOf(this, k); if (!m) return false; this.clip = { k, t0: G.time, end: G.time + (dur != null ? dur : m.loop ? 2.5 : HP.anim.dur(this.spr, k) + .2), full: m.l !== 'U' }; return true; };
+  EP.stopAnim = function (k) { if (this.clip && (!k || this.clip.k === k)) this.clip = null; };
+  const ed0 = EP.draw; EP.draw = function (c) {
+    if (this.gdStash) return; const A = HP.anim, tm = G.time, CH = this.spr; let cl = this.clip, k = null, t = 0, full = true;
+    if (cl && (tm >= cl.end || this.dead)) cl = this.clip = null;
+    if (this.gdSurr && !this.dead && clipOf(this, 'handsup')) { if (this.gdSurrAt == null) this.gdSurrAt = tm; t = tm - this.gdSurrAt; const d = A.dur(CH, 'handsup_in'); if (t < d) k = 'handsup_in'; else { k = 'handsup'; t -= d; } }
+    else { this.gdSurrAt = null; if (cl) { k = cl.k; t = tm - cl.t0; full = cl.full; } }
+    if (!k || !A.get(CH, k)) return ed0.call(this, c);
+    const d0 = A.draw, f = A.frame(CH, k, t), ang = this.ang;
+    A.draw = function (cx, ch, key, fr, a, x, y, o) {
+      if (ch !== CH || key[0] === 'f') return d0(cx, ch, key, fr, a, x, y, o);
+      if (key[0] === 'l') return full ? true : d0(cx, ch, key, fr, a, x, y, o);
+      return full || REST[key] ? d0(cx, ch, k, f, full ? ang : a, x, y, o) : d0(cx, ch, key, fr, a, x, y, o);
+    };
+    try { return ed0.call(this, c); } finally { A.draw = d0; }
+  };
 
   // ---------- 7. the search area ----------
   function zoneTick(dt) {
@@ -236,5 +258,55 @@
     c.save(); c.fillStyle = `rgba(${col},${.035 * z.a})`; c.beginPath(); c.arc(z.x, z.y, z.r, 0, 7); c.fill();
     c.strokeStyle = `rgba(${col},${.5 * z.a})`; c.lineWidth = 2; c.setLineDash([14, 10]); c.lineDashOffset = -t * 18; c.beginPath(); c.arc(z.x, z.y, z.r, 0, 7); c.stroke(); c.setLineDash([]);
     c.strokeStyle = `rgba(${col},${.35 * z.a})`; c.lineWidth = 1.5; c.beginPath(); c.moveTo(z.x - 9, z.y); c.lineTo(z.x + 9, z.y); c.moveTo(z.x, z.y - 9); c.lineTo(z.x, z.y + 9); c.stroke(); c.restore();
+  };
+
+  // ---------- 8. escalation: shout to whoever is close, fight, and only then get on the radio ----------
+  // A guard who makes you does not tell the building at once. He shouts (colleagues in earshot come), finds cover or
+  // engages, and after a few seconds gets a hand to his radio. Drop him, flash him or stagger him before that and
+  // the people who know are only the ones who heard the shout.
+  const spot1 = EP.spot; EP.spot = function () {
+    const was = this.state; spot1.call(this);
+    if (this.state === 'combat' && was !== 'combat' && D && !D.off && this.type !== 'dog') {
+      this.gknow = true; const told = G.time - (D.radioAt == null ? -99 : D.radioAt) < 25 || G.alarm.on;
+      this.callT = told ? 0 : (this.def.radio ? 4.5 : 7) * (D.rattled ? .7 : 1) * (this.gdRadK || 1); this.gdCall0 = this.callT; this.gdShout = told ? 0 : .7;
+    }
+  };
+  const cb0 = EP.s_combat; EP.s_combat = function (dt, L) {
+    if (D && !D.off && this.gdCall0 > 0) {
+      if (this.gdShout > 0) { this.gdShout -= dt; if (this.gdShout <= 0) { let n = 0; const at = G.lkp || G.player; for (const o of G.enemies) { if (o === this || o.dead || o.level !== this.level || o.state === 'combat' || !o.weapon) continue; const d = dist(o.x, o.y, this.x, this.y); if (d > 340 || (d > 190 && !L.los(this.x, this.y, o.x, o.y))) continue; o.alertTo(at, true); o.gknow = true; n++; }
+          say(this, n ? pick(['Contact! Over here!', 'He is here! On me!', 'Intruder! Get over here!']) : pick(['Contact!', 'Intruder!']), '#ff9a80', true); if (this.playAnim) this.playAnim('callout'); G.noise(this.x, this.y, this.level, 300, 'bark', this); if (!D.escTip) { D.escTip = 1; U.addFeed('He shouted. He reaches for the radio next: drop him before he does', '#ffb060'); } } }
+      if (this.callT > 0) { if (this.stag > 0 || this.blind > 0 || this.react > 0) this.callT += dt; else if (this.callT - dt <= 0) { D.radioAt = G.time; this.gdCall0 = 0; for (const o of G.enemies) if (!o.dead) o.gknow = true; say(this, pick(['All units, intruder on site!', 'Control, we have a breach!']), '#ff6a5a', true); if (this.playAnim) this.playAnim('radio', 2); } else if (this.callT < 2.2) { this.radioT = Math.max(this.radioT || 0, .2); if (this.playAnim && !(this.clip && this.clip.k === 'radio')) this.playAnim('radio', 2.4); } }
+    }
+    return cb0.call(this, dt, L);
+  };
+  const ed1 = EP.draw; EP.draw = function (c) {
+    const r = ed1.call(this, c); if (this.dead || !(this.gdCall0 > 0) || !(this.callT > 0)) return r;
+    const k = 1 - this.callT / this.gdCall0, x = this.x, y = this.y - 46; c.save(); c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.stroke(); c.strokeStyle = k > .7 ? '#ff5a4a' : '#ffb060'; c.beginPath(); c.arc(x, y, 7, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke();
+    c.fillStyle = c.strokeStyle; c.fillRect(x - 2, y - 3, 4, 6); c.fillRect(x + 1, y - 6, 1.5, 3); c.restore(); return r;
+  };
+  // a guard who lost you before he could call still calls: the radio comes out while he searches
+  const usE = G.updateSecurity; G.updateSecurity = dt => {
+    usE(dt); if (!D || D.off) return;
+    for (const e of G.enemies) { if (e.dead || !(e.gdCall0 > 0) || !(e.callT > 0) || e.state === 'combat' || e.gdSurr) continue; if (e.stag > 0 || e.blind > 0 || e.grabbed) continue; e.callT -= dt; if (e.callT < 2.2) e.radioT = Math.max(e.radioT || 0, .2);
+      if (e.callT <= 0) { e.gdCall0 = 0; D.radioAt = G.time; e.radio(G.lkp || e, 950); for (const o of G.enemies) if (!o.dead) o.gknow = true; say(e, pick(['Control, I had eyes on an intruder. Lost him.', 'All units, someone is inside. Sweep it.']), '#ff6a5a', true); if (e.playAnim) e.playAnim('radio', 2); HP.audio.play('radio', e.x, e.y, .8); G.cautionT = Math.max(G.cautionT || 0, 40); } }
+  };
+  const atB = EP.alertTo; EP.alertTo = function (pos, hostile) { if ((this.def.boss || this.tag) && this.state !== 'combat' && pos && dist(pos.x, pos.y, this.x, this.y) > 300) { this.sus = Math.max(this.sus, .5); this.look(Math.atan2(pos.y - this.y, pos.x - this.x), 4, .3); if (hostile) this.hostileT = Math.max(this.hostileT, 12); return; } return atB.call(this, pos, hostile); };
+  // who still knows about you: living guards that saw you or were told. Used by the approach ladder to let a run go quiet again
+  HP.guardsKnow = () => D && !D.off ? G.enemies.filter(e => !e.dead && !e.gdSurr && e.weapon && (e.gknow || e.hostileT > 0 || e.state === 'combat' || e.state === 'search' || e.state === 'alarmrun' || e.state === 'challenge')).length : 0;
+  HP.guardsCalm = () => { if (!D) return false; D.rattled = false; D.wasHot = false; for (const e of G.enemies) if (!e.dead) e.gknow = false; return true; };
+})();
+// panel count: say how many are left every time one is cut, so one cut panel is never mistaken for safety
+(function () { const G = HP.game, c0 = G.cutPanel; G.cutPanel = function (pn, by) { const was = pn && pn.dead, r = c0.apply(this, arguments); if (pn && pn.dead && !was) { const all = G.panels.length, left = G.panels.filter(q => !q.dead).length; HP.ui.addFeed(left ? 'ALARM PANEL ' + (all - left) + ' OF ' + all + ' CUT  ' + left + ' still live: the alarm can still be raised' : 'ALL ' + all + ' ALARM PANELS CUT  no alarm, no kill squad', left ? '#ffd060' : '#7fe0a0'); } return r; }; })();
+// true knockouts: a man put down with hands is unconscious, not dead. If a colleague finds him in the open and gets
+// five seconds with him, he is back on his feet, hurt, and he tells them what happened. Hidden bodies stay down.
+(function () {
+  const G = HP.game, F = HP.fx, U = HP.ui, dist = HP.dist; let t = 0;
+  const us0 = G.updateSecurity; G.updateSecurity = dt => {
+    us0(dt); t -= dt; if (t > 0 || G.done || !G.gd || G.gd.off) return; t = .5;
+    for (let i = G.bodies.length - 1; i >= 0; i--) { const b = G.bodies[i], e = b.e; if (!e || !e.gko || !b.found || b.stash || b.tuck || e.grabbed || G.player.drag === e) continue;
+      const g = G.enemies.find(o => !o.dead && o !== e && o.level === e.level && o.weapon && o.type !== 'dog' && o.state !== 'combat' && !(o.stag > 0) && dist(o.x, o.y, e.x, e.y) < 130);
+      if (!g) { b.wakeT = Math.max(0, (b.wakeT || 0) - .25); continue; } if (!b.wakeT) F.text(g.x, g.y - 40, HP.pick(['He is breathing. Wake up!', 'Still alive. Come on, up!', 'Man down, he has a pulse.']), '#ffd060', g.level); b.wakeT = (b.wakeT || 0) + .5; g.vx *= .3; g.vy *= .3; g.look(Math.atan2(e.y - g.y, e.x - g.x), 6, .5);
+      if (b.wakeT < 5) continue; G.bodies.splice(i, 1); e.dead = false; e.gko = false; e.hp = Math.max(20, e.maxHp * .5); e.pose = null; e.deadT = 0; e.stag = 1.6; e.sus = .8; e.hostileT = 30; e.gknow = true; e.flash = true; e.dest = { x: e.x, y: e.y }; e.searchN = 3; e.setState('search');
+      F.text(e.x, e.y - 40, HP.pick(['Someone jumped me from behind...', 'Ugh. He came out of nowhere.']), '#ff9a80', e.level, true); U.addFeed('A GUARD WAS WOKEN  knocked-out men left in the open get found and brought round', '#ff9040'); G.cautionT = Math.max(G.cautionT || 0, 40); }
   };
 })();

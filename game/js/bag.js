@@ -60,6 +60,7 @@
   def('frag', 'Frag Grenade', 'use', 1, 1, 20, 0, { util: 1, use: grenade('frag') }, c => { r(c, '#16181b', .42, .12, .16, .2); r(c, '#8b97a5', .56, .14, .16, .05); o(c, '#4a6340', .5, .6, .29); r(c, '#ff5a3c', .24, .56, .52, .08); });
   def('flash', 'Flashbang', 'use', 1, 1, 20, 0, { util: 1, use: grenade('flash') }, c => can(c, '#c9ced6', '#5a8aff'));
   def('smoke', 'Smoke Grenade', 'use', 1, 1, 20, 0, { util: 1, use: grenade('smoke') }, c => can(c, '#6d7680', '#cfd6de'));
+  def('gas', 'Sleep Gas', 'use', 1, 1, 45, 1, { util: 1, use: grenade('gas') }, c => can(c, '#3f7a55', '#b9f0c8'));
   def('stim', 'Focus Stim', 'use', 1, 1, 50, 1, { use: p => { if (p.focus >= 100) return false; p.focus = Math.min(100, p.focus + 50); F.text(p.x, p.y - 30, '+50 DEAD EYE', '#8fd0ff', p.level); return true; } }, c => { r(c, '#8b97a5', .08, .36, .06, .28); r(c, '#dfe6ea', .14, .42, .54, .16); r(c, '#4a9ae0', .22, .45, .3, .1); r(c, '#aeb8c2', .68, .485, .24, .035); });
   def('plate', 'Armor Plate', 'use', 2, 1, 60, 1, { use: p => { const mx = Math.max(p.maxArmor || 0, 40); if (p.armor >= mx) return false; p.maxArmor = mx; p.armor = Math.min(mx, (p.armor || 0) + 40); F.text(p.x, p.y - 30, '+40 ARMOR', '#8fd0ff', p.level); return true; } }, c => { pg(c, '#3d5a78', [.12, .2, .88, .2, .8, .82, .2, .82]); r(c, '#6f93b8', .2, .26, .6, .07); r(c, '#2a3f55', .46, .34, .08, .4); });
   const longGun = d => !(d.kind === 'pistol' || d.kind === 'smg');

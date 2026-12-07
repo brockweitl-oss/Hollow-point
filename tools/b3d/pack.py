@@ -39,6 +39,7 @@ for cdir in sorted(glob.glob(os.path.join(SRC, '*', ''))):
         at.save(os.path.join(OUT, f'{ch}_{key}.webp'), 'WEBP', quality=88, method=6); total += at.width * at.height
         man[ch][key] = cache[ck] = dict(n=n, r=[r[:5] for r in rows], fps=m['fps'], loop=1 if m['loop'] else 0)
         if m.get('x2'): man[ch][key]['x2'] = 1
+        if not key.startswith(('f_', 'u_', 'uc_', 'l_')): man[ch][key]['l'] = m['layer']   # clips named without a layer prefix carry their layer (F whole body, U upper body)
 open(os.path.join(R, 'game', 'js', 'anim_manifest.js'), 'w').write("'use strict';\nHP.animData=" + json.dumps(dict(scale=round(UPM / PXM, 5), chars=man), separators=(',', ':')) + ";\n")
 json.dump(cache, open(CF, 'w'))
 print('atlases', sum(len(v) for v in man.values()), 'megapixels %.1f' % (total / 1e6), 'bytes %.1f MB' % (sum(os.path.getsize(f) for f in glob.glob(os.path.join(OUT, '*.webp'))) / 1e6))
