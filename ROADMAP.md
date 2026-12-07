@@ -1,10 +1,10 @@
 # Hollow Point: improvement plan
 
-State at build 0.24. Ordered inside each section by how much it would change the game per unit of work.
+State at build 0.25. Ordered inside each section by how much it would change the game per unit of work.
 
 ## 1. Missions and maps
 
-1. **Hand-authored routes per map.** The four approaches (Ghost, Knockout, Hunter, Rampage) are generated from what is on each map: alarm panel, breaker, vent, garrison, kill-squad entry, exit. Next is writing them by hand per contract with named places ("the kitchen service door", "the VIP window") and steps unique to that map.
+1. **Hand-authored options per room.** Each contract is a sandbox: you start as Ghost and your actions move you one way along Ghost, Knockout, Hunter, Rampage. The options per problem (way in, alarm, lights, guards, each objective, way out) are generated from what is on the map. Next is writing them by hand per room with named places ("the kitchen service door", "the VIP window") and Hitman-style set pieces unique to each map (a chandelier to drop, a drink to spike, a fuse to blow during the speech).
 2. **Real entry choices.** Add climbable windows, skylights, roof hatches and sewer grates as marked entry points, so "enter through this window" is a real choice on every map. Today entries are doors, rappel anchors and one floor-vent pair per level.
 3. **Realistic layouts, map by map.** Rebuild each floor plan from a real reference for that kind of building (penthouse, container pier, metro station, nightclub, hospital ward, casino floor, cliff villa, yacht decks): corridors that lead somewhere, toilets, stairwells, staff areas, plant rooms, believable furniture. Order: the Meridian club, the docks, the hospital, then the rest.
 4. **Vents on every level.** The tower and audit start floor and all three yacht decks have no vent pair; add them by hand.
