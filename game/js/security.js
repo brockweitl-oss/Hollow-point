@@ -6,10 +6,77 @@
   const CAM_R = 400, CAM_FOV = .4;
   HP.SURF = { marble: 1.25, wood: 1, carpet: .5, concrete: .9, roof: 1.15, asphalt: .9, grass: .45, tile: 1.3, dance: 1.1 };
 
+  function freeGuard(e) {
+    return !e.dead && e.weapon && !e.vip && !e.def.boss && !e.def.hold && !e.grabbed && !e.held && !e.gdSurr && e.stag <= 0 && ['idle','patrol','return','search','suspicious'].includes(e.state);
+  }
+  function assignJob(item, kind, radius) {
+    const L = G.levels[item.level];
+    const man = G.enemies.filter(e => freeGuard(e) && e.level === item.level && HP.dist(e.x, e.y, item.x, item.y) <= radius)
+      .sort((a, b) => HP.dist(a.x, a.y, item.x, item.y) - HP.dist(b.x, b.y, item.x, item.y))
+      .find(e => L.path(e.x, e.y, item.x, item.y, e)?.length || HP.dist(e.x, e.y, item.x, item.y) < 36);
+    if (!man) return;
+    item.worker = man; man.setState('roomJob'); man.roomJob = { kind, item, t: 0, progress: 0 };
+  }
+  HP.Enemy.prototype.s_roomJob = function(dt, L) {
+    const j = this.roomJob, b = j.item;
+    const end = () => { b.worker = null; this.roomJob = null; this.setState('return'); };
+    if (b.worker !== this || (j.kind === 'switch' ? !G.power.on || !b.off : !b.e || b.stash || b.tuck || G.player.drag === b.e)) return end();
+    j.t += dt; if (j.t > 22) return end();
+    if (!j.dest && HP.dist(this.x, this.y, b.x, b.y) > 37) { this.goTo(b, this.def.walk, dt, L); return; }
+    if (j.kind === 'switch') { this.vx = this.vy = 0; if ((j.progress += dt) >= 1) { G.setRoomLight(b, true); end(); } return; }
+    if (!j.dest) {
+      this.vx = this.vy = 0; this.radioT = .5;
+      if ((j.progress += dt) < 1.2) return;
+      if (!b.reported) { b.reported = true; this.radio(b, 460); HP.ui.addFeed('RADIO  Body found. Checking the room.', '#f0b972'); }
+      const tx = Math.floor(b.x / T), ty = Math.floor(b.y / T);
+      for (let r = 2; r <= 4 && !j.dest; r++) for (let dy = -r; dy <= r && !j.dest; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = tx + dx, y = ty + dy, q = { x: (x + .5) * T, y: (y + .5) * T };
+        if (L.walkable(x,y) && !L.P(x,y).door && !L.P(x,y).stairs && [[1,0],[-1,0],[0,1],[0,-1]].some(([a,d]) => L.P(x+a,y+d).wall) && L.los(this.x,this.y,q.x,q.y) && L.path(this.x,this.y,q.x,q.y,this)?.length) { j.dest = q; break; }
+      }
+      if (!j.dest) { b.attended = true; return end(); }
+    }
+    const target = b.e, gap = HP.dist(target.x,target.y,this.x,this.y);
+    if (gap > 90) return end();
+    if (gap > 23) { const k = Math.min(1, dt*12) * (gap-23)/gap; target.x += (this.x-target.x)*k; target.y += (this.y-target.y)*k; L.collide(target); b.x=target.x; b.y=target.y; }
+    if (HP.dist(this.x,this.y,j.dest.x,j.dest.y) > 24) { this.goTo(j.dest, this.def.walk * .68, dt, L); return; }
+    this.vx = this.vy = 0; b.attended = true;
+    if ((j.watch = (j.watch || 0) + dt) > 5) end();
+  };
+  function roomJobs(dt) {
+    if (G.mission.training || G.mission.raid || G.mission.id === 'prologue' || G.done) return;
+    G.sec.jobsIn = (G.sec.jobsIn || 0) - dt;
+    if (G.sec.jobsIn > 0) return; G.sec.jobsIn = 1;
+    const busy = item => item.worker && !item.worker.dead && item.worker.state === 'roomJob' && item.worker.roomJob?.item === item;
+    for (const b of G.bodies) if (b.found && b.e && !b.e.gko && !b.stash && !b.tuck && !b.attended && G.player.drag !== b.e && !busy(b)) assignJob(b,'body',360);
+    if (G.gd?.rattled && G.power.on) for (const s of G.roomSwitches) if (s.off && G.time - s.changed > 4 && !busy(s) && s.lamps.some(l => !l.broken)) assignJob(s,'switch',320);
+  }
   G.initSecurity = (m) => {
     G.cams = (m.cameras || []).map(([level, tx, ty, base, sweep], i) => ({ level, x: tx * T, y: ty * T, base, sweep: sweep == null ? .6 : sweep, ang: base, det: 0, dead: false, loop: 0, t: i * 1.7, checkT: 0, bodyT: 0, n: i + 1, sees: false }));
     G.lasers = (m.lasers || []).map(([level, x0, y0, x1, y1, cyc], i) => ({ level, x0: x0 * T, y0: y0 * T, x1: x1 * T, y1: y1 * T, cyc: cyc || 0, ph: i * 1.3, on: true, cool: 0, hit: 0 }));
     G.panels = (m.alarms || []).map(a => ({ level: a.level, x: a.x, y: a.y, dead: false }));
+    G.roomSwitches = [];
+    if (!m.training && !m.raid && m.id !== 'prologue') {
+      for (const L of G.levels) {
+        for (const lamp of L.lights) {
+          if (lamp.emergency || L.at(lamp.x, lamp.y).outside || !lamp.breakable) continue;
+          const near = G.roomSwitches.find(s => s.level === L.idx && HP.dist(s.x, s.y, lamp.x, lamp.y) < 3.5 * T && L.los(s.x, s.y, lamp.x, lamp.y));
+          if (near) { near.lamps.push(lamp); continue; }
+          const tx = Math.floor(lamp.x / T), ty = Math.floor(lamp.y / T);
+          let best = null, distance = 2.9 * T;
+          for (let y = ty - 3; y <= ty + 3; y++) for (let x = tx - 3; x <= tx + 3; x++) {
+            if (!L.walkable(x, y) || L.P(x, y).door || L.P(x, y).outside) continue;
+            for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+              if (!L.P(x + dx, y + dy).wall) continue;
+              const px = (x + .5) * T + dx * 16, py = (y + .5) * T + dy * 16;
+              const d = HP.dist(lamp.x, lamp.y, px, py);
+              if (d < distance && L.los(px, py, lamp.x, lamp.y)) { distance = d; best = { x: px, y: py, level: L.idx, lamps: [lamp], off: false }; }
+            }
+          }
+          if (best) G.roomSwitches.push(best);
+        }
+      }
+    }
     G.sec = { strikes: 0, lightT: 0, calm: 0, sirT: 0, chkT: 55 }; G.thunderT = 0;
   };
   // mains or the backup generator: either keeps cameras, tripwires and the alarm line alive
@@ -20,6 +87,11 @@
   G.sendHand = (box, level, skip, dry) => { let best = null, bd = 1e9; for (const e of G.enemies) { if (e.dead || e.vip || e === skip || e.level !== level || !e.weapon || e.def.boss || e.def.hold || e.type === 'dog' || e.state === 'combat' || e.state === 'alarmrun' || e.state === 'fixpower' || e.stag > 0 || e.grabbed || e.held) continue; const d = HP.dist(e.x, e.y, box.x, box.y); if (d < bd) { bd = d; best = e; } }
     if (best && !dry) { if (box.sx == null) { const L = G.levels[level], T = HP.T, tx = Math.floor(box.x / T), ty = Math.floor(box.y / T); let q = null, qd = 1e9; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { if (!L.walkable(tx + dx, ty + dy)) continue; const x = (tx + dx + .5) * T, y = (ty + dy + .5) * T, d = HP.dist(x, y, box.x, box.y); if (d < qd && L.los(x, y, box.x, box.y)) { qd = d; q = [x, y]; } } box.sx = q ? q[0] : box.x; box.sy = q ? q[1] : box.y; }
       best.setState('fixpower'); best.fixBox = box; best.fixProg = 0; best.flash = !G.power.on || best.flash; } return best; };
+  G.setRoomLight = (sw, on) => {
+    if (!G.power.on) return;
+    sw.off = !on; sw.changed = G.time; for (const lamp of sw.lamps) if (!lamp.broken) lamp.on = on;
+    G.bakeLight(G.levels[sw.level]); HP.audio.play('ui', sw.x, sw.y, .28, on ? 1.3 : .7);
+  };
   G.panelAt = (a) => { let best = null, bd = 90; for (const p of G.panels) { const d = HP.dist(p.x, p.y, a.x, a.y); if (d < bd) { bd = d; best = p; } } return best; };
   // send the nearest men who are not already busy
   function dispatch(pos, level, n, hostile, line) {
@@ -54,6 +126,7 @@
   };
 
   G.updateSecurity = (dt) => {
+    roomJobs(dt);
     const p = G.player, S = G.sec, PW = G.power; G.thunderT = Math.max(0, G.thunderT - dt);
     // mains are down: unless you killed it first, the backup generator spins up and security comes back (the lights do not)
     // nothing in the building mends itself. the backup generator runs only once a man has walked to it and started it by hand
@@ -102,6 +175,11 @@
 
   // ---------- drawing (world space, after lighting) ----------
   G.drawSecurity = (c, p, L, onS, t) => {
+    for (const sw of G.roomSwitches) {
+      if (sw.level !== p.level || !onS(sw.x,sw.y) || HP.dist(p.x,p.y,sw.x,sw.y) > 3*T) continue;
+      c.fillStyle = '#151a1f'; c.fillRect(sw.x-4,sw.y-5,8,10);
+      c.fillStyle = sw.off ? '#647782' : '#b8cfba'; c.fillRect(sw.x-2,sw.y+(sw.off ? 0 : -3),4,3);
+    }
     const seen = (x, y) => L.seen[Math.floor(y / T) * L.w + Math.floor(x / T)];
     for (const pn of G.panels) {
       if (pn.level !== p.level || !onS(pn.x, pn.y) || !seen(pn.x, pn.y)) continue; const pl = .5 + Math.sin(t * 4) * .5;

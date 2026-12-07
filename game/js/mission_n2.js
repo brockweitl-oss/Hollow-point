@@ -34,6 +34,8 @@
   b.h(23, 26, 21, '=').h(19, 20, 23, '=').h(28, 29, 23, '=').s(18, 20, '=');
   b.v(34, 20, 21, '=').v(40, 20, 21, '=').v(37, 22, 23, '=').h(33, 35, 22, 'u').h(39, 41, 22, 'u').s(33, 24, '=');
   b.s(44, 12, '=').s(45, 17, '=').s(43, 23, '=').s(10, 17, '=').s(31, 17, '=').s(20, 17, '=');   // trolleys in the corridors
+  // Staff changing alcove off the break room, with a privacy partition.
+  b.v(10, 19, 21, '#').s(10, 21, 'D').s(7, 19, '=');
   // grounds: hedges on the lawn, the bay, the yard
   b.h(8, 20, 27, 'h').h(29, 42, 27, 'h').v(21, 26, 27, 'h').v(28, 26, 27, 'h').h(5, 6, 28, 'h').h(44, 46, 28, 'h');
   b.fill(49, 12, 50, 15, '=').h(48, 49, 24, '=').s(52, 19, '=').v(4, 14, 15, '=').h(12, 13, 3, '=').h(30, 31, 3, '=').h(36, 37, 31, '=').h(12, 13, 31, '=').s(4, 6, '=').s(48, 4, '=').s(51, 29, '=');
@@ -68,6 +70,7 @@
       { type: 'stairs', a: { level: 1, x: 45 * T, y: 6.5 * T }, b: { level: 0, x: 37 * T, y: 14.5 * T } },
     ],
     anchors: [],
+    ventPairs: [[1, 7, 14, 32, 14]], // ward service duct to the operating theatre
     bossType: 'surgeon', bossAt: { level: 1, x: 36.5 * T, y: 12.5 * T }, bossName: 'THE SURGEON', bossObj: 'surgeon', bossFallback: { type: 'officer', hp: 3.2, face: PI / 2 },
     bossAdds: [c(28, 10), c(44, 10)],
     lights: [

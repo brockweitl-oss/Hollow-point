@@ -129,7 +129,7 @@
       { id: 'case', text: 'Take the case from the front car', level: 0, x: 44 * T, y: 13.5 * T, kind: 'pickup', label: 'THE CASE', lock: 1, after: 'signal' },
       { id: 'exfil', text: 'Walk out through the west tunnel', level: 0, ...c(4, 18), kind: 'zone', r: 2 * T, after: 'case' },
     ],
-    bonus: [{ id: 'deaddrop', text: 'Empty the dead-drop locker on the old concourse', level: 0, x: 42 * T, y: 27.6 * T, label: 'DEAD DROP', verb: 'EMPTY', reward: { gold: 250 } }],
+    bonus: [{ id: 'deaddrop', text: 'Empty the dead-drop locker on the old concourse', level: 0, x: 42 * T, y: 27.6 * T, label: 'DEAD DROP', verb: 'LOOT LOCKER', reward: { gold: 250 } }],
     events: [
       { on: 'obj:signal', banner: ['SIGNAL RED', 'The train is held. His escort is closing in around him.'], rally: 'courier' },
       { on: 'obj:case', banner: ['CASE TAKEN', 'They are sealing the stairs. West tunnel.'], spawn: ['striker', 'rifle'], at: { level: 0, ...c(12, 5) }, to: { level: 0, ...c(10, 18) }, hostile: false },

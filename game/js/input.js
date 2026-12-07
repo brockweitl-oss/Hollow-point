@@ -26,6 +26,12 @@
     const s = I.uiScale = scale;
     for (const b of BTN) {
       const q = I.custom && I.custom[b.id] || b; b.x = I.lefty ? q.rx * s : w - q.rx * s; b.y = h - q.ry * s; b.rr = q.r * s;
+      if (w < h && !(I.custom && I.custom[b.id])) {
+        const i = BTN.indexOf(b), col = i % 2, row = Math.floor(i / 2);
+        const gap = Math.min(64, w * .15), edge = gap * (.65 + col);
+        b.rr = gap * .42; b.x = I.lefty ? edge : w - edge;
+        b.y = h - gap * (.8 + row);
+      }
       if (I.mode === 'twin' && b.id === 'fire') { b.hidden = true; } else b.hidden = false;
     }
   };
@@ -39,7 +45,7 @@
     }
     return best;
   }
-  function press(id) { if (!I.held[id]) { I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; }
+  function press(id) { if (!I.held[id]) { if (HP.ui?.screen === 'play') HP.ui.hintOnUse?.(id); I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; }
   function release(id) { I.held[id] = Math.max(0, (I.held[id] || 1) - 1); if (!I.held[id]) { I.released[id] = true; } }
   function stickUpdate(st, x, y) {
     const max = 62 * (I.uiScale || 1);
@@ -65,7 +71,9 @@
       { const fp = HP.game && HP.game.player; if (fp && fp.focusOn && !fp.execSeq && HP.ui && HP.ui.enemyAt) { const be = HP.ui.enemyAt(x, y); if (be && !fp.tags.some(q => q.e === be)) { fp.tagEnemy(be); continue; } } }
       const b = btnAt(x, y);
       if (b) { touches.set(t.identifier, { kind: 'btn', btn: b.id, x0: x, y0: y }); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue; }
-      if (HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y)) continue;
+      I.hudContact = t.identifier;
+      const tappedHud = HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y); I.hudContact = null;
+      if (tappedHud) continue;
       const W = innerWidth;
       if (I.lefty ? x > W * .55 : x < W * .45) {
         const st = { kind: 'move', ox: x, oy: y, x, y }; I.sticks.push(st); touches.set(t.identifier, { kind: 'stick', st });
@@ -102,7 +110,7 @@
       } else if (o.kind === 'pan') { I.pan.n = Math.max(0, I.pan.n - 1); I.pan.idle = 0; HP.save('zoom', I.zoom); } else release(o.btn);
       touches.delete(t.identifier);
     }
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
   };
   // keyboard / mouse
   const keys = {};

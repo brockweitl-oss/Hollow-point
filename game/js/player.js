@@ -16,7 +16,7 @@
       this.invuln = 0; this.painkillers = M.lastStands; this.lsN = 0; this.vanishT = 0; this.vanishCd = 0; this.execReady = false; this.execT = 0; this.streak = 0; this.tags = []; this.drag = null; this.concealed = false;
       this.coins = 0; this.noiseR = 0; this.vis = 0; this.light = 0; this.ctx = null; this.finCd = 0; this.pushT = 0; this.z = 0;
       this.an = { walk: 0, recoil: { x: 0, v: 0 }, sq: { x: 1, v: 0 }, coat: { x: this.ang, v: 0 }, coatLen: .3, lean: { x: 0, y: 0 }, hurt: 0, flash: 0, spin: 0, stepSide: 1, pop: 0, breath: 0, land: 0 };
-      this.util = { flash: 2 + M.xFlash + M.xUtil, frag: 1 + M.xFrag + M.xUtil, smoke: 1 + M.xSmoke + M.xUtil, gas: 1 + M.xUtil, coin: 99 }; this.utilSel = 'flash'; this.meleeCd = 0; this.aimUtil = null; this.meleeCtx = null;
+      this.util = { flash: 2 + M.xFlash + M.xUtil, frag: 1 + M.xFrag + M.xUtil, smoke: 1 + M.xSmoke + M.xUtil, gas: 1 + M.xUtil, coin: 99, dart: 2, jammer: 1, pick: 1, mine: 1, charge: 1 }; this.utilSel = 'flash'; this.meleeCd = 0; this.aimUtil = null; this.meleeCtx = null;
       this.dead = false; this.sprinting = false; this.comboT = 0; this.shotLight = null; this.onPlat = false;
     }
     get w() { return this.weapons[this.wi]; }
@@ -51,7 +51,10 @@
       const S = this['s_' + this.state]; if (S) S.call(this, dt, rdt, L);
       // reload
       if (this.bloom > 0) this.bloom = Math.max(0, this.bloom - dt * (this.stance === 'stand' ? 2.4 : 3.4) * HP.M.bloomRec);
-      if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const w = this.w, cap = w.mag + (this.chambered && w.kind !== 'shotgun' ? 1 : 0), take = Math.min(cap - w.ammo, w.reserve); w.ammo += take; w.reserve -= take; } }   // a round left in the chamber stays there: mag + 1
+      if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const w = this.w, cap = w.mag + (this.chambered && w.kind !== 'shotgun' ? 1 : 0), take = Math.min(cap - w.ammo, w.reserve); if (w.id === 'shotgun') {
+        if (take > 0) { w.ammo++; w.reserve--; HP.audio.play('reload', this.x, this.y, .35, 1.25); }
+        if (w.ammo < cap && w.reserve > 0 && !I.held.fire) this.reloadT = .42;
+      } else { w.ammo += take; w.reserve -= take; } } }   // a round left in the chamber stays there: mag + 1
       // light / visibility
       this.light = G.lightAt(this.level, this.x, this.y);
       const sp = Math.hypot(this.vx, this.vy);
@@ -133,7 +136,11 @@
       if (I.pressed.action) this.doAction();
     }
     // ---------------- utility: hold to aim the throw, release to throw ----------------
-    cycleUtil() { const O = HP.UTIL_ORDER; let i = O.indexOf(this.utilSel); for (let n = 0; n < O.length; n++) { i = (i + 1) % O.length; if (this.util[O[i]] > 0) break; } this.utilSel = O[i]; HP.audio.play('ui', null, null, .5); }
+    cycleUtil() { const O = HP.UTIL_ORDER; let i = O.indexOf(this.utilSel); for (let n = 0; n < O.length; n++) { i = (i + 1) % O.length; if (this.util[O[i]] > 0) break; } this.utilSel = O[i];
+      const hints = { pick: 'LOCKPICK  hold and release beside a locked objective', charge: 'DOOR CHARGE  hold and release beside a door', dart: 'SLEEP DART  aim at one unarmoured guard', mine: 'TRIPMINE  deploy where a patrol crosses', jammer: 'JAMMER  throw near cameras to pause their feeds' };
+      const seen = this.gadgetHints || (this.gadgetHints = {});
+      if (hints[O[i]] && !seen[O[i]]) { seen[O[i]] = true; HP.ui.addFeed(hints[O[i]], '#bcd5e0'); }
+      HP.audio.play('ui', null, null, .5); }
     utilInput() {
       if (I.held.util && this.util[this.utilSel] <= 0) { if (I.pressed.util) { this.cycleUtil(); if (this.util[this.utilSel] <= 0) F.text(this.x, this.y - 30, 'NO UTILITY', '#889', this.level); } return; }
       if (I.held.util) {
@@ -267,8 +274,21 @@
       else if (this.focusOn) fire = false;   // dead eye: you are choosing shots, not taking them
       else if (I.held.fire) fire = true;
       // in cover: FIRE held pops him up or out, and he only shoots once he is clear of it
-      const cv = this.cover; if (cv) { cv.fire = fire && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
-      if (tg && !aimed && !twin) fire = false;
+      const cv = this.cover;
+      if (cv && !cv.go && G.time >= (this.nextFlankCheck || 0)) {
+        this.nextFlankCheck = G.time + .6;
+        const flanked = G.enemies.some(e => {
+          if (e.dead || !e.weapon || e.level !== this.level || e.state !== 'combat' || !e.seen) return false;
+          const dx = e.x - this.x, dy = e.y - this.y, d = Math.hypot(dx, dy);
+          return d <= (e.weapon.range || 550) && -(dx * cv.nx + dy * cv.ny) <= d * .34 && L.los(e.x,e.y,this.x,this.y);
+        });
+        if (flanked && !cv.flanked) HP.ui.addFeed('FLANKED  change cover', '#ff976e');
+        cv.flanked = flanked;
+      }
+      this.blindFire = !!(cv && !cv.go && !cv.home && I.move.mag > .4 && I.move.x * cv.nx + I.move.y * cv.ny < -.5 && I.held.fire && !this.focusOn && !this.shotLight);
+      if (cv && this.blindFire) { cv.fire = false; fire = true; }
+      else if (cv) { cv.fire = fire && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
+      if (tg && !aimed && !twin && !this.blindFire) fire = false;
       if (this.stance === 'prone' && Math.hypot(this.vx, this.vy) > 30) fire = false;
       if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight); }
     }
@@ -277,14 +297,19 @@
       const w = this.w; if (this.fireCd > 0 || this.reloadT > 0) return false;
       if (w.ammo <= 0) { if (w.reserve > 0) this.startReload(); else { HP.audio.play('empty', this.x, this.y, .5); this.fireCd = .3; if (this.weapons[1 - this.wi]) this.swap(); } return false; }
       w.ammo--; this.fireCd = 1 / w.rof; G.stats.shots++;
-      if (this.cover) this.peekT = Math.max(this.peekT, .2);
+      if (this.cover && !this.blindFire) this.peekT = Math.max(this.peekT, .2);
       const m = this.muzzlePos(); const L = G.levels[this.level];
       // muzzle inside a wall (hugging it) -> fire from the body
       if (L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T))) { m.x = this.x; m.y = this.y; }
       const sp = Math.hypot(this.vx, this.vy); this.spreadMul = (this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1) * (1 + sp / 400) * (this.focusOn || this.state === 'dive' ? .35 : 1) * HP.M.spread * (this.laserLive() ? .65 : 1);
       this.critBonus = tg && tg.state !== 'combat' && !(tg.hostileT > 0) ? .75 : (this.state === 'dive' ? .25 : 0); // unaware targets: near-certain headshot
       if (tg && HP.dist(this.x, this.y, tg.x, tg.y) < 95) { this.critBonus = Math.max(this.critBonus, .55); this.fireCd *= .72; }   // point blank: faster follow-up shots, and they go to the head
-      const before = G.bullets.length; G.fire(this, w, m.x, m.y, this.ang, 1);
+      if (this.blindFire) {
+        this.critBonus = 0;
+        if (this.cover.peek && !this.cover.low) { m.x = this.cover.peek.x; m.y = this.cover.peek.y; }
+      }
+      const shotAngle = this.ang + (this.blindFire ? HP.rand(-.32, .32) : 0);
+      const before = G.bullets.length; G.fire(this, w, m.x, m.y, shotAngle, 1);
       for (let i = before; i < G.bullets.length; i++) { G.bullets[i].sx = m.x; G.bullets[i].sy = m.y; if (light) G.bullets[i].lightTarget = light; }
       if (light) this.shotLight = null;
       // layered feedback: recoil spring, camera kick, shake, flash exposure
@@ -293,7 +318,9 @@
       if (w.ammo === 0 && w.reserve > 0) this.startReload();
       return true;
     }
-    startReload() { const w = this.w; if (this.reloadT > 0 || w.ammo >= w.mag || w.reserve <= 0) return; this.chambered = w.ammo > 0; this.reloadT = w.reload * (this.chambered ? 1 : 1.22); HP.audio.play('reload', this.x, this.y, .6); }
+    startReload() { const w = this.w; if (this.reloadT > 0 || w.ammo >= w.mag || w.reserve <= 0) return; this.chambered = w.ammo > 0; this.reloadT = w.reload * (this.chambered ? 1 : 1.22);
+      if (w.id === 'shotgun') this.reloadT = .48;
+      HP.audio.play('reload', this.x, this.y, .6, w.kind === 'smg' ? 1.18 : w.kind === 'shotgun' ? .82 : 1); }
     swap() { if (!this.weapons[1 - this.wi]) return; this.wi = 1 - this.wi; this.reloadT = 0; this.fireCd = .25; this.an.sq.x = .92; HP.audio.play('reload', this.x, this.y, .4); }
     // ---------------- roll / shootdodge / slide ----------------
     startRollOrDive() {
@@ -409,14 +436,14 @@
     }
     s_stairs(dt) { // level transition with a short fade
       const k = this.st / .7; HP.ui.fade = Math.sin(Math.min(1, k) * Math.PI); this.vx = this.vy = 0;
-      if (k > .5 && !this.stairsDone) { this.stairsDone = true; this.level = this.stairsTo.level; this.x = this.stairsTo.x; this.y = this.stairsTo.y + (this.level === 1 ? 44 : 44); }
+      if (k > .5 && !this.stairsDone) { this.stairsDone = true; this.level = this.stairsTo.level; this.x = this.stairsTo.x; this.y = this.stairsTo.y + (this.stairsTo.passage ? 0 : 44); }
       if (k >= 1) { this.state = 'normal'; this.stairsDone = false; HP.ui.fade = 0; }
     }
     // ---------------- takedowns and gun-fu finishers ----------------
     // ---------------- human shield: grab him from behind, walk him, question him, put him down ----------------
     grab(e) { this.hostage = e; e.grabbed = true; e.held = true; e.vx = e.vy = 0; e.holdT = 18; e.flash = false; this.leaveCover(); this.dropDrag(); this.stance = 'stand'; this.focusOn && this.endFocus(false); HP.audio.play('takedown', this.x, this.y, .5); F.text(e.x, e.y - 40, 'GRABBED', '#9fe8b0', this.level); this.an.sq.x = .88; G.stats.grabs = (G.stats.grabs || 0) + 1; }
     releaseHostage(why) { const e = this.hostage; if (!e) return; this.hostage = null; e.held = false; e.grabbed = false; if (e.dead) return; e.stagger(1.3, this.ang); e.sus = 1; e.spot(); if (why) F.text(e.x, e.y - 40, why, '#ffd060', this.level); }
-    interrogate() { const e = this.hostage; e.talked = true; G.intelT = 45; e.holdT = Math.max(e.holdT, 6); HP.audio.play('ui', null, null, .8, .8); F.text(e.x, e.y - 46, HP.pick(['"Okay! Okay! I\'ll talk!"', '"They\'re all over the floor!"', '"Don\'t! I\'ll tell you!"']), '#ffd060', this.level, true); HP.ui.banner('INTEL', 'Every guard on this floor is marked for 45 seconds', '#ffd060', 2.2); HP.addXP(30, 'Interrogation'); }
+    interrogate(e = this.hostage) { if (!e || e.talked || e.dead) return; e.talked = true; G.intelT = 45; e.holdT = Math.max(e.holdT, 6); HP.audio.play('ui', null, null, .8, .8); F.text(e.x, e.y - 46, HP.pick(['"Okay! Okay! I\'ll talk!"', '"They\'re all over the floor!"', '"Don\'t! I\'ll tell you!"']), '#ffd060', this.level, true); HP.ui.banner('INTEL', 'Patrol routes and guards marked for 45 seconds', '#ffd060', 2.2); HP.addXP(30, 'Interrogation'); }
     updateHostage(dt, L) {
       const e = this.hostage; if (!e) return; if (e.dead) { this.hostage = null; return; } if (this.state !== 'normal' || this.stance === 'prone' || e.level !== this.level) return this.releaseHostage('BROKE FREE');
       this.stance = 'stand'; e.x = this.x + Math.cos(this.ang) * 17; e.y = this.y + Math.sin(this.ang) * 17; e.ang = e.aim = this.ang; e.holdT -= dt; if (e.holdT <= 0) this.releaseHostage('BROKE FREE');
@@ -547,19 +574,28 @@
           if (this.level === 1 && HP.dist(this.x, this.y, a.x, a.y) < 78) { c = { label: 'RAPPEL', kind: 'rappel', a }; break; }
           if (this.level === 0 && a.used && !a.hang && HP.dist(this.x, this.y, a.land.x, a.land.y) < 50) { c = { label: 'CLIMB', kind: 'climb', a }; break; }
         }
-        if (!c) for (const k of G.mission.links) { for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) if (from.level === this.level && HP.dist(this.x, this.y, from.x, from.y) < 60) c = { label: 'STAIRS', kind: 'stairs', to }; }
+        if (!c) for (const k of G.mission.links) { for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) if (from.level === this.level && HP.dist(this.x, this.y, from.x, from.y) < 60) c = { label: k.passage ? k.name : to.level > this.level ? 'STAIRS UP' : 'STAIRS DOWN', kind: 'stairs', to }; }
         if (!c && this.stance !== 'crouch') for (const b of G.bodies) if (b.e && !b.e.looted && b.e.loot && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 50) { c = { label: 'SEARCH', kind: 'loot', e: b.e }; break; }
         if (this.hostage) c = { label: this.hostage.talked ? 'RELEASE' : 'INTERROGATE', kind: 'hostage' };
-        else if (this.grabE && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
+        else if (!c && this.grabE && !this.grabE.gdSurr && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
         else if (this.drag) c = { label: HP.dropLabel ? HP.dropLabel(this) : 'DROP', kind: 'drop' };
+        if (!c && !this.drag) for (const e of G.enemies) {
+          if (e.gdSurr && !e.dead && !e.talked && e.level === this.level && HP.dist(this.x, this.y, e.x, e.y) < 56 && L.los(this.x, this.y, e.x, e.y)) {
+            c = { label: 'INTERROGATE', kind: 'question', e }; break;
+          }
+        }
         if (!c && this.stance !== 'prone') for (const b of G.bodies) if (b.e && (b.e.looted || !b.e.loot || this.stance === 'crouch') && b.e.type !== 'dog' && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 46) { c = { label: 'DRAG', kind: 'drag', e: b.e }; break; }
         if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { const sm = this.weapons.some(x => x && p.data && x.id === p.data.id); c = { label: sm ? 'TAKE AMMO' : this.weapons[1] ? 'SWAP GUN' : 'TAKE GUN', kind: 'take', p }; break; }
+        if (!c && G.power.on) {
+          const sw = G.roomSwitches?.find(q => q.level === this.level && HP.dist(q.x, q.y, this.x, this.y) < 42 && q.lamps.some(l => !l.broken));
+          if (sw) c = { kind: 'switch', label: sw.off ? 'LIGHTS ON' : 'LIGHTS OFF', sw };
+        }
         if (!c && this.stance !== 'prone') { const v = this.findVault(I.move.mag > .3 ? Math.atan2(I.move.y, I.move.x) : this.ang); if (v) c = { label: v.climb ? 'CLIMB' : 'VAULT', kind: 'vault', v }; }
       }
       this.ctx = c;
       // melee target: nearest man in reach, roughly in front
       let be = null, bs = 1e9, bdist = 0; this.meleeCtx = null;
-      if (this.state === 'normal') for (const e of G.enemies) { if (e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22; if (sc < bs) { bs = sc; be = e; bdist = d; } }
+      if (this.state === 'normal') for (const e of G.enemies) { if (e.type === 'dog' || e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22; if (sc < bs) { bs = sc; be = e; bdist = d; } }
       if (be) {
         const calm = be.state === 'idle' || be.state === 'patrol' || be.state === 'return'; const behind = Math.cos(HP.angDiff(be.ang, Math.atan2(be.y - this.y, be.x - this.x))) > (calm ? -.05 : .35);
         if (behind && bdist < 60 && be.def.takedown !== false && be.stag <= 0) { this.meleeCtx = { kind: 'takedown', e: be, label: 'TAKEDOWN' }; this.grabE = be; this.grabAt = G.time; }
@@ -570,10 +606,12 @@
     }
     doAction() {
       const c = this.ctx; if (!c) return;
-      if (c.kind === 'power') { G.cutPower(this); this.an.sq.x = .9; }
+      if (c.kind === 'switch') G.setRoomLight(c.sw, c.sw.off);
+      else if (c.kind === 'power') { G.cutPower(this); this.an.sq.x = .9; }
       else if (c.kind === 'drop') this.dropDrag();
       else if (c.kind === 'unlock') { G.dir.unlocked[c.o.id] = 1; F.text(c.o.x, c.o.y - 34, 'KEYCARD ACCEPTED', '#7fe0a0', this.level, true); HP.audio.play('loot_rare'); }
       else if (c.kind === 'hack') { if (!G.dir.hack) { G.dir.hack = { o: c.o, t: 0 }; F.text(c.o.x, c.o.y - 34, 'HACKING: STAY CLOSE', '#8fd0ff', this.level, true); } }
+      else if (c.kind === 'question') this.interrogate(c.e);
       else if (c.kind === 'seize') this.grab(c.e);
       else if (c.kind === 'hostage') { if (this.hostage.talked) this.releaseHostage('LET GO'); else this.interrogate(); }
       else if (c.kind === 'drag') this.startDrag(c.e);
@@ -633,7 +671,7 @@
         this.lastStandUsed = true; this.lsN++; this.painkillers--; this.hp = 1; this.lastStand = 3.2; this.invuln = .4; this.stance = 'prone'; this.state = 'normal'; this.vaulting = false; this.leaveCover(); F.slowmo(.2, 3.2); HP.ui.banner('LAST STAND', 'Drop someone to get back up', '#ff5050', 2); HP.audio.play('heartbeat'); this.lsKills = G.stats.kills; return;
       }
       this.dead = true; this.hp = 0; this.state = 'dead'; this.vx = Math.cos(b.a) * 160; this.vy = Math.sin(b.a) * 160; this.deadAng = b.a; F.slowmo(.25, 1.6); F.addShake(10); HP.audio.play('bodyfall', this.x, this.y, 1);
-      setTimeout(() => HP.endMission(false), 1600);
+      setTimeout(() => { if (G.player === this && this.dead && !G.done) HP.endMission(false); }, 1600);
     }
     // ------------------------------------------------------------------
     // RIG: shadow -> legs -> coat (follow-through) -> torso (recoil, breath) ; pose sprites for crouch/prone/roll
@@ -658,7 +696,8 @@
       else if (st === 'takedown') { const q = this.tdFrame(); full = q[0]; f = q[1]; }
       else if (st === 'melee') { const mv = this.ml.mv; full = mv.k; f = Math.min(4, Math.floor(this.st / mv.D * 10) / 2); }
       else if (this.stance === 'prone') { const fired = tm - (an.fireAt == null ? -9 : an.fireAt); full = 'f_' + wk + (sp > 12 ? '_crawl' : fired < .1 ? '_pfire' : '_prone'); f = sp > 12 ? Math.floor(((((an.walk * 30 / 40) % 1) + 1) % 1) * 6) : fired < .1 ? Math.floor(fired * 20) : 0; }
-      if (st === 'hang' || st === 'rappel' || st === 'climb') { const r = this.rap; c.strokeStyle = '#0c0c0e'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(x, y); c.stroke(); }
+      if (st === 'hang' || st === 'rappel' || st === 'climb') { const r = this.rap; c.save(); c.strokeStyle = '#101219'; c.lineWidth = 5; c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(x, y); c.stroke();
+        c.strokeStyle = '#a69a80'; c.lineWidth = 2.6; c.stroke(); c.setLineDash([2, 5]); c.lineDashOffset = st === 'climb' ? -this.st * 12 : 0; c.strokeStyle = '#e0d1b0'; c.lineWidth = 1.4; c.stroke(); c.restore(); }
       if (full) { put(full, f, fa, x, y)(); return; }
       const crouch = this.stance === 'crouch' && !(this.cover && this.cover.low && an.pop > .5), moving = sp > 14;
       // pop out of cover when firing

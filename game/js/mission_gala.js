@@ -99,10 +99,12 @@
     [9.6, 34.6, -PI / 2], [11, 35.5, PI], [14.4, 33.2, .4], [8.6, 35.4, -PI / 2],
     [27, 34.6, 0], [28.4, 34.8, PI], [33.5, 33.6, -PI / 2], [46.5, 32.6, -PI / 2], [49, 34.6, -.6]]) civ(x, y, f);
 
+  const publicRooms = [[19, 14, 40, 29], [7, 14, 18, 29], [41, 20, 52, 29], [24, 30, 35, 37], [18, 30, 23, 36], [7, 30, 16, 36], [36, 31, 41, 36], [43, 30, 52, 36], [1, 38, 58, 42]];
+  const porterRooms = publicRooms.concat([[7, 11, 52, 13], [24, 4, 33, 10], [41, 14, 52, 19]]);
   const M = HP.missions.gala = {
     id: 'gala', name: 'PROVENANCE', act: 'ACT II', type: 'SANDBOX HIT', par: 720, art: 'c_tower', noSeal: true, maxAlarms: 1,
     alarmFail: 'The alarm went twice. The gala was cleared and both names left under escort.',
-    brief: 'The Aldermoor Museum is holding its charity auction tonight. Ansel Corvin, the director, writes the paperwork that turns the Table\'s stolen pictures into clean ones. Viktor Hale, his head of security, buries whoever asks about it. Both are in the building until the last lot. Out front it is two hundred guests and champagne: walk, keep the gun quiet, and nobody looks twice. Behind the staff doors it is cameras and Hale\'s men. Each of them keeps a routine. Learn it. How they die is up to you.',
+    brief: 'The Aldermoor Museum is holding its charity auction tonight. Ansel Corvin, the director, writes the paperwork that turns the Table\'s stolen pictures into clean ones. Viktor Hale, his head of security, buries whoever asks about it. Both are in the building until the last lot. Out front it is two hundred guests and champagne: walk, keep the gun quiet, and nobody looks twice. Take the auction porter’s pass at the cloakroom to walk the staff corridor, restoration workshop and receiving bay. Behind the other staff doors it is cameras and Hale\'s men. Each of them keeps a routine. Learn it. How they die is up to you.',
     intro: 'The Aldermoor Museum. 9:40 PM. Lot four of nineteen.',
     rain: 0, ambient: [0.15, 0.14, 0.17], outMul: [.9, 1.3], visAdd: [.03, .05], base: ['#08080b', '#0a0e17'], levelNames: ['GROUND FLOOR', 'MEZZANINE AND ROOF'], grade: 'rgba(170,120,60,.12)',
     levels: [g.rows(), u.rows()], start: { level: 0, ...c(42, 40), ang: PI }, floors: { 0: ['marble', 'wood', 'carpet', 'tile', 'concrete', 'metal', 'asphalt'], 1: ['wood', 'carpet', 'concrete', 'roof'] },
@@ -118,7 +120,9 @@
       { tx: 53, ty: 6, dir: 0, land: { ...c(54.4, 6) }, hang: true, breach: { ...c(51.4, 6) }, glass: [53, 6] }, // over the security office window
       { tx: 53, ty: 22, dir: 0, land: { ...c(54.6, 22) } },
     ],
-    guest: { level: 0, zones: [[19, 14, 40, 29], [7, 14, 18, 29], [41, 20, 52, 29], [24, 30, 35, 37], [18, 30, 23, 36], [7, 30, 16, 36], [36, 31, 41, 36], [43, 30, 52, 36], [1, 38, 58, 42]] },
+    guest: { level: 0, get zones() {
+      return G.mission === M && G.obj?.porter?.done ? porterRooms : publicRooms;
+    } },
     lights: [
       // the auction floor: house lights down, a hard pool on the rostrum, spots on the art, dark between the columns
       [0, 30, 15.2, 4.2, '#fff0d8', .95, 1], [0, 30, 23, 6.5, '#ffd9a0', .6, 1], [0, 30, 28.6, 3.6, '#ffd9a0', .6, 1], [0, 20.5, 20.6, 2.4, '#ffe6c0', .8, 1], [0, 39.5, 20.6, 2.4, '#ffe6c0', .8, 1], [0, 23, 28.4, 2.6, '#ffcf8a', .6, 1], [0, 37, 28.4, 2.6, '#ffcf8a', .6, 1],
@@ -188,6 +192,7 @@
       { id: 'exfil', text: 'Leave: your car on the corner, the service gate or the north alley', level: 0, ...c(6, 40), kind: 'zone', r: 2 * T, after: 'hale' },
     ],
     bonus: [
+      { id: 'porter', text: 'Collect the auction porter’s pass in the cloakroom', level: 0, ...c(20, 34), label: 'PORTER PASS', verb: 'TAKE PASS', reward: { gold: 25 } },
       { id: 'file', text: 'Photograph the provenance file on the director\'s desk', level: 1, x: 28.5 * T, y: 5.4 * T, label: 'PROVENANCE FILE', verb: 'PHOTOGRAPH', reward: { gold: 400 } },
       { id: 'accidents', text: 'Both deaths look like accidents', reward: { gold: 350 } },
       { id: 'quiet', text: 'No panic on the auction floor', reward: { gold: 200 } },
@@ -260,7 +265,7 @@
       ],
     },
     options: [
-      ['WAY IN', ['the front doors as a guest: nobody is searched', 'the kitchen door in the west alley', 'the fire escape in the west alley, up to the sculpture terrace', 'the toilets vent into the plant room', 'cut the restoration workshop window from the north alley', 'the loading yard and the dock doors']],
+      ['WAY IN', ['the cloakroom porter’s pass admits you to restoration, the service corridor and receiving while you walk', 'the front doors as a guest: nobody is searched', 'the kitchen door in the west alley', 'the fire escape in the west alley, up to the sculpture terrace', 'the toilets vent into the plant room', 'cut the restoration workshop window from the north alley', 'the loading yard and the dock doors']],
       ['THE ALARM', ['cut all four panels: no alarm, no kill squad, no lockdown', 'leave them and never be seen', 'one alarm sends both names to the security office: finish it there']],
       ['THE LIGHTS', ['breaker in the plant room: Hale comes to reset it himself', 'the switch in the lighting booth upstairs', 'kill the backup generator on the east roof first and the cameras stay dead', 'shoot out the rostrum spot and the picture lights one at a time']],
       ['THE GUARDS', ['stay a guest: they only watch the staff doors', 'a guard\'s jacket gets you through the back of house', 'radios in the corridor and the receiving bay pull the nearest men away', 'lockers in the staff room, restoration, the corridor and the bay', 'suppressed shots in the back rooms, never on the floor']],
@@ -339,7 +344,7 @@
     { level: 1, x: 15.6 * T, y: 28 * T, a: 'Director smokes at the north ledge.', b: 'No rail there. Leans right out.', feed: 'OVERHEARD  Corvin smokes at the north ledge of the terrace. There is no rail' },
     { level: 1, x: 47 * T, y: 30 * T, a: 'Chief walks the east ledge for the sensor.', b: 'In this wind. Rather him than me.', feed: 'OVERHEARD  Hale checks a sensor on the open east ledge of the roof' },
   ];
-  const EXITS = [{ level: 0, ...c(56, 39.8), r: 1.7 * T, n: 'the service gate' }, { level: 0, ...c(3, 1.6), r: 1.6 * T, n: 'the north alley' }];
+  const EXITS = [{ level: 0, ...c(6, 40), r: 2 * T, n: 'your car' }, { level: 0, ...c(56, 39.8), r: 1.7 * T, n: 'the service gate' }, { level: 0, ...c(3, 1.6), r: 1.6 * T, n: 'the north alley' }];
   // authored hiding places: [level, tx, ty] tile under a north wall
   const LOCKERS = [[0, 22, 4], [0, 26, 4], [0, 28, 11], [0, 46, 11], [0, 50, 14], [0, 38, 31], [0, 22, 31], [0, 14, 11], [1, 22, 4], [1, 32, 11], [1, 38, 31], [1, 35, 4]];
   const VENTS = [[0, 41.5, 31.5, 39.5, 6.4], [0, 22.5, 35.5, 19.5, 6.5], [0, 52.5, 9.5, 52.5, 14.5], [0, 8.5, 9.5, 24.5, 5.5], [1, 24.5, 9.5, 19.5, 14.5], [1, 35.5, 7.6, 40.5, 35.5]];
@@ -419,9 +424,19 @@
     const S = G.gala, c0 = this.ctx;
     if (I.pressed.action && c0 && c0.kind === 'gala' && !this.hidden && !this.dead) { delete I.pressed.action; this.an.sq.x = .9; if (c0.shove) shove(this, c0.shove); else useItem(this, c0.it); }
     up0.call(this, dt, rdt);
-    if ((this.ctx && this.ctx.kind !== 'vault') || this.state !== 'normal' || this.dead || this.hidden || this.hostage || this.drag) return;
+    // A noise can send security to search a room without exposing the porter who reported it.
+    if (!this.guest && G.alert === 2 && !G.alarm.on && !G.panicAt && !G.stats.spotted && !G.stats.shots && !G.stats.takedowns &&
+        this.level === 0 && this.stance === 'stand' && this.state === 'normal' && !this.sprinting && !this.drag && !this.hostage && !this.dead) {
+      const tx = Math.floor(this.x / T), ty = Math.floor(this.y / T);
+      this.guest = M.guest.zones.some(([x0, y0, x1, y1]) => tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1);
+      if (this.guest) this.vis = Math.min(this.vis, .15);
+    }
+    const ctx = this.ctx;
+    if ((ctx && ctx.kind !== 'vault' && ctx.kind !== 'seize') || this.state !== 'normal' || this.dead || this.hidden || this.hostage || this.drag) return;
     for (const k of ['corvin', 'hale']) { const e = S.who[k]; if (!e || e.dead || e.level !== this.level || e.state !== 'idle' || !e.gs.stop || e.gs.stop.ledge == null || e.gs.phase !== 'dwell') continue;
+      if (ctx && ctx.kind === 'seize' && ctx.e !== e) continue;
       if (dist(this.x, this.y, e.x, e.y) < 62 && Math.cos(HP.angDiff(e.ang, Math.atan2(e.y - this.y, e.x - this.x))) > .2 && !e.seen) { this.ctx = { label: 'SHOVE', kind: 'gala', shove: e }; return; } }
+    if (ctx && ctx.kind === 'seize') return;
     for (const it of ITEMS) {
       if (it.level !== this.level || S.armed[it.id] || S.used[it.id] || dist(this.x, this.y, it.x, it.y) > 54) continue;
       if (it.id === 'intercom') { if (S.pageCd > G.time) continue; }
@@ -495,6 +510,17 @@
     if (s.t > stop.dwell) { s.tell = 0; if (s.lure) s.lure = null; else s.i = (s.i + 1) % list.stops.length; s.phase = 'go'; s.goT = 0; }
   }
   const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
+    // The museum expects guests at the auction and porters on the service floor.
+    if (on() && G.player.guest) {
+      for (const drone of G.drones || []) drone.see = 0;
+      for (const camera of G.cams) if (camera.level === G.player.level) camera.det = 0;
+      const p = G.player, level = G.levels[p.level];
+      const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
+      for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
+        const door = level.doors.get(y * level.w + x);
+        if (door?.s2 && Math.hypot((x + .5) * T - p.x, (y + .5) * T - p.y) < T * 1.25) door.s2.seen = true;
+      }
+    }
     us0(dt); if (!on() || G.done) return; const S = G.gala, p = G.player; S.t += dt;
     const cv = S.who.corvin, hl = S.who.hale, man = S.who.man;
     // lockdown on the first alarm
@@ -518,9 +544,17 @@
     for (const gq of S.gos) { if (gq.s >= 3) continue; const q = gq.q;
       if (gq.s === 0) { if (p.level !== q.level || dist(p.x, p.y, q.x, q.y) > 300 || G.alert >= 2) continue; const near = G.enemies.filter(e => !e.dead && !e.galaT && e.level === q.level && e.weapon && (calm(e) || e.state === 'return') && dist(e.x, e.y, q.x, q.y) < 330).sort((a, b) => dist(a.x, a.y, q.x, q.y) - dist(b.x, b.y, q.x, q.y)); if (!near.length) { if (dist(p.x, p.y, q.x, q.y) < 120) { gq.s = 3; U.addFeed(q.feed.replace('OVERHEARD', 'NOTED'), '#c9d2dc'); } continue; } gq.e = near; gq.s = 1; gq.t = 0; say(near[0], q.a, '#9fb0c2', 3); }
       else { gq.t += dt; if (gq.s === 1 && gq.t > 2.6) { gq.s = 2; const sp = gq.e[1] && !gq.e[1].dead ? gq.e[1] : gq.e[0]; if (!sp.dead) say(sp, q.b, '#9fb0c2', 3.2); } if (gq.s === 2 && gq.t > 4.4) { gq.s = 3; U.addFeed(q.feed, '#9fb0c2'); } } }
-    // other ways out
-    const o = G.objective(); if (o && o.id === 'exfil' && !p.dead) for (const x of EXITS) if (x.level === p.level && dist(p.x, p.y, x.x, x.y) < x.r) { G.obj.exfil.done = true; HP.endMission(true); break; }
-    if (o && o.id === 'exfil' && !S.told.out) { S.told.out = 1; U.addFeed('WAY OUT  your car on the south-west corner, the service gate south-east, or the north alley', '#7fe0a0'); }
+    // Point the objective at the nearest way out as the player moves between exits.
+    const o = G.objective();
+    if (o && o.id === 'exfil' && !p.dead) {
+      const nearest = EXITS.reduce((near, x) => dist(p.x, p.y, x.x, x.y) < dist(p.x, p.y, near.x, near.y) ? x : near);
+      o.x = nearest.x; o.y = nearest.y; o.r = nearest.r;
+      if (p.level === nearest.level && dist(p.x, p.y, nearest.x, nearest.y) < nearest.r) {
+        G.obj.exfil.done = true; HP.endMission(true);
+      } else if (!S.told.out) {
+        S.told.out = 1; U.addFeed('WAY OUT  Follow the marker to ' + nearest.n + ', or use either other exit.', '#7fe0a0');
+      }
+    }
   };
   // bonus goals are settled as you leave
   const em0 = HP.endMission; HP.endMission = function (win) {
@@ -544,7 +578,7 @@
       }
       cx.restore();
     }
-    for (const x of EXITS) { if (x.level !== level) continue; const o = G.objective(); if (!o || o.id !== 'exfil') continue; cx.strokeStyle = `rgba(127,224,160,${.35 + pl * .35})`; cx.lineWidth = 2; cx.setLineDash([9, 7]); cx.lineDashOffset = -t * 18; cx.beginPath(); cx.arc(x.x, x.y, x.r * .8, 0, 7); cx.stroke(); cx.setLineDash([]); }
+    for (const x of EXITS) { if (x.level !== level) continue; const o = G.objective(); if (!o || o.id !== 'exfil' || (x.x === o.x && x.y === o.y)) continue; cx.strokeStyle = `rgba(127,224,160,${.35 + pl * .35})`; cx.lineWidth = 2; cx.setLineDash([9, 7]); cx.lineDashOffset = -t * 18; cx.beginPath(); cx.arc(x.x, x.y, x.r * .8, 0, 7); cx.stroke(); cx.setLineDash([]); }
   };
 
   HP.gala = { SCHED, ITEMS, GOSSIP, EXITS, LOCKERS, VENTS, RADIOS, accident, fireRig };

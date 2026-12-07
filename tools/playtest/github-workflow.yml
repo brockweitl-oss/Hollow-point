@@ -1,0 +1,30 @@
+name: Touch playtests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [training, ghost, ko, hunter, loud]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/playtest
+      - run: npm --prefix tools/playtest test -- "${{ matrix.suite }}"
+        env:
+          HP_TEST_OUTPUT: ${{ runner.temp }}/hollow-point-playtests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots-${{ matrix.suite }}
+          path: ${{ runner.temp }}/hollow-point-playtests/
+          if-no-files-found: ignore

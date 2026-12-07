@@ -31,7 +31,7 @@
 
   // ---- coach: one line in the tip bar, first contract only, until it has been cleared once
   function coach(O, p) {
-    if (U.tipsOff || U.screen !== 'play' || p.dead || G.raid || !G.mission || G.mission.id !== 'tower' || (HP.profile.cleared || {}).tower) return;
+    if (U.tipsOff || U.showingUseHint || U.screen !== 'play' || p.dead || G.raid || !G.mission || G.mission.id !== 'tower' || (HP.profile.cleared || {}).tower) return;
     const S = G.stats, o = G.objective(), C = O.c; let s = null;
     const once = (k, secs) => { if (!C[k]) C[k] = G.time; return G.time - C[k] < secs; };
     if (G.alert === 3 && once('seen', 9)) s = 'Seen. Tap COVER to slide to a wall or desk. Hold FIRE to pop out, let go to duck back. Break line of sight and they lose you.';
@@ -64,7 +64,7 @@
   const res0 = U.results; U.results = function (win) { const r = res0.apply(this, arguments); let h = document.getElementById('res-hint');
     if (!h) { h = document.createElement('p'); h.id = 'res-hint'; h.style.cssText = 'margin:2px auto 10px;max-width:560px;font-size:12.5px;line-height:1.45;color:#ffcf70;text-align:center'; const a = document.getElementById('res-sub'); if (a && a.parentNode) a.parentNode.insertBefore(h, a.nextSibling); }
     const O = G.ob, S = G.stats; let s = '';
-    if (!win && O && !G.raid) { const by = O.by ? 'Killed by a ' + String(O.by).toLowerCase() + '. ' : '';
+    if (!win && O && !G.raid) { const by = O.by ? 'Last hit from ' + O.by + '. ' : '';
       if (O.alarmAt) s = by + 'The alarm went up at ' + fmt(O.alarmAt) + ' and a kill squad followed. Next time: tap a camera to shoot it out, or cut an alarm panel with ACT before it gets loud.';
       else if (S.spotted && !S.takedowns) s = by + 'You were seen ' + S.spotted + (S.spotted === 1 ? ' time' : ' times') + ' and never got behind anyone. Next time: CROUCH in the dark, come from behind and tap MELEE.';
       else s = by + 'Next time: tap COVER to slide behind a wall or a desk, hold FIRE to pop out, and let go to duck back.'; }

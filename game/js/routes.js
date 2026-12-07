@@ -1,5 +1,5 @@
 // Sandbox approach ladder. Nothing is picked up front: every contract starts as GHOST and what you do moves you along
-// GHOST > KNOCKOUT > HUNTER > RAMPAGE, one way only. The map is a set of problems (way in, alarm, lights, guards, each
+// GHOST > KNOCKOUT > HUNTER > RAMPAGE, with a return to Ghost once the building settles. The map is a set of problems (way in, alarm, lights, guards, each
 // objective, way out), each with several answers built from what is really there. The briefing lists them; in play one
 // line names your tier and the nearest opportunity.
 'use strict';
@@ -16,12 +16,51 @@
   const keysFor = m => !active(m) ? [] : m.raid ? ['loud'] : ORDER.slice();
   const fails = m => { const o = []; if (m.maxAlarms === 0) o.push('the alarm sounds'); else if (m.maxAlarms === 1) o.push('the alarm sounds twice'); for (const ev of m.events || []) if (ev.flee) o.push('the target reaches his car (he runs when shooting starts)'); if (m.startTimer) o.push('the ' + Math.round(m.startTimer.t / 60) + ' minute timer runs out'); return o; };
 
+  const entrances = {
+    tower: ["OFFICE SKYLIGHT",1,10,14,0,10,14,"The skylight opens over the office. The roof stairs lead to the security corridor."],
+    audit: ["SERVICE HATCH",1,28,8,0,28,8,"Reach the east security room from the roof hatch or take the corridor from the stairwell."],
+    docks: ["CULVERT GRATE",0,21,19,0,23,19,"The culvert passes under the warehouse wall. The truck doors open onto the loading bay."],
+    burn: ["LOADING WINDOW",0,21,20,0,23,20,"Use the loading window to bypass the yard or take the double doors between the charge sites."],
+    club: ["KITCHEN WINDOW",0,4,12,0,6,12,"Enter through the kitchen window or wait for a gap at the lobby. The office opens onto the east alley."],
+    hospital: ["WARD WINDOW",1,5,12,1,10,12,"The west window opens behind the ward curtains. The service and reception stairs reach opposite ends of the basement."],
+    metro: ["DRAIN GRATE",1,6,22,0,15,27,"The storm drain reaches the pump room below Platform B. The maintenance stairs lead onto the platform."],
+    villa: ["STUDY WINDOW",0,13,11,0,15,11,"The west study window bypasses the central hall. The gatehouse line still needs to be cut."],
+    yacht: ["GALLEY HATCH",1,42,8,1,42,10,"The service hatch leads from the starboard passage into the galley. The engine-room hatch is aft."],
+    casino: ["LAUNDRY CHUTE",1,8,21,0,8,15,"Use the laundry chute for the vault level or take the staff stairs."]
+  };
+  const tilePoint = (level, tx, ty) => ({ level, x: (tx + .5) * HP.T, y: (ty + .5) * HP.T, passage: true });
+  for (const [id, [name, a, x, y, b, u, v]] of Object.entries(entrances)) {
+    const m = HP.missions[id];
+    // Some contracts inherit a floor plan, including its link array.
+    m.links = [...m.links.filter(k => !k.passage), { name, passage: true, a: tilePoint(a,x,y), b: tilePoint(b,u,v) }];
+  }
+
+  const roomOptions = {
+    tower: [["PENTHOUSE OFFICE","Drop through the office skylight while the lobby patrol is away.","Take the stairs and call the lift in the lobby before opening the safe."],["HELIPAD","Return through the skylight.","Circle behind the rooftop machinery from the stairwell."]],
+    docks: [["DISPATCH","Use the loading bell before opening the manifest safe.","Approach the office from the rear service door."],["LOADING BAY","Move between the loading pillars to face Kessler.","Work around the shelving to approach the bay from the office."],["WATERFRONT","Use the culvert to leave the warehouse.","Return through the yard behind the container stacks."]],
+    audit: [["VOSS'S OFFICE","Watch Voss's circuit from the office doorway.","Use the elevator roll check to draw the corridor patrol away."],["SECURITY WING","Follow Orlov's corridor patrol.","Use the service hatch to reach the east wing from the roof."],["ROOF TERRACE","Use the hatch beside the security wing.","Return by the stairs and approach the pad behind the rooftop plant."]],
+    metro: [["SIGNAL ROOM","Enter the platforms through the street maintenance hut.","Ring last call in the ticket hall before taking the public stairs."],["FRONT CAR","Move through the car from its open doors.","Cross the platform after shutting down its lights."],["WEST TUNNEL","Work back along the edge of the platform.","Use the cars to break sight on the way to the tunnel."]],
+    club: [["VIP LOUNGE","Use the dance crowd to approach the lounge.","Drop the floor lights from the DJ console."],["BACK OFFICE","Take Rusk's card to the books.","Use the east alley to reach the office door and hack the safe."],["STREET","Exit through the back office to the east alley.","Cross the lobby after the floor clears."]],
+    burn: [["FUEL STORE","Cross the yard between container stacks.","Come through the loading window and double back to the store."],["LOADING BAY","Start the belt before crossing the bay.","Wait for the heavy to clear the charge site."],["SITE OFFICE","Reach the office from the shelving aisles.","Work around the bay pillars to the other office door."],["YARD GATE","Cross the yard while the clock runs.","Use the loading window to bypass the warehouse doors."]],
+    hospital: [["RECORDS","Take the service stairs to the basement.","Use the basement vent to cross toward Records."],["OPERATING THEATRE","Reach the corridor through the ward window.","Page the orderly before travelling from recovery to the theatre."],["AMBULANCE BAY","Return to the service strip.","Cross the main corridor behind the ward curtains."]],
+    casino: [["SECURITY OFFICE","Search the pit boss for a card.","Read the security-room code."],["VAULT LEVEL","Enter from the staff stairs.","Use the laundry chute to enter the basement."],["LEDGER ROOM","Wait for the patrol before taking the ledgers.","Draw attention upstairs with the jackpot test before going below."],["LOADING DOCK","Return by the staff stairs.","Take the chute back to the gaming floor."]],
+    villa: [["GATEHOUSE","Wait for the grounds patrol to pass before cutting the line.","Use the garden hedges to break sight on the way in."],["STUDY","Enter through the west window.","Take the hall and ring the service bell to draw attention away."],["EAST BEDROOM","Approach the Broker through the house.","Work around the garden to reach the east side."],["CLIFF PATH","Leave through the study window.","Follow the outer garden toward the northwest path."]],
+    yacht: [["ENGINE ROOM OR BRIDGE","Go below from the aft hatch and disable the engines.","Climb to the bridge and disable the radio."],["CHAIRMAN'S CABIN","Take the forward lobby stairs to the lower corridor.","Enter through the engine room and cross the crew mess."],["HELIPAD","Reach the upper deck from the forward lobby.","Use the aft stairs and cross the sun deck under the foghorn."],["SWIM PLATFORM","Take the aft stairs back to the stern.","Use the forward lobby stairs, then the side deck."]],
+    raid: [["THE YARD","Move to cover between waves while the surviving guards converge.","Tag the Warden when he crosses the loading bay."],["WATER EXIT","Check the remaining wave count before returning to the water.","Leave from cover once the last wave is clear."]]
+  };
+
   // the problems of a contract and the answers to each, for the briefing
   function problems(m) {
     if (m.options && m.options.length) return m.options;
     const out = [], objs = m.objectives || [], flee = (m.events || []).some(e => e.flee);
+    if (roomOptions[m.id]) {
+      if (entrances[m.id]) out.push(['WAY IN', [entrances[m.id][7]]]);
+      for (const [name, ...choices] of roomOptions[m.id]) out.push([name, choices]);
+      return out;
+    }
     if (m.raid) { out.push(['THE SIEGE', ['hold cover and let them come', 'DEAD EYE each wave as it bunches', 'flash the doorway, then push']]); return out; }
-    const inn = []; if ((m.anchors || []).length) inn.push((m.anchors.length) + ' rope points off the roof edge'); inn.push('the doors, when the patrol has passed'); inn.push('a floor vent under the patrol line'); out.push(['WAY IN', inn]);
+    if (m.roomControl) out.push([m.roomControl.room.toUpperCase(), [m.roomControl.description]]);
+    const inn = []; if ((m.anchors || []).length) inn.push((m.anchors.length) + ' rope points off the roof edge'); inn.push('the doors, when the patrol has passed'); inn.push('a floor vent under the patrol line'); out.push(['WAY IN', entrances[m.id] ? [entrances[m.id][7], ...inn.slice(-1)] : inn]);
     if ((m.alarms || []).length) out.push(['THE ALARM', ['cut the ' + m.alarms.length + ' panels: no alarm, no kill squad', 'leave them and never be seen', 'let it ring and hold the squad from cover']]);
     out.push(['THE LIGHTS', ['pull the breaker: they are blind without a torch on you', 'tap lamps to shoot them out one room at a time', 'leave them on and use the furniture']]);
     out.push(['THE GUARDS', ['slip past: crouch, dark, behind their backs', 'takedown from behind, then locker, low cover or shadow', 'suppressed shots, one at a time, bodies hidden', 'flash the room, DEAD EYE, fight from cover']]);
@@ -32,6 +71,9 @@
   // what is physically on the map, for the in-play hint line
   function opps(m) {
     const o = [];
+    for (const link of m.links || []) if (link.passage) for (const at of [link.a, link.b]) {
+      o.push({ k: link.name, t: 'ACT to cross', at, done: () => false });
+    }
     for (const pn of G.panels) o.push({ k: 'ALARM PANEL', t: 'cut it: no alarm, no kill squad', at: pn, done: () => pn.dead });
     for (const bx of G.power.boxes) o.push({ k: 'BREAKER', t: 'kill the lights, they go blind', at: { x: bx.sx || bx.x, y: bx.sy || bx.y, level: bx.level }, done: () => !G.power.on });
     for (const v of (G.s2 && G.s2.vents) || []) o.push({ k: 'VENT', t: 'crawl under the patrols', at: v, done: () => false });
@@ -48,32 +90,40 @@
   };
   const k0 = EP.kill; EP.kill = function (o) {
     const was = this.dead, R = G.rt, td = !!(o && (o.takedown || o.ko)); const r = k0.call(this, o);
-    if (!was && R && R.on) { const target = this.tag || this.vip || this.def.boss; if (td) { R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
+    if (!was && R && R.on) { const target = this.tag || this.vip || this.def.boss; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
     return r;
   };
-  const want = R => { const S = G.stats; if (G.alarm.on || R.fight > 3) return [3, G.alarm.on ? 'the alarm is up' : 'open firefight']; if (S.alarms) return [2, 'the alarm was raised']; if (R.lethal > (R.le0 || 0)) return [2, 'a guard is dead']; if (R.ko > (R.ko0 || 0)) return [1, 'a guard was touched']; if (S.spotted > (R.sp0 || 0)) return [1, 'you were seen']; return [0, '']; };
+  const want = R => { const S = G.stats; if (G.alarm.on || R.fight > 3) return [3, G.alarm.on ? 'the alarm is up' : 'open firefight']; if (S.alarms > (R.alarm0 || 0)) return [2, 'the alarm was raised']; if (R.lethal > (R.le0 || 0)) return [2, 'a guard is dead']; if (R.ko > (R.ko0 || 0)) return [1, 'a guard was touched']; if (S.spotted > (R.sp0 || 0)) return [1, 'you were seen']; return [0, '']; };
   const us0 = G.updateSecurity; G.updateSecurity = dt => {
-    us0(dt); const R = G.rt; if (!R || !R.on || G.done) return; if (G.alert === 3) R.fight += dt; else if (G.alert === 0) R.fight = 0;
+    us0(dt); const R = G.rt; if (!R || !R.on || G.done) return; if (G.alert === 3 && G.time - (G.player.an.fireAt ?? -99) < 3.5) R.fight += dt; else if (G.alert === 0) R.fight = 0;
     R.t -= dt; if (R.t > 0) return; R.t = .25;
     // going quiet again: nobody alive who knows, nothing left lying in the light, and the building has settled
-    if (R.tier > 0 && !G.mission.raid) { const floor = G.stats.alarms ? 2 : 0, quiet = G.alert === 0 && !G.alarm.on && !(G.cautionT > 0) && HP.guardsKnow() === 0 && !G.bodies.some(b => b.e && !b.stash && !b.tuck && (b.found || G.lightAt(b.level, b.x, b.y) > .3));
+    if (R.tier > 0 && !G.mission.raid) { const floor = 0, quiet = G.alert === 0 && !G.alarm.on && !(G.cautionT > 0) && HP.guardsKnow() === 0 && !G.bodies.some(b => b.e && !b.stash && !b.tuck && (b.found || G.lightAt(b.level, b.x, b.y) > .3));
       R.calm = quiet && R.tier > floor ? (R.calm || 0) + .25 : 0;
-      if (R.calm >= 12) { R.calm = 0; const from = DEF[R.key]; R.tier = floor; R.key = ORDER[floor]; R.ko0 = R.ko; R.le0 = R.lethal; R.sp0 = G.stats.spotted; R.fight = 0; HP.guardsCalm(); const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  nobody left who knows, nothing left to find', D.col); HP.audio.play('ui', null, null, .6, 1.4); } }
-    const w = want(R); if (w[0] > R.tier) { const from = DEF[R.key]; R.tier = w[0]; R.key = ORDER[R.tier]; const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  ' + w[1], D.col); HP.audio.play('ui', null, null, .6, .8); }
+      if (R.calm >= 12) { R.calm = 0; const from = DEF[R.key]; R.tier = floor; R.key = ORDER[floor]; R.alarm0 = G.stats.alarms; R.ko0 = R.ko; R.le0 = R.lethal; R.sp0 = G.stats.spotted; R.fight = 0; HP.guardsCalm(); const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  nobody left who knows, nothing left to find', D.col); HP.audio.approachCue(R.key); } }
+    const w = want(R); if (w[0] > R.tier) { const from = DEF[R.key]; R.tier = w[0]; R.key = ORDER[R.tier]; const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  ' + w[1], D.col); HP.audio.approachCue(R.key); }
     const p = G.player; let b = null, bd = 300; for (const q of R.opps) { if (q.at.level != null && q.at.level !== p.level) continue; if ((q.min || 0) > R.tier) continue; let dn = false; try { dn = q.done(); } catch (e) { } if (dn) continue; const d = dist(q.at.x, q.at.y, p.x, p.y); if (d < bd) { bd = d; b = q; } } R.near = b;
   };
 
   // HUD: tier chip plus the nearest opportunity, and one marker on it
   const d0 = U.draw; U.draw = function (c, W, H, rdt) {
     const r = d0.apply(U, arguments); const R = G.rt; if (U.screen !== 'play' || !R || !R.on) return r;
-    const k = I.uiScale || 1, D = DEF[R.key], y = 60 * k + (G.dir && G.dir.timer ? 24 * k : 0) + (G.alarm.on ? 13 * k : 0), q = R.near;
+    const k = I.uiScale || 1, D = DEF[R.key], y = (W < H ? 188 : 60) * k + (G.dir && G.dir.timer ? 24 * k : 0) + (G.alarm.on ? 13 * k : 0), q = R.near;
     const str = D.name + (q ? '   ' + q.k + ' nearby: ' + q.t : '');
     c.save(); c.font = `600 ${9.5 * k}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'center'; const w = Math.min(W * .56, c.measureText(str).width + 16 * k);
     c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(W / 2 - w / 2, y - 10 * k, w, 14 * k); c.fillStyle = D.col; c.fillRect(W / 2 - w / 2, y - 10 * k, 2, 14 * k); c.fillText(str, W / 2 + 1, y, W * .55); c.restore();
     return r;
   };
   const ds0 = G.drawSecurity; G.drawSecurity = (c, p, L, onS, t) => {
-    ds0(c, p, L, onS, t); const R = G.rt, q = R && R.on && R.near; if (!q) return; const a = q.at, col = DEF[R.key].col, pl = .5 + Math.sin(t * 4) * .5, y = a.y - 30 - pl * 4;
+    ds0(c, p, L, onS, t);
+    for (const k of G.mission.links || []) if (k.passage) for (const at of [k.a, k.b]) {
+      if (at.level !== p.level || !onS(at.x, at.y, 32)) continue;
+      c.save(); c.translate(at.x, at.y); c.fillStyle = '#202b32'; c.strokeStyle = '#84979f';
+      c.fillRect(-12,-8,24,16); c.strokeRect(-12,-8,24,16);
+      for (let x = -8; x < 12; x += 5) c.strokeRect(x,-6,1,12);
+      c.restore();
+    }
+    const R = G.rt, q = R && R.on && R.near; if (!q) return; const a = q.at, col = DEF[R.key].col, pl = .5 + Math.sin(t * 4) * .5, y = a.y - 30 - pl * 4;
     c.save(); c.strokeStyle = col; c.globalAlpha = .5 + pl * .3; c.lineWidth = 2; c.beginPath(); c.moveTo(a.x, y - 6); c.lineTo(a.x + 5, y); c.lineTo(a.x, y + 6); c.lineTo(a.x - 5, y); c.closePath(); c.stroke(); c.restore();
   };
 
@@ -81,15 +131,30 @@
   const res0 = U.results; U.results = function (win) {
     const r = res0.apply(this, arguments); const R = G.rt; let el = document.getElementById('res-route'); if (el) el.remove();
     if (!win || !R || !R.on) return r; const D = DEF[R.key], P = HP.profile, id = G.mission.id, gs = R.guards, dead = gs.filter(e => e.dead).length;
-    const pay = Math.round(D.pay * (1 + (G.tier || 0) * .15)); P.gold = (P.gold || 0) + pay; P.routes = P.routes || {}; (P.routes[id] = P.routes[id] || {})[R.key] = 1; HP.saveProfile();
+    const pay = Math.round(D.pay * (1 + (G.tier || 0) * .15)); P.gold = (P.gold || 0) + pay; P.routes = P.routes || {}; (P.routes[id] = P.routes[id] || {})[R.key] = 1;
+    const mastered = ORDER.every(k => P.routes[id][k]);
+    if (mastered && P.cos) P.cos.owned.midnightMerit = 1;
+    HP.saveProfile();
     el = document.createElement('p'); el.id = 'res-route'; el.style.cssText = 'margin:6px 0 0;font-size:12.5px;letter-spacing:.04em;color:' + D.col;
-    el.textContent = 'FINISHED AS ' + D.name + '  +' + pay + ' gold   ' + R.ko + ' knocked out, ' + dead + ' of ' + gs.length + ' guards down';
+    el.textContent = (mastered ? 'CONTRACT MASTERED  ·  ' : '') + 'FINISHED AS ' + D.name + '  +' + pay + ' gold   ' + R.ko + ' knocked out, ' + dead + ' of ' + gs.length + ' guards down';
     const sub = document.getElementById('res-hint') || document.getElementById('res-sub'); if (sub && sub.parentNode) sub.parentNode.insertBefore(el, sub.nextSibling);
     return r;
   };
 
+  HP.SUITS.midnightMerit = { name: 'Midnight Citation', cost: 0, mastery: true, sw: '#384949',
+    tint: [.82, 1.05, 1.06], gain: 1.1, desc: 'Earn all four approach marks on one contract.' };
+  HP.addSfTab('mastery', 'Mastery', { html: () => {
+    const rows = Object.values(HP.missions).filter(m => active(m) && !m.raid && !m.endless);
+    return '<p>Earn all four marks on one contract to unlock the Midnight Citation suit.</p>' +
+      rows.map(m => '<div class="sf-card"><b>' + m.name + '</b>' +
+        ORDER.map(k => ((HP.profile.routes || {})[m.id]?.[k] ? '✓ ' : '○ ') + DEF[k].name).join(' · ') + '</div>').join('');
+  } });
+  if (Object.values(HP.profile.routes || {}).some(row => ORDER.every(k => row[k]))) {
+    HP.profile.cos.owned.midnightMerit = 1;
+  }
+
   // briefing: the ladder, then every problem with its answers, then what fails the contract
-  const css = document.createElement('style'); css.textContent = '#br-obj{max-height:88vh;overflow:auto}#br-plan{margin:8px 0;border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);padding:7px 0}#br-obj li.bonus{font-size:11px;padding-top:1px;padding-bottom:1px}#br-plan .rt-h{font-size:10px;letter-spacing:.28em;color:#8b97a5;margin:0 0 5px}#br-plan .rt-lad{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px;font-size:10.5px;letter-spacing:.08em}#br-plan .rt-lad span{padding:3px 7px;border:1px solid currentColor;background:rgba(255,255,255,.05)}#br-plan .rt-lad i{color:#6d7885;font-style:normal}#br-plan .rt-rule{font-size:10.5px;color:#aeb8c4;line-height:1.4;margin-bottom:6px}#br-plan .rt-p{font-size:11px;line-height:1.4;color:#e3e8ee;margin:0 0 4px}#br-plan .rt-p b{display:block;font-size:9.5px;letter-spacing:.2em;color:#d9a441;font-weight:600}#br-plan .rt-p em{font-style:normal;color:#6d7885;padding:0 4px}#rt-map{display:block;width:100%;border:1px solid rgba(255,255,255,.14);margin:0 0 4px}#br-plan .rt-lv{display:flex;gap:4px;margin-bottom:4px}#br-plan .rt-lv button{font:inherit;font-size:10px;letter-spacing:.08em;padding:3px 7px;min-height:0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);color:#cfd6de}#br-plan .rt-lv button.on{background:rgba(255,255,255,.16);color:#fff}#br-plan .rt-key{font-size:9.5px;color:#aeb8c4;line-height:1.7;margin-bottom:4px}#br-plan .rt-key i{display:inline-block;width:7px;height:7px;margin:0 3px 0 7px;vertical-align:middle}#br-plan .rt-fail{font-size:10.5px;color:#ff9a80;margin-top:5px;line-height:1.4}';
+  const css = document.createElement('style'); css.textContent = '.rt-face{display:inline-flex;align-items:center;gap:7px;margin:0 12px 8px 0;color:#d6d5cb;font-size:12px}.rt-face i{width:42px;height:42px;background-position:center;border:1px solid #55626d}#br-obj{max-height:88vh;overflow:auto}#br-plan{margin:8px 0;border-top:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);padding:7px 0}#br-obj li.bonus{font-size:11px;padding-top:1px;padding-bottom:1px}#br-plan .rt-h{font-size:10px;letter-spacing:.28em;color:#8b97a5;margin:0 0 5px}#br-plan .rt-lad{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px;font-size:10.5px;letter-spacing:.08em}#br-plan .rt-lad span{padding:3px 7px;border:1px solid currentColor;background:rgba(255,255,255,.05)}#br-plan .rt-lad i{color:#6d7885;font-style:normal}#br-plan .rt-rule{font-size:10.5px;color:#aeb8c4;line-height:1.4;margin-bottom:6px}#br-plan .rt-p{font-size:11px;line-height:1.4;color:#e3e8ee;margin:0 0 4px}#br-plan .rt-p b{display:block;font-size:9.5px;letter-spacing:.2em;color:#d9a441;font-weight:600}#br-plan .rt-p em{font-style:normal;color:#6d7885;padding:0 4px}#rt-map{display:block;width:100%;border:1px solid rgba(255,255,255,.14);margin:0 0 4px}#br-plan .rt-lv{display:flex;gap:4px;margin-bottom:4px}#br-plan .rt-lv button{font:inherit;font-size:10px;letter-spacing:.08em;padding:3px 7px;min-height:0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);color:#cfd6de}#br-plan .rt-lv button.on{background:rgba(255,255,255,.16);color:#fff}#br-plan .rt-key{font-size:9.5px;color:#aeb8c4;line-height:1.7;margin-bottom:4px}#br-plan .rt-key i{display:inline-block;width:7px;height:7px;margin:0 3px 0 7px;vertical-align:middle}#br-plan .rt-fail{font-size:10.5px;color:#ff9a80;margin-top:5px;line-height:1.4}';
   document.head.appendChild(css);
   // intel map: the floor plan as the handler knows it, with posts, patrol lines, cameras, panels, breaker, targets, ways in and out
   let intelLv = 0;
@@ -110,9 +175,22 @@
     if (m.start && m.start.level === lv) { const x = px(m.start.x), y = px(m.start.y); dot(x, y, .75, '#fff'); dot(x, y, .45, '#2f8f5a'); }
     c.font = '600 1.25px system-ui,sans-serif'; for (const r of (m.intel && m.intel.rooms) || []) if (r.level === lv) { c.fillStyle = 'rgba(0,0,0,.55)'; const tw = c.measureText(r.name).width; c.fillRect(r.x + .5 - tw / 2 - .3, r.y - .35, tw + .6, 1.7); c.fillStyle = '#dfe6ee'; c.fillText(r.name, r.x + .5, r.y + .55); }
   }
+  const faces = {
+    gala: [['Ansel Corvin',0],['Viktor Hale',1]], club: [['Anton Rusk',2]],
+    audit: [['Marek Voss',3],['Chief Orlov',4]], tenement: [['Tobias Kell',5]],
+    docks: [['Kessler','boss']], hospital: [['The Surgeon','surgeon']], yacht: [['Cassius Vane','vane']]
+  };
+  function portraits(m) {
+    return (faces[m.id] || []).map(([name, tile]) => {
+      const style = typeof tile === 'number' ? "background-image:url(assets/img/target_dossiers.webp);background-size:300% 200%;background-position:" +
+        (tile % 3 * 50) + '% ' + (Math.floor(tile / 3) * 100) + '%' :
+        "background-image:url(assets/img/port_" + tile + ".webp);background-size:cover";
+      return '<span class="rt-face"><i style="' + style + '"></i>' + name + '</span>';
+    }).join('');
+  }
   function intelHTML(m) {
     const nl = m.levels.length, names = m.levelNames || [], cnt = k => (m[k] || []).length, g = (m.enemies || []).filter(e => !(e[5] && (e[5].tag || e[5].vip || e[5].boss))).length;
-    let h = '<div class="rt-h">INTEL</div>'; if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
+    let h = '<div class="rt-h">INTEL</div>' + portraits(m); if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
     h += '<canvas id="rt-map"></canvas><div class="rt-key"><i style="background:#fff;border-radius:50%"></i>you <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <i style="background:#a58cf0"></i>stairs <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
     h += '<div class="rt-rule">' + g + ' guards on site, ' + cnt('cameras') + ' cameras, ' + cnt('lasers') + ' tripwires, ' + cnt('alarms') + ' alarm panels (all must be cut to silence the alarm), ' + (m.generator ? 'breaker with a backup generator' : 'breaker, no backup') + (m.reinforce ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
     return h;
@@ -133,7 +211,7 @@
   const pz0 = HP.pause; HP.pause = function () { const r = pz0.apply(this, arguments); const scr = document.getElementById('scr-pause'), R = G.rt; let el = document.getElementById('pz-rt'); if (el) el.remove(); if (!scr || !R || !R.on || U.screen !== 'pause') return r;
     const m = G.mission, D = DEF[R.key], f = fails(m), left = G.panels.filter(q => !q.dead).length, o = G.objective();
     el = document.createElement('div'); el.id = 'pz-rt'; el.style.cssText = 'max-width:520px;margin:6px auto 10px;font-size:12px;line-height:1.5;color:#cfd6de;text-align:center';
-    el.innerHTML = '<div style="color:' + D.col + ';letter-spacing:.14em;font-weight:600">' + D.name + '</div>' + (o ? '<div>Now: ' + o.text + '</div>' : '') + '<div style="color:#aeb8c4">Alarm panels live: ' + left + ' of ' + G.panels.length + ' · alarms raised: ' + G.stats.alarms + (m.maxAlarms != null ? ' (limit ' + m.maxAlarms + ')' : '') + ' · guards who know: ' + (HP.guardsKnow ? HP.guardsKnow() : 0) + '</div>' + (f.length ? '<div style="color:#ff9a80">Fails if ' + f.join(', or ') + '.</div>' : '');
+    el.innerHTML = '<div style="color:' + D.col + ';letter-spacing:.14em;font-weight:600">' + D.name + '</div>' + (o ? '<div>Now: ' + o.text + '</div>' : '') + '<div style="color:#aeb8c4">Alarm panels live: ' + left + ' of ' + G.panels.length + ' · alarms raised: ' + G.stats.alarms + (m.maxAlarms != null ? ' (limit ' + m.maxAlarms + ')' : '') + (G.dir && G.dir.timer ? ' · time left: ' + Math.ceil(G.dir.timer.t) + 's' : '') + ' · guards who know: ' + (HP.guardsKnow ? HP.guardsKnow() : 0) + '</div>' + (f.length ? '<div style="color:#ff9a80">Fails if ' + f.join(', or ') + '.</div>' : '');
     const h = scr.querySelector('h2') || scr.firstElementChild; if (h && h.parentNode) h.parentNode.insertBefore(el, h.nextSibling); return r; };
   HP.routes = { DEF, ORDER, problems, keysFor };
 })();

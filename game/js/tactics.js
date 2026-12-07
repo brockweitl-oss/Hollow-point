@@ -4,7 +4,14 @@
   const T = HP.T, G = HP.game, F = HP.fx;
   const segDist = (x0, y0, x1, y1, cx, cy) => { const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1; let t = ((cx - x0) * dx + (cy - y0) * dy) / l2; t = HP.clamp(t, 0, 1); return Math.hypot(x0 + dx * t - cx, y0 + dy * t - cy); };
   const UT = HP.UTIL = { frag: { name: 'FRAG', fuse: 1.5, col: '255,90,60', r: 175 }, flash: { name: 'FLASH', fuse: 1.15, col: '235,240,255', r: 340 }, smoke: { name: 'SMOKE', fuse: .9, col: '170,180,190', r: 130 }, coin: { name: 'COIN', fuse: 0, col: '255,217,138', r: 230 }, gas: { name: 'SLEEP GAS', fuse: .7, col: '150,230,170', r: 105 } };
-  HP.UTIL_ORDER = ['flash', 'frag', 'smoke', 'gas', 'coin'];
+  Object.assign(UT, {
+    dart: { name: 'SLEEP DART', col: '156,222,182', r: 40 },
+    jammer: { name: 'JAMMER', col: '120,196,240', fuse: .75, r: 210 },
+    pick: { name: 'LOCKPICK', col: '219,201,141', r: 60 },
+    mine: { name: 'TRIPMINE', col: '230,129,99', fuse: .7, r: 85 },
+    charge: { name: 'DOOR CHARGE', col: '253,164,98', r: 95 },
+  });
+  HP.UTIL_ORDER = ['flash', 'frag', 'smoke', 'gas', 'coin', 'dart', 'jammer', 'pick', 'mine', 'charge'];
   const FOGC = '#565c6c';
 
   G.initTactics = (mission) => {
@@ -34,20 +41,50 @@
 
   // ---------- thrown utility ----------
   G.throwUtil = (owner, kind, tx, ty) => {
+    const L = G.levels[owner.level];
+    const refund = message => { owner.util[kind]++; HP.ui.addFeed(message, '#c5cdd8'); };
+    if (kind === 'pick') {
+      const o = G.objective();
+      if (!o?.lock || o.level !== owner.level || G.dir.unlocked[o.id] || HP.dist(owner.x, owner.y, o.x, o.y) > 68) return refund('Use the lockpick beside a locked objective.');
+      G.dir.unlocked[o.id] = 1; G.dir.hack = null; HP.audio.play('ui', o.x, o.y, .4); F.text(o.x, o.y - 35, 'LOCK PICKED', '#d8c59a', o.level); return;
+    }
+    if (kind === 'charge') {
+      let best = null, nearest = 95;
+      for (const [i, door] of L.doors) {
+        const x = i % L.w, y = Math.floor(i / L.w), d = HP.dist(owner.x, owner.y, (x + .5) * T, (y + .5) * T);
+        if (!door.breached && d < nearest) { nearest = d; best = { x, y }; }
+      }
+      if (!best) return refund('Use the door charge beside a door.');
+      G.breachDoor(L, best.x, best.y); const x = (best.x + .5) * T, y = (best.y + .5) * T;
+      F.ring(x, y, 135, UT.charge.col, L.idx, .4); G.noise(x, y, L.idx, 620, 'blast', owner); HP.audio.play('explosion', x, y, .65); return;
+    }
+    if (kind === 'dart') {
+      const target = G.enemies.filter(e => !e.dead && e.level === owner.level && e.type !== 'dog' && HP.dist(owner.x, owner.y, e.x, e.y) < 410 && L.los(owner.x, owner.y, e.x, e.y))
+        .sort((a, b) => HP.dist(a.x, a.y, tx, ty) - HP.dist(b.x, b.y, tx, ty))[0];
+      HP.audio.play('shot_sup', owner.x, owner.y, .3, 1.4);
+      if (!target || HP.dist(target.x, target.y, tx, ty) > 55) { F.ring(tx, ty, 12, UT.dart.col, L.idx, .2); return; }
+      if (target.def.boss || target.tag || target.def.frontArmor || target.def.shield) target.stagger(.8, null);
+      else target.kill({ silent: true, ko: true, ang: target.ang, force: 0 });
+      F.ring(target.x, target.y, 22, UT.dart.col, L.idx, .3); return;
+    }
     const d = HP.clamp(HP.dist(owner.x, owner.y, tx, ty), 70, 380), a = Math.atan2(ty - owner.y, tx - owner.x), tf = .38 + d / 620, g = 520, z0 = 14;
     G.nades.push({ kind, level: owner.level, x: owner.x + Math.cos(a) * 14, y: owner.y + Math.sin(a) * 14, vx: Math.cos(a) * d / tf, vy: Math.sin(a) * d / tf, z: z0, vz: (.5 * g * tf * tf - z0) / tf, fuse: kind === 'coin' ? tf + .03 : Math.max(UT[kind].fuse, tf + .3), owner, team: owner.team, t: 0, spin: HP.rand(0, 6) });
     HP.audio.play('whoosh', owner.x, owner.y, .5); if (owner.an && owner.an.sq) owner.an.sq.x = 1.14;
   };
   function detonate(n) {
     const L = G.levels[n.level], p = G.player, x = n.x, y = n.y, lv = n.level, here = p.level === lv;
-    if (n.kind === 'frag') {
-      const R = UT.frag.r; HP.audio.play('explosion', x, y, 1) || HP.audio.play('shot_shotgun', x, y, 1); if (here) { F.addShake(16); F.flash = Math.max(F.flash, .55); F.stop(.05); }
+    if (n.kind === 'jammer') {
+      let count = 0; for (const cam of G.cams) if (!cam.dead && cam.level === lv && HP.dist(x, y, cam.x, cam.y) < UT.jammer.r) { cam.loop = Math.max(cam.loop || 0, 18); count++; }
+      F.ring(x, y, UT.jammer.r, UT.jammer.col, lv, .65); HP.audio.play('ui', x, y, .7, .7); F.text(x, y - 25, count ? 'CAMERAS JAMMED' : 'NO SIGNAL', '#90d7ff', lv); return;
+    }
+    if (n.kind === 'frag' || n.kind === 'mine') {
+      const R = n.kind === 'mine' ? UT.mine.r : UT.frag.r; HP.audio.play('explosion', x, y, 1) || HP.audio.play('shot_shotgun', x, y, 1); if (here) { F.addShake(16); F.flash = Math.max(F.flash, .55); F.stop(.05); }
       G.blasts.push({ x, y, level: lv, t: 0, life: .42, r: R * .62, col: '255,170,90' }); F.ring(x, y, R, '255,190,120', lv, .45);
       for (let i = 0; i < 26; i++) { const a = HP.rand(0, 7), s = HP.rand(120, 620); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.25, .7), size: HP.rand(1.4, 2.6), color: '255,215,140', layer: 2, kind: 'spark', level: lv, drag: 3 }); }
       for (let i = 0; i < 12; i++) { const a = HP.rand(0, 7), s = HP.rand(20, 150); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.9, 1.9), size: HP.rand(9, 16), color: '70,68,66', layer: 1, kind: 'smoke', level: lv, grow: 26, alpha: .4, drag: 2 }); }
       HP.decal(lv, d => { const gr = d.createRadialGradient(x, y, 4, x, y, 62); gr.addColorStop(0, 'rgba(8,7,6,.75)'); gr.addColorStop(1, 'rgba(8,7,6,0)'); d.fillStyle = gr; d.fillRect(x - 62, y - 62, 124, 124); });
       for (const e of G.enemies) {
-        if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const a = Math.atan2(e.y - y, e.x - x);
+        if (e.dead || e.type === 'dog' || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const a = Math.atan2(e.y - y, e.x - x);
         let dmg = 250 * (1 - d / R) + 30; if (e.ducked() && !L.los(x, y, e.x, e.y, true)) dmg *= .35; if (e.def.frontArmor) dmg *= .6;
         e.hp -= dmg; e.an.hurt = .2; F.blood(e.x, e.y, a, lv, 2);
         if (e.hp <= 0) e.kill({ ang: a, force: 420 }); else { e.stagger(1.3, a); if (e.state !== 'combat') e.alertTo({ x, y, level: lv }, true); }
@@ -85,6 +122,7 @@
       if (solid(nx, n.y)) { n.vx *= -.4; nx = n.x; HP.audio.play('impact', n.x, n.y, .3); } if (solid(nx, ny)) { n.vy *= -.4; ny = n.y; HP.audio.play('impact', n.x, n.y, .3); }
       n.x = nx; n.y = ny; n.vz -= 520 * dt; n.z += n.vz * dt;
       if (n.z <= 0) { n.z = 0; if (n.vz < -90) { n.vz = -n.vz * .3; n.vx *= .55; n.vy *= .55; HP.audio.play('impact', n.x, n.y, .35); if (n.team === 0) G.noise(n.x, n.y, n.level, 90, 'impact', n.owner); } else { n.vz = 0; const k = Math.exp(-7 * dt); n.vx *= k; n.vy *= k; } }
+      if (n.kind === 'mine' && n.fuse <= 0 && !G.enemies.some(e => !e.dead && e.type !== 'dog' && e.level === n.level && HP.dist(e.x, e.y, n.x, n.y) < 65 && L.los(n.x, n.y, e.x, e.y))) continue;
       if (n.fuse <= 0) { detonate(n); G.nades.splice(i, 1); }
     }
     for (let i = G.smokes.length - 1; i >= 0; i--) { const s = G.smokes[i]; s.t += dt; s.r = s.t < 1.4 ? s.max * HP.ease.outQuad(s.t / 1.4) : s.t > s.life - 3 ? s.max * Math.max(0, (s.life - s.t) / 3) : s.max; if (s.t > s.life) G.smokes.splice(i, 1); }
@@ -120,8 +158,14 @@
   G.stagePoint = (e, pos) => {
     // rank by distance: the two nearest men sweep in, everyone else stops short and covers an approach
     const de = HP.dist(e.x, e.y, pos.x, pos.y); let i = 0; for (const o of G.enemies) if (o !== e && !o.dead && o.level === e.level && o.weapon && (o.state === 'search' || o.state === 'combat') && HP.dist(o.x, o.y, pos.x, pos.y) < de) i++;
-    if (i < 2) return { x: pos.x + HP.rand(-30, 30), y: pos.y + HP.rand(-30, 30), delay: i * .6 };
-    const L = G.levels[e.level], path = L.path(e.x, e.y, pos.x, pos.y, e); if (!path || !path.length) return { x: e.x, y: e.y, delay: .5 };
+    const L = G.levels[e.level];
+    if (i < 2) {
+      const x = pos.x + HP.rand(-30, 30), y = pos.y + HP.rand(-30, 30);
+      if (L.walkable(Math.floor(x/T),Math.floor(y/T),e) && L.los(pos.x,pos.y,x,y) && L.path(e.x,e.y,x,y,e)?.length) return { x,y,delay:i*.6 };
+      const route = L.path(e.x,e.y,pos.x,pos.y,e), end = route?.[route.length-1] || e;
+      return { x:end.x, y:end.y, delay:i*.6 };
+    }
+    const path = L.path(e.x, e.y, pos.x, pos.y, e); if (!path || !path.length) return { x: e.x, y: e.y, delay: .5 };
     const stop = Math.min(430, 190 + (i - 2) * 70); if (de <= stop) return { x: e.x, y: e.y, delay: .3 };
     // walk the route back from the contact and stop at the first spot far enough out
     let px = pos.x, py = pos.y; for (let k = path.length - 1; k >= -1; k--) { const q = k >= 0 ? path[k] : e, seg = HP.dist(q.x, q.y, px, py), n = Math.ceil(seg / 40); for (let m = 1; m <= n; m++) { const x = px + (q.x - px) * m / n, y = py + (q.y - py) * m / n; if (HP.dist(x, y, pos.x, pos.y) >= stop && L.walkable(Math.floor(x / T), Math.floor(y / T))) return { x, y, delay: .4 + Math.min(4, i) * .5 }; } px = q.x; py = q.y; }
@@ -164,14 +208,17 @@
   // ---------- raid: timed waves through the doors ----------
   function updateRaid(dt) {
     const R = G.raid; if (!R || G.done) return; const p = G.player, M = G.mission.raid, o = G.mission.objectives[0];
-    const alive = G.enemies.filter(e => !e.dead).length;
-    if (R.wave > 0 && alive > 0) { R.nag -= dt; if (R.nag <= 0) { R.nag = 7; for (const e of G.enemies) if (!e.dead && e.state !== 'combat' && !e.def.hold) e.alertTo({ x: p.x, y: p.y, level: p.level }, true); } o.text = 'Wave ' + R.wave + ' of ' + M.waves.length + ' · ' + alive + ' left'; return; }
+    const alive = G.enemies.filter(e => !e.dead && !e.gdSurr).length;
+    if (R.wave > 0 && alive > 0) { R.nag -= dt; if (R.nag <= 0) { R.nag = 7; for (const e of G.enemies) if (!e.dead && !e.gdSurr && !e.grabbed && (alive <= 2 || e.state !== 'combat')) {
+        e.alertTo(p, true);
+        if (alive <= 2 && !G.levels[e.level].los(e.x, e.y, p.x, p.y)) { e.dest = { x: p.x, y: p.y }; e.path = null; e.delayT = 0; }
+      } } o.text = 'Wave ' + R.wave + ' of ' + M.waves.length + ' · ' + alive + ' left'; return; }
     if (R.wave >= M.waves.length) { if (!G.obj.waves.done) { G.obj.waves.done = true; HP.ui.banner('LOCKDOWN BROKEN', (G.objective() || {}).text || '', '#7fe0a0', 3); HP.addXP(400, 'Raid cleared'); p.coins += 150; } return; }
     if (R.t === 0 && R.wave > 0) { HP.addXP(60 + R.wave * 30, 'Wave ' + R.wave + ' cleared'); p.coins += 20 + R.wave * 10; const c = M.supply; G.spawnPickup('ammo', 0, c.x - 26, c.y); G.spawnPickup('medkit', 0, c.x + 26, c.y); G.spawnPickup('util', 0, c.x, c.y + 28, HP.pick(['frag', 'flash', 'smoke'])); HP.ui.banner('WAVE ' + R.wave + ' CLEARED', 'Supplies dropped in the bay', '#cfd8e2', 2.2); }
     R.t += dt; o.text = 'Next wave in ' + Math.max(0, Math.ceil((R.wave === 0 ? 4 : M.gap) - R.t));
     if (R.t >= (R.wave === 0 ? 4 : M.gap)) {
       const types = M.waves[R.wave]; R.wave++; R.t = 0; R.nag = 3; let i = 0;
-      for (const t of types) { const sp = M.spawns[(i + R.wave) % M.spawns.length]; const e = new HP.Enemy(t, 0, sp.x + HP.rand(-22, 22), sp.y + HP.rand(-22, 22), null, { reinforce: 1, name: t === 'boss' ? 'THE WARDEN' : undefined }); G.enemies.push(e); e.alertTo({ x: p.x, y: p.y, level: 0 }, true); e.delayT = i * .35; i++; }
+      for (const t of types) { const entry = M.spawns[(i + R.wave) % M.spawns.length]; const sp = G.arrivalPoint({ ...entry, level: 0 }) || G.arrivalPoint({ ...M.supply, level: 0 }, 2 * T); if (!sp) continue; const e = new HP.Enemy(t, 0, sp.x, sp.y, null, { reinforce: 1, name: t === 'boss' ? 'THE WARDEN' : undefined }); G.enemies.push(e); e.alertTo({ x: p.x, y: p.y, level: 0 }, true); e.delayT = i * .35; i++; }
       HP.ui.banner('WAVE ' + R.wave, R.wave === M.waves.length ? 'Final wave' : types.length + ' hostiles inbound', '#ff8040', 2); HP.audio.play('alert');
     }
   }

@@ -112,6 +112,15 @@
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (!L.seen[y * L.w + x]) continue; const t = L.get(x, y); c.fillStyle = t === '#' ? '#5d6976' : L.walkable(x, y) ? '#18212b' : '#2b3642'; c.fillRect(x * k, y * k, k, k); }
     const dot = (x, y, col, r) => { c.fillStyle = col; c.beginPath(); c.arc(x / T * k, y / T * k, r, 0, 7); c.fill(); };
     for (const o of G.mission.objectives) { const s = G.obj[o.id]; if (o.level !== mapLv || o.x == null) continue; const cur = G.objective() === o; if (s.done) dot(o.x, o.y, '#3d5a46', k * .5); else if (cur) { dot(o.x, o.y, '#ffcf70', k * .8); c.strokeStyle = '#ffcf70'; c.lineWidth = 2; c.beginPath(); c.arc(o.x / T * k, o.y / T * k, k * 1.5, 0, 7); c.stroke(); } else dot(o.x, o.y, '#8a7440', k * .5); }
+    const markers = (G.mission.bonus || []).filter(b => b.reward && !G.obj[b.id]?.done).concat(G.objective()?.alt || []);
+    for (const b of markers) {
+      if (b.x == null || b.level !== mapLv) continue;
+      const mx = b.x / T * k, my = b.y / T * k;
+      dot(b.x, b.y, b.reward ? '#8fd0ff' : '#ffcf70', k * .75);
+      c.font = 'bold 10px system-ui'; c.fillStyle = 'white'; c.strokeStyle = '#081017'; c.lineWidth = 3;
+      const tx = HP.clamp(mx + k, 2, cv.width - c.measureText(b.label).width - 2), ty = Math.max(12, my - 3);
+      c.strokeText(b.label, tx, ty); c.fillText(b.label, tx, ty);
+    }
     for (const e of G.enemies) { if (e.dead || e.level !== mapLv || !(e.shownA > .3 || e.marked || G.intelT > 0)) continue; dot(e.x, e.y, e.state === 'combat' ? '#ff4a3a' : '#e8eef5', k * .42); }
     if (G.hides) for (const h of G.hides) if (h.level === mapLv && L.seen[Math.floor(h.y / T) * L.w + Math.floor(h.x / T)]) { c.fillStyle = '#4a7f9c'; c.fillRect(h.x / T * k - k * .3, h.y / T * k - k * .3, k * .6, k * .6); }
     if (p.level === mapLv) dot(p.x, p.y, '#58ff86', k * .6);
@@ -136,7 +145,7 @@
   // ---------- navigation ----------
   const stack = [];
   { const go0 = HP.go; HP.go = (w) => {
-      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.show(w); if (w === 'opts') drawOpts(); else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
+      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.hintOnUse(w); U.show(w); if (w === 'opts') drawOpts(); else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
       if (w === 'back') { const s = stack.pop() || 'title'; U.show(s); if (s === 'opts') drawOpts(); return; }
       if (w === 'continue') { const sv = HP.load('resume', null); if (!sv || !HP.missions[sv.mission]) return; HP.profile.mission = sv.mission; G.cp = sv.cp; go0('checkpoint'); return; }
       stack.length = 0; go0(w); if (w === 'title') refreshTitle();
@@ -148,6 +157,10 @@
   { const us0 = G.updateSecurity; G.updateSecurity = (dt) => { us0(dt); if (G.cp !== lastCp) { lastCp = G.cp; if (G.cp && !G.raid) { try { HP.save('resume', { mission: G.mission.id, cp: JSON.parse(JSON.stringify(G.cp)) }); } catch (e) { } } } };
     const st0 = G.start; G.start = (m) => { st0(m); lastCp = G.cp; }; }
   // subtitles: one line at a time, with the speaker's name
-  let subT = null; HP.sub = (who, text, dur) => { const d = $('hp-sub'); if (!O.subs) return; d.innerHTML = (who ? `<b>${who}</b>` : '') + text; d.style.display = 'block'; clearTimeout(subT); subT = setTimeout(() => { d.style.display = 'none'; }, (dur || Math.max(2.4, text.length * .06)) * 1000); };
+  let subT = null; HP.sub = (who, text, dur) => { const d = $('hp-sub'); if (!O.subs) return; const face = { JUNO: 'juno', VANE: 'vane', 'THE SURGEON': 'surgeon', KESSLER: 'boss' }[String(who).toUpperCase()];
+    d.replaceChildren();
+    if (face) { const im = document.createElement('img'); im.src = 'assets/img/port_' + face + '.webp'; im.alt = ''; im.style.cssText = 'float:left;width:28px;height:28px;object-fit:cover;margin-right:8px'; d.appendChild(im); }
+    if (who) { const name = document.createElement('b'); name.textContent = who; d.appendChild(name); }
+    d.appendChild(document.createTextNode(text)); d.style.display = 'block'; clearTimeout(subT); subT = setTimeout(() => { d.style.display = 'none'; }, (dur || Math.max(2.4, text.length * .06)) * 1000); };
   HP.applyOpt();
 })();

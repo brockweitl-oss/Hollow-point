@@ -34,6 +34,7 @@
   let decals = [];
   HP.decal = (level, fn) => { const d = decals[level]; if (d) { fn(d.ctx); d.dirty = true; } };
   G.start = (mission) => {
+    HP.render.prevLevel = -1; HP.render.blend = 0; HP.render.blendLevel = null;
     
     G.mission = mission; G.time = 0; G.levels = mission.levels.map((rows, i) => new HP.Level(rows, i));
     G.enemies = []; G.bullets = []; G.pickups = []; G.noises = []; G.bodies = []; G.marks = []; G.ropes = [];
@@ -114,6 +115,14 @@
     for (const e of G.enemies) { if (e.dead || e.level !== level || e === src) continue; let d = HP.dist(e.x, e.y, x, y); if (!L.los(x, y, e.x, e.y)) d *= 1.45; if (d < radius) e.hear(x, y, kind, 1 - d / radius, src); }
   };
   // ---------- bullets ----------
+  G.breachDoor = (L, tx, ty) => {
+    const door = L.doors.get(ty * L.w + tx);
+    if (!door || door.breached) return false;
+    door.open = 1; door.breached = true;
+    const x = (tx + .5) * T, y = (ty + .5) * T;
+    HP.fx.impact(x, y, 0, L.idx, 'wood'); HP.fx.dust(x, y, L.idx, 6);
+    HP.audio.play('door', x, y, .9, .68); for (const l of L.lights) l.poly = null; G.bakeLight(L); return true;
+  };
   G.fire = (owner, w, x, y, ang, dmgMul) => {
     if (owner && owner.an) owner.an.fireAt = G.time;
     const n = w.pellets || 1;
@@ -140,6 +149,7 @@
         const p = L.P(tx, ty);
         if (p.glass) { L.set(tx, ty, 'b'); G.onTileChange(L, tx, ty); HP.fx.glassBreak((tx + .5) * T, (ty + .5) * T, b.a, b.level); HP.audio.play('glass', (tx + .5) * T, (ty + .5) * T, 1); G.noise((tx + .5) * T, (ty + .5) * T, b.level, 520, 'glass', b.owner); b.dmg *= .8; return false; }
         if (L.blocksShot(tx, ty)) { // a rifle round goes through one closed door and keeps most of what it had
+          if (p.door && b.team === 0 && b.w.kind === 'shotgun' && b.dist < 3 * T && G.breachDoor(L, tx, ty)) return true;
           if (p.door && (b.w.kind === 'rifle' || b.w.ap) && !b.w.hollow && !b.pen) { b.pen = 1; b.dmg *= .6; const dx = (tx + .5) * T, dy = (ty + .5) * T; HP.fx.impact(dx, dy, b.a + Math.PI, b.level, 'wood'); HP.fx.impact(dx, dy, b.a, b.level, 'wood'); HP.audio.play('impact', dx, dy, .8); return false; }
           return true; }
         return false;
@@ -180,6 +190,7 @@
   // ---------- doors ----------
   G.updateDoors = (dt) => {
     for (const L of G.levels) for (const [i, d] of L.doors) {
+      if (d.breached) { d.open = 1; continue; }
       const tx = i % L.w, ty = (i / L.w) | 0, cx = (tx + .5) * T, cy = (ty + .5) * T; let near = false;
       const all = [G.player, ...G.enemies];
       for (const a of all) if (!a.dead && a.level === L.idx && HP.dist(a.x, a.y, cx, cy) < T * 1.25) { near = true; break; }
@@ -201,15 +212,36 @@
   };
   // ---------- alarm ----------
   G.raiseAlarm = () => {
-    if (G.alarm.on || !G.alarmLive()) return; G.alarm.on = true; G.alarm.t = 0; G.stats.alarms++; G.alarm.count++; if (G.alarm.count <= 3) G.alarm.reinforced = false; HP.audio.play('alarm'); HP.ui.banner('ALARM RAISED', G.raid ? 'Reinforcements inbound' : 'Exfil sealed for 45 seconds. Kill squad inbound.', '#ff4040');
+    if (G.alarm.on || !G.alarmLive()) return; G.alarm.on = true; G.alarm.t = 0; G.alarm.entryRetry = 0; G.stats.alarms++; G.alarm.count++; if (G.alarm.count <= 3) G.alarm.reinforced = false; HP.audio.play('alarm'); HP.ui.banner('ALARM RAISED', G.raid ? 'Reinforcements inbound' : 'Exfil sealed for 45 seconds. Kill squad inbound.', '#ff4040');
     for (const e of G.enemies) if (!e.dead) e.alertTo(G.lkp || G.player, true);
+  };
+  // Place arrivals near their declared entrance, on open floor away from stairs and the player.
+  G.arrivalPoint = (at, clearance = 5 * T) => {
+    if (!at || !G.levels[at.level]) return null;
+    const L = G.levels[at.level], p = G.player;
+    const stairs = (G.mission.links || []).flatMap(k => [k.a, k.b]).filter(q => q.level === at.level);
+    const exits = (G.mission.links || []).filter(k => k.a.level !== k.b.level).flatMap(k => [k.a,k.b]).filter(q => q.level === at.level);
+    const x0 = Math.floor(at.x / T), y0 = Math.floor(at.y / T);
+    for (let r = 0; r <= 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const tx = x0 + dx, ty = y0 + dy, tile = L.P(tx, ty);
+      if (tx < 0 || ty < 0 || tx >= L.w || ty >= L.h || !L.walkable(tx, ty) || tile.door || tile.plat || tile.stairs) continue;
+      const x = (tx + .5) * T, y = (ty + .5) * T;
+      if (p.level === at.level && HP.dist(x, y, p.x, p.y) < clearance) continue;
+      if (stairs.some(q => HP.dist(x, y, q.x, q.y) < 2 * T)) continue;
+      if (G.enemies.some(e => !e.dead && e.level === at.level && HP.dist(x, y, e.x, e.y) < 36)) continue;
+      if (p.level !== at.level && exits.length && !exits.some(q => L.path(x,y,q.x,q.y,null)?.length)) continue;
+      if (p.level === at.level && !L.path(x, y, p.x, p.y, null)?.length) continue;
+      return { x, y, level: at.level };
+    }
+    return null;
   };
   G.updateAlarm = (dt) => {
     const A = G.alarm; if (!A.on) return; A.t += dt;
-    if (!A.reinforced && A.t > 5 && G.power.on && !G.raid && (A.t > 14 || !G.mission.reinforce || G.player.level !== G.mission.reinforce.level || HP.dist(G.player.x, G.player.y, G.mission.reinforce.x, G.mission.reinforce.y) > 380)) {   // the elevator needs power
-      A.reinforced = true; const R = G.mission.reinforce; let i = 0;
-      for (const type of (A.count <= 1 ? R.squad : R.squad.slice(0, 3))) { const e = new HP.Enemy(type, R.level, R.x + (i % 2 ? 30 : -30), R.y + i * 14, null, { reinforce: 1 }); G.enemies.push(e); e.alertTo(G.lkp || G.player, true); i++; }
-      HP.ui.banner((R.banner || ['ELEVATOR'])[0], 'Kill squad has arrived', '#ff8040'); HP.audio.play('alert');
+    if (!A.reinforced && A.t > 5 && A.t >= (A.entryRetry || 0) && G.power.on && !G.raid && G.mission.reinforce && G.stats.alarms > 0) {   // the elevator needs power
+      const R = G.mission.reinforce; let i = 0;
+      for (const type of (A.count <= 1 ? R.squad : R.squad.slice(0, 3))) { const pos = G.arrivalPoint(R); if (!pos) break; const e = new HP.Enemy(type, R.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); e.alertTo(G.lkp || G.player, true); i++; }
+      if (!i) { A.entryRetry = A.t + 3; return; } A.reinforced = true; HP.ui.banner((R.banner || ['ELEVATOR'])[0], 'Kill squad has arrived', '#ff8040'); HP.audio.play('alert');
     }
   };
   G.objective = () => { for (const o of G.mission.objectives) { const s = G.obj[o.id]; if (!s.done && (!o.after || G.obj[o.after].done)) return o; } return null; };

@@ -17,6 +17,8 @@
   s(22, 12, 'D'); s(22, 21, 'D'); s(34, 26, 'D'); s(35, 26, 'D'); s(40, 6, 'D');
   // office NE
   fill(43, 7, 49, 12, 'w'); fill(42, 7, 42, 13, '#'); fill(42, 13, 49, 13, '#'); s(42, 10, 'D'); s(46, 13, 'D'); fill(46, 8, 48, 8, '=');
+  // Dispatch washroom and access aisle beside the manifest office.
+  fill(44, 7, 44, 8, '#'); s(43, 9, 'D'); s(43, 7, '=');
   // storage aisles
   fill(26, 8, 26, 12, '#'); fill(30, 9, 30, 13, '#'); fill(34, 8, 34, 12, '#'); fill(38, 9, 38, 13, '#');
   fill(24, 15, 27, 15, '='); fill(31, 15, 33, 15, '=');
@@ -61,7 +63,7 @@
     alarms: [{ level: 0, ...c(41, 7.2) }, { level: 0, ...c(23.2, 17) }],
     reinforce: { level: 0, ...c(51.5, 30), squad: ['rifle', 'shield', 'striker', 'striker', 'officer'], banner: ['GATE', 'Kill squad has arrived'] },
     bossAdds: [c(40, 7.6), c(23.6, 21)],
-    pickups: [['medkit', 0, 24, 8], ['ammo', 0, 36, 7.4], ['util', 0, 44, 8, 'flash'], ['util', 0, 13, 21, 'smoke'], ['util', 0, 48, 25, 'frag'], ['medkit', 0, 48, 15], ['ammo', 0, 29, 25], ['medkit', 0, 23.5, 25], ['weapon', 0, 49, 11, ['dmr', 2]], ['weapon', 0, 20, 33, ['pdw', 1]], ['ammo', 0, 8, 20]],
+    pickups: [['medkit', 0, 24, 8], ['ammo', 0, 36, 7.4], ['util', 0, 45.5, 9.5, 'flash'], ['util', 0, 13, 21, 'smoke'], ['util', 0, 48, 25, 'frag'], ['medkit', 0, 48, 15], ['ammo', 0, 29, 25], ['medkit', 0, 23.5, 25], ['weapon', 0, 49, 11, ['dmr', 2]], ['weapon', 0, 20, 33, ['pdw', 1]], ['ammo', 0, 8, 20]],
     enemies: [
       [0, 'sniper', 4, 4, null, { face: Math.PI / 2 }],
       [0, 'sniper', 52, 34, null, { face: Math.PI }],

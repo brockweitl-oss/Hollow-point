@@ -29,7 +29,7 @@
   def('silver', 'Silverware', 'val', 2, 1, 120, 1, { only: ['villa', 'yacht', 'tower'] }, c => { r(c, '#cfd6de', .08, .26, .6, .07); o(c, '#cfd6de', .76, .3, .14); r(c, '#cfd6de', .08, .5, .84, .06); r(c, '#cfd6de', .08, .7, .56, .07); for (let i = 0; i < 3; i++) r(c, '#cfd6de', .64, .64 + i * .07, .26, .035); });
   def('necklace', 'Pearl Necklace', 'val', 1, 2, 160, 2, null, c => { for (let i = 0; i <= 10; i++) { const a = Math.PI * i / 10; o(c, '#eef0f2', .5 - Math.cos(a) * .32, .22 + Math.sin(a) * .5, .075); } o(c, '#7fd0ff', .5, .84, .12); });
   def('bonds', 'Bearer Bonds', 'val', 2, 1, 280, 2, { only: ['audit', 'tower', 'casino', 'metro'] }, c => { r(c, '#e6e0cf', .08, .14, .84, .72); r(c, '#9a8f6a', .12, .2, .76, .04); r(c, '#9a8f6a', .12, .76, .76, .04); for (let i = 0; i < 3; i++) r(c, '#8a8370', .16, .34 + i * .13, .42, .05); o(c, '#c8322a', .76, .56, .16); });
-  def('goldbar', 'Gold Bar', 'val', 1, 2, 400, 3, null, c => { pg(c, '#e3b83a', [.22, .1, .78, .1, .9, .9, .1, .9]); r(c, '#f6dc7a', .28, .15, .44, .06); r(c, '#b08a20', .34, .44, .32, .1); });
+  def('goldbar', 'Gold Bar', 'val', 1, 2, 300, 3, { stk: 2 }, c => { pg(c, '#e3b83a', [.22, .1, .78, .1, .9, .9, .1, .9]); r(c, '#f6dc7a', .28, .15, .44, .06); r(c, '#b08a20', .34, .44, .32, .1); });
   def('arttube', 'Art Tube', 'val', 1, 2, 520, 3, { only: ['villa', 'tower', 'yacht', 'casino'] }, c => { r(c, '#6a5238', .33, .08, .34, .84); r(c, '#2a2018', .29, .05, .42, .08); r(c, '#2a2018', .29, .87, .42, .08); ln(c, '#c9a860', .05, [.33, .2, .14, .5, .33, .8]); });
   def('statuette', 'Jade Statuette', 'val', 2, 2, 700, 3, { only: ['villa', 'casino', 'yacht', 'club'] }, c => { o(c, '#4fae7a', .5, .26, .15); pg(c, '#4fae7a', [.36, .4, .64, .4, .74, .8, .26, .8]); pg(c, '#7fd9a6', [.42, .44, .5, .44, .46, .76, .34, .76]); r(c, '#2a2018', .2, .8, .6, .1); });
   def('diamonds', 'Uncut Diamonds', 'val', 1, 1, 650, 4, null, c => { pg(c, '#bfeaff', [.5, .12, .84, .42, .5, .9, .16, .42]); pg(c, '#7fc8ee', [.5, .12, .66, .42, .5, .9, .34, .42]); ln(c, '#eaf8ff', .04, [.16, .42, .84, .42]); });
@@ -78,16 +78,16 @@
   const RW = [10, 6, 3, 1.1, .35];
   const baseQ = () => (G.tier || 0) * .04 + (P.diff || 0) * .25;
   // no two of the same thing in one pocket or box, if the table allows it
-  const pickNew = (have, cw, q, rnd) => { let id = pickItem(cw, q, rnd); for (let i = 0; i < 4 && have.some(h => (h.id || h) === id); i++) id = pickItem(cw, q, rnd); return id; };
-  const pickItem = (cw, q, rnd) => { const mid = G.mission ? G.mission.id : '', a = []; let tot = 0;
-    for (const id in IT) { const d = IT[id], k = cw[d.cat]; if (!k || (d.only && d.only.indexOf(mid) < 0)) continue; const w = k * RW[d.rar] * Math.pow(1 + q, d.rar) * (d.only ? 1.8 : 1); a.push([id, w]); tot += w; }
+  const pickNew = (have, cw, q, rnd, maxRarity = 4) => { let id = pickItem(cw, q, rnd, maxRarity); for (let i = 0; i < 4 && have.some(h => (h.id || h) === id); i++) id = pickItem(cw, q, rnd, maxRarity); return id; };
+  const pickItem = (cw, q, rnd, maxRarity = 4) => { const mid = G.mission ? G.mission.id : '', a = []; let tot = 0;
+    for (const id in IT) { const d = IT[id], k = cw[d.cat]; if (!k || d.rar > maxRarity || (d.only && d.only.indexOf(mid) < 0)) continue; const w = k * RW[d.rar] * Math.pow(1 + q, d.rar) * (d.only ? 1.8 : 1); a.push([id, w]); tot += w; }
     let v = rnd() * tot; for (const [id, w] of a) { v -= w; if (v <= 0) return id; } return a.length ? a[a.length - 1][0] : 'cashroll'; };
   const bodyItems = (e, lt) => { const d = e.def, rnd = Math.random, big = e.vip || d.boss || d.xp >= 400, elite = !big && (d.xp >= 45 || d.officer);
     if (!big && !elite && rnd() > HP.clamp(.45 + (G.tier || 0) * .008 + (P.diff || 0) * .03, .4, .55)) return null;
     const q = baseQ() + (big ? 1.5 : elite ? .45 : 0), out = [], cw = d.officer ? { intel: 1, val: .5 } : e.type === 'heavy' ? { res: 1, val: .4 } : { val: 1, intel: .45, res: .8, use: .1 };
     let n = big ? 3 + (rnd() < .5 ? 1 : 0) : 1 + (rnd() < (elite ? .6 : .22) ? 1 : 0);
     if (d.medic) { out.push('medkit'); n--; } if (d.officer) { out.push(pickItem({ intel: 1 }, q, rnd)); n--; } if (big) { out.push(pickItem({ val: 1 }, q + .6, rnd)); n--; }
-    while (n-- > 0) out.push(pickNew(out, cw, q, rnd));
+    while (n-- > 0) out.push(pickNew(out, cw, q, rnd, big ? 4 : elite ? 2 : 1));
     if (lt.util) out.push(lt.util); else if (HP.M.pickpocket >= 2) out.push(HP.pick(['frag', 'flash', 'smoke'])); if (lt.med) out.push('medkit');
     return out.map(id => ({ id })); };
   const B = HP.bag = { open: false, src: null, sel: null, t: 0, pend: [], hp: 0, alert: 0, bad: -1, msg: null, secW: 0 };
@@ -104,7 +104,7 @@
       let coins = lt.coins || 0; if (HP.M.pickpocket) coins = (coins || 6) * 2;
       const items = bodyItems(e, lt);
       B.pend.push({ e, t: e.noBlood ? .75 : .14, coins, ammo: !!lt.ammo, util: items ? null : lt.util, med: items ? false : !!lt.med });
-      if (items && items.length) { e.loot = { items }; e.looted = false; } else { e.loot = null; e.looted = true; }
+      if ((items && items.length) || (!G.player.keycard && HP.carriesKeycard(e))) { e.loot = { items: items || [] }; e.looted = false; } else { e.loot = null; e.looted = true; }
     }; }
 
   // ---------- the bag grid ----------
@@ -216,7 +216,7 @@
   @media (orientation:portrait){#bag,#bag.tch{width:96vw;min-width:0}}`;
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'bag';
-  el.innerHTML = '<div class="bg-head"><b id="bg-title"></b><span id="bg-info"></span><button data-bag="close">Close</button></div><div class="bg-body"><div class="bg-left"><div class="bg-sub" id="bg-st"></div><div id="bg-list"></div><div class="bg-btns"><button data-bag="all">Take all</button></div></div><div class="bg-right"><div class="bg-sub" id="bg-cap"></div><div id="bg-grid"></div><div class="bg-btns"><button data-bag="drop">Drop</button><button data-bag="use">Use</button><button data-bag="rot">Rotate</button></div></div></div>';
+  el.innerHTML = '<div class="bg-head"><b id="bg-title"></b><span id="bg-info"></span><button data-bag="close">Close</button></div><div class="bg-body"><div class="bg-left"><div class="bg-sub" id="bg-st"></div><div id="bg-list"></div><div class="bg-btns"><button data-bag="all">Take all</button></div></div><div class="bg-right"><div class="bg-sub" id="bg-cap"></div><div id="bg-grid"></div><div class="bg-btns"><button data-bag="drop">Drop</button><button data-bag="use">Use</button><button data-bag="quick" hidden>Quick slot</button><button data-bag="split">Split</button><button data-bag="rot">Rotate</button></div></div></div>';
   document.body.appendChild(el);
   // a cell is a finger wide on a touch screen (40 px and up where the screen allows it)
   const cell = () => { const b = G.bag; if (!TCH) return Math.min(36, Math.floor(172 / b.rows)); return HP.clamp(Math.min(Math.floor((innerHeight - 132) / b.rows), Math.floor((Math.min(innerWidth * .96, 540) - 170) / b.cols)), 30, 44); };
@@ -232,12 +232,14 @@
     L.style.touchAction = L.scrollHeight > L.clientHeight + 2 ? 'pan-y' : 'none';
     const g = $('bg-grid'); g.style.width = b.cols * cs + 'px'; g.style.height = b.rows * cs + 'px'; g.style.backgroundSize = cs + 'px ' + cs + 'px';
     g.innerHTML = b.items.map((it, i) => { const [w, h] = dims(it); return `<div class="bg-it${it === sel ? ' sel' : ''}${sg && it.sec ? ' sec' : ''}${cnt(it) > 1 ? ' stk' : ''}" data-gi="${i}" style="left:${it.x * cs + 1}px;top:${it.y * cs + 1}px;width:${w * cs - 1}px;height:${h * cs - 1}px;border-color:${D(it).col}"><img src="${icon(it)}" alt="">${cnt(it) > 1 ? '<span class="bg-n">×' + cnt(it) + '</span>' : ''}</div>`; }).join('');
-    const bt = k => el.querySelector('[data-bag="' + k + '"]'); bt('all').disabled = !en.length; bt('drop').disabled = !sel; bt('rot').disabled = !sel || D(sel).w === D(sel).h; bt('use').disabled = !sel || !(sel.wd || IT[sel.id].use); bt('use').textContent = sel && sel.wd ? 'Equip' : 'Use';
+    const bt = k => el.querySelector('[data-bag="' + k + '"]'); const quick = bt('quick'); quick.hidden = !sel || !!sel.wd || !IT[sel.id]?.use;
+    if (!quick.hidden) quick.textContent = P.quickUse === sel.id ? 'Unslot' : 'Quick slot';
+    bt('split').disabled = !sel || cnt(sel) < 2; bt('all').disabled = !en.length; bt('drop').disabled = !sel; bt('rot').disabled = !sel || D(sel).w === D(sel).h; bt('use').disabled = !sel || !(sel.wd || IT[sel.id].use); bt('use').textContent = sel && sel.wd ? 'Equip' : 'Use';
   }
   const flash = (s, i) => { B.msg = { s, t: performance.now() + 900 }; B.bad = i == null ? -1 : i; HP.audio.play('ui', null, null, .6); HP.buzz && HP.buzz(30); paint(); setTimeout(() => { B.bad = -1; paint(); }, 950); };
   const ground = () => { const p = G.player, pile = (G.boxes || []).find(b => b.type === 'pile' && b.level === p.level && HP.dist(b.x, b.y, p.x, p.y) < 56); return pile ? { kind: 'pile', items: pile.items, title: 'DROPPED HERE', x: pile.x, y: pile.y, c: pile } : { kind: 'ground', items: [], title: 'AT YOUR FEET', x: p.x, y: p.y, level: p.level }; };
   const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) put(near.items, items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
-  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
+  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
   function closeP() {
     if (!B.open) return; B.open = false; el.style.display = 'none'; endDrag(); hideBtns(false); const s = B.src; B.src = null; B.sel = null; if (!s) return;
     if (s.kind === 'body') { const e = s.e; e.looted = true; if (s.items.length) { const p = G.player, d = HP.dist(e.x, e.y, p.x, p.y) || 1, k = Math.min(1, 26 / d); mkPile(e.level, e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k, s.items.splice(0)); } }
@@ -253,13 +255,31 @@
     if (n > 0) { setN(it, n); if (!stow(it)) return false; }
     const i = s.items.indexOf(it); if (i >= 0) s.items.splice(i, 1); return true;
   }
+  function useConsumable(it) {
+    if (!it || !IT[it.id]?.use?.(G.player)) return false;
+    if (cnt(it) > 1) setN(it, cnt(it) - 1);
+    else { G.bag.items.splice(G.bag.items.indexOf(it), 1); if (B.sel === it) B.sel = null; }
+    HP.audio.play('pickup', null, null, .6); return true;
+  }
   const act = {
+    quick: () => {
+      const it = B.sel; if (!it || it.wd || !IT[it.id]?.use) return;
+      P.quickUse = P.quickUse === it.id ? null : it.id; HP.saveProfile(); paint();
+      if (P.quickUse) U.addFeed('Hold BAG to use ' + IT[it.id].name + '.', '#bcd5e0');
+    },
     close: () => closeP(),
     all: () => { let miss = 0, got = 0; for (const q of entries()) { if (take(q)) got++; else miss++; } if (got) HP.audio.play('pickup', null, null, .6); if (miss) flash('NO ROOM'); else paint(); },
     drop: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return; b.items.splice(b.items.indexOf(it), 1); B.sel = null; if (it.wd) G.pickups.push({ kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: HP.rand(-40, 40), vy: HP.rand(-40, 40) }); else { delete it.x; delete it.y; it.r = 0; put(B.src.items, [it]); } paint(); },
     use: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return;
       if (it.wd) { b.items.splice(b.items.indexOf(it), 1); B.sel = null; const pk = { kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: 0, vy: 0 }; G.pickups.push(pk); p.takeWeapon(pk); paint(); return; }
-      const d = IT[it.id]; if (!d.use) return; if (!d.use(p)) { flash(it.id === 'medkit' ? 'FULL HEALTH' : 'ALREADY FULL'); return; } if (cnt(it) > 1) setN(it, cnt(it) - 1); else { b.items.splice(b.items.indexOf(it), 1); B.sel = null; } HP.audio.play('pickup', null, null, .6); paint(); },
+      if (!useConsumable(it)) { flash(it.id === 'medkit' ? 'FULL HEALTH' : 'ALREADY FULL'); return; } paint(); },
+    split: () => {
+      const it = B.sel; if (!it || cnt(it) < 2) return;
+      const other = Object.assign({}, it), n = Math.floor(cnt(it) / 2);
+      if (!fit(G.bag, other)) { flash('NO ROOM'); return; }
+      setN(other, n); setN(it, cnt(it) - n); G.bag.items.push(other);
+      B.sel = other; paint();
+    },
     rot: () => { const it = B.sel, b = G.bag; if (!it) return; const r0 = it.r ? 1 : 0, x0 = it.x, y0 = it.y; it.r = 1 - r0; const [w, h] = dims(it); if (!free(b, x0, y0, w, h, it) && !fitR(b, it, it)) { it.r = r0; it.x = x0; it.y = y0; flash('NO ROOM'); return; } paint(); },
   };
   let dragged = false;
@@ -303,8 +323,9 @@
 
   // ---------- searching ----------
   const openBox = (b) => { const p = G.player; if (!b.seen) { b.seen = 1; G.stats.loot = (G.stats.loot || 0) + 1; } b.opened = true; if (!b.items.length) { F.text(b.x, b.y - 26, 'EMPTY', '#889', b.level); return; } if (b.type !== 'pile') { HP.audio.play('door', b.x, b.y, .35, 1.5); G.noise(b.x, b.y, b.level, 70, 'step', null); } openP({ kind: b.type === 'pile' ? 'pile' : 'box', items: b.items, title: TITLE[b.type], x: b.ax, y: b.ay, c: b }); HP.audio.play('pickup', null, null, .4); p.an.sq.x = .92; };
-  const crack = (b) => { b.opened = true; b.prog = 0; fen().safes++; HP.audio.play('door', b.x, b.y, .7, .7); HP.audio.play('loot_rare', null, null, .7); F.ring(b.x, b.y, 70, '255,207,112', b.level, .6); F.text(b.x, b.y - 30, 'SAFE OPEN', '#ffcf70', b.level, true); G.noise(b.x, b.y, b.level, 190, 'step', null); popCoins(b.level, b.ax, b.ay, b.coins); b.coins = 0; openBox(b); };
+  const crack = (b) => { b.opened = true; b.prog = 0; fen().safes++; HP.audio.play('door', b.x, b.y, .7, .7); HP.audio.play('loot_rare', null, null, .7); F.ring(b.x, b.y, 70, '255,207,112', b.level, .6); F.text(b.x, b.y - 30, 'SAFE OPEN', '#ffcf70', b.level, true); G.noise(b.x, b.y, b.level, 190, 'step', null); popCoins(b.level, b.ax, b.ay, b.coins); b.coins = 0; if (b.items.length) openBox(b); else b.seen = 1; };
   PP.lootBody = function (e) {
+    HP.collectKeycard(this, e);
     const lt = e.loot; if (!lt || !lt.items || !lt.items.length) { e.looted = true; return; }
     if (!e.bagSeen) { e.bagSeen = 1; G.stats.loot = (G.stats.loot || 0) + 1; if (HP.M.pickpocket >= 3) this.focus = Math.min(100, this.focus + 15); }
     this.an.sq.x = .9; HP.audio.play('pickup', null, null, .5); openP({ kind: 'body', items: lt.items, title: (e.name || 'BODY').toUpperCase(), x: e.x, y: e.y, e });
@@ -335,7 +356,7 @@
         if (p.dead || G.done || U.screen !== 'play' || p.state !== 'normal' || p.hp < B.hp - .01 || (G.alert === 3 && B.alert < 3) || (I.move.mag > .35 && B.t > .3) || I.pressed.fire || I.pressed.roll || I.pressed.melee || HP.dist(p.x, p.y, s.x, s.y) > 100) { const hit = p.hp < B.hp - .01; closeP(); if (hit && !p.dead) F.text(p.x, p.y - 44, 'BAG CLOSED', '#ff9a6a', p.level); }
         else { B.hp = p.hp; B.alert = Math.min(B.alert, G.alert); } }
       // the siege has no exfil: the bag is secured each time a wave is cleared, and only what came after that is at risk
-      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n += cnt(it); } if (n) { compact(); U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
+      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead && !e.gdSurr) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n += cnt(it); } if (n) { compact(); U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
       // a checkpoint remembers the bag, every container, and what is still on the bodies (they are gone after a reload, so their pockets become piles where they lay)
       if (G.cp && !G.cp.bag) { try { const bx = (G.boxes || []).map(b => ({ level: b.level, x: b.x, y: b.y, ax: b.ax, ay: b.ay, k: b.k, out: b.out, type: b.type, items: b.items, opened: b.opened, seen: b.seen || 0, coins: b.coins || 0, prog: 0 })), pile = (level, x, y, items, seen) => bx.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, seen: seen ? 1 : 0, coins: 0, prog: 0 });
           for (const e of G.enemies) if (e.dead && e.loot && e.loot.items && e.loot.items.length) pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
@@ -346,8 +367,25 @@
     const pa0 = HP.pause; HP.pause = () => { closeP(); pa0(); }; }
 
   // ---------- HUD: tap the vitals to open the bag; a quiet count beneath them ----------
-  { const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const s = I.uiScale || 1; if (U.screen === 'play' && x > 6 && x < 20 + 150 * s && y < 12 + 68 * s && x < HP.render.w - 60) { openP(); return true; } return tap0(x, y); };
-    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows, 14 + (p.keycard ? 50 * s : 0), 12 + 62 * s); }; }
+  {
+    let pressing = null;
+    function releaseBag(id, x, y, cancelled) {
+      const q = pressing; if (!q || q.id !== id) return; pressing = null;
+      if (cancelled || Math.hypot(q.x-x,q.y-y)>18 || U.screen !== 'play' || B.open || G.done || G.player !== q.player || q.player.dead) return;
+      if (performance.now()-q.start < 450) { openP(); return; }
+      const item = G.bag.items.find(it => it.id === P.quickUse && !it.wd);
+      if (!item) U.addFeed('No ' + (IT[P.quickUse]?.name || 'item') + ' in bag.', '#c5cdd8');
+      else if (!useConsumable(item)) U.addFeed('Already full.', '#c5cdd8');
+    }
+    addEventListener('mouseup', e => releaseBag(null,e.clientX,e.clientY,false));
+    for (const name of ['touchend','touchcancel']) addEventListener(name,e=>{
+      for (const t of e.changedTouches) releaseBag(t.identifier,t.clientX,t.clientY,name==='touchcancel');
+    });
+    addEventListener('blur', () => { pressing = null; });
+    const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const s = I.uiScale || 1; if (U.screen === 'play' && x > 6 && x < 20 + 150 * s && y < 12 + 68 * s && x < HP.render.w - 60) {
+      if (IT[P.quickUse]?.use) pressing = {id:I.hudContact ?? null, x, y, start:performance.now(), player:G.player};
+      else openP(); return true; } return tap0(x, y); };
+    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows + (IT[P.quickUse]?.use ? ' · HOLD ' + IT[P.quickUse].name.toUpperCase() : ''), 14 + (p.keycard ? 50 * s : 0), 12 + 62 * s); }; }
 
   // ---------- extraction: the bag is yours only if you get out ----------
   const GOALS = [

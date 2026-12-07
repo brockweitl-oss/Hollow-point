@@ -64,6 +64,7 @@
     brief: 'Ledger accountant Marek Voss keeps the syndicate\'s books on a drive in his penthouse office. Take it. Leave how you like.',
     rain: 1, ambient: [0.23, 0.25, 0.32],
     levels: [L0, L1],
+    ventPairs: [[1, 13, 10, 27, 13]], // service duct between rooftop HVAC units
     start: { level: 1, ...c(33, 23), ang: -Math.PI / 2 },
     floors: { 0: ['wood', 'concrete', 'marble', 'carpet', 'roof'], 1: ['roof'] },
     // links between levels

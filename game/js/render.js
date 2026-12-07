@@ -60,7 +60,9 @@
     const drawProp = (ctx, key, cx, cy, pw, ph, rot) => {
       const im = HP.assets.img['p_' + key], m = HP.manifest['p_' + key]; if (!im || !im.width) { ctx.fillStyle = '#2a2d33'; ctx.fillRect(cx - pw / 2 + 3, cy - ph / 2 + 3, pw - 6, ph - 6); return; }
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot || 0); const vert = (pw < ph) !== (m.w < m.h); if (vert) ctx.rotate(Math.PI / 2); const bw = vert ? ph : pw, bh = vert ? pw : ph; const s = Math.min(bw / m.w, bh / m.h) * 1.04;
-      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 14; ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 7; ctx.drawImage(im, -m.w * s / 2, -m.h * s / 2, m.w * s, m.h * s); ctx.restore();
+      ctx.fillStyle = 'rgba(4,6,9,.32)'; ctx.beginPath();
+      ctx.ellipse(2, 4, m.w * s * .43, m.h * s * .42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 9; ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 7; ctx.drawImage(im, -m.w * s / 2, -m.h * s / 2, m.w * s, m.h * s); ctx.restore();
     };
     for (const d of G.decor) if (d[0] === L.idx) { const m = HP.manifest['p_' + d[1]]; if (m) drawProp(f, d[1], d[2] * T, d[3] * T, m.w * .42, m.h * .42, 0); }
     // generic low cover blocks (no prop art)
@@ -115,7 +117,7 @@
     shOff(p);
     for (const e of G.enemies) {
       if (e.level !== p.level) { e.shownA = 0; continue; }
-      const vis = e.dead ? (e.deadSeen || (e.deadSeen = e.shownA > .5 || G.canSeePoint(p, e.x, e.y))) : (e.marked || G.canSeePoint(p, e.x, e.y));
+      const vis = (p.state === 'takedown' && p.victim === e) || (e.dead ? (e.deadSeen || (e.deadSeen = e.shownA > .5 || G.canSeePoint(p, e.x, e.y))) : (e.marked || G.canSeePoint(p, e.x, e.y)));
       e.shownA = HP.clamp(e.shownA + (vis ? 8 : -2.5) * (rdt || .016), 0, 1); if (e.shownA > 0 && onS(e.x, e.y, 80)) shOff(e);
     }
     // 1. the city far below (parallax)
@@ -178,12 +180,12 @@
         for (let ty = Math.max(0, (sy / T) | 0); ty <= Math.min(L.h - 1, ((sy + sh) / T) | 0); ty++) for (let tx = Math.max(0, (sx / T) | 0); tx <= Math.min(L.w - 1, ((sx + sw) / T) | 0); tx++) {
           const q = L.P(tx, ty); if (!q.glass && !q.broken) continue; const x = tx * T, y = ty * T; const horiz = L.P(tx - 1, ty).glass || L.P(tx + 1, ty).glass || L.P(tx - 1, ty).wall || L.P(tx + 1, ty).wall || L.P(tx - 1, ty).broken || L.P(tx + 1, ty).broken || L.P(tx - 1, ty).door || L.P(tx + 1, ty).door;
           c.fillStyle = 'rgba(14,16,20,.92)'; if (horiz) c.fillRect(x, y + T / 2 - 3, T, 6); else c.fillRect(x + T / 2 - 3, y, 6, T);
-          if (q.glass) { c.fillStyle = 'rgba(190,225,250,.35)'; if (horiz) c.fillRect(x + 4, y + T / 2 - 1, T - 8, 1.5); else c.fillRect(x + T / 2 - 1, y + 4, 1.5, T - 8); }
+          if (q.glass) { c.fillStyle = 'rgba(190,225,250,.72)'; if (horiz) c.fillRect(x + 4, y + T / 2 - 1, T - 8, 1.5); else c.fillRect(x + T / 2 - 1, y + 4, 1.5, T - 8); }
         }
         c.restore(); }
       slice(L.wallC, WALLH);
     }
-    if (R.blend > 0 && R.blendLevel != null) { const l2 = G.levels[R.blendLevel]; c.globalAlpha = HP.ease.inOut(R.blend); c.drawImage(l2.floorC, 0, 0); c.drawImage(l2.lowC, 0, 0); c.drawImage(l2.wallC, 0, 0); c.globalAlpha = 1; }
+    if (R.blend > 0 && G.levels[R.blendLevel]) { const l2 = G.levels[R.blendLevel]; c.globalAlpha = HP.ease.inOut(R.blend); c.drawImage(l2.floorC, 0, 0); c.drawImage(l2.lowC, 0, 0); c.drawImage(l2.wallC, 0, 0); c.globalAlpha = 1; }
     // 8. air particles, smoke, bullets
     F.draw(c, 1, p.level); G.drawTacAir(c, p.level, R.t);
     // (bullets are drawn in the emissive pass: tracers carry their own light)
@@ -226,14 +228,15 @@
       c.setTransform(Z, 0, 0, Z, ox, oy);
       // every man you can see keeps a floor of exposure, so a fight in the dark still reads. the man in your hands gets the key light
       for (const e of list) { const star = e === S.v ? sk : 0, a0 = Math.max(star * .92, e.dead ? 0 : .3) * (e.shownA > .5 ? 1 : 0); if (a0 < .03) continue;
-        if (star > .05) { sil(e, '#e9c7a0'); rim(e, .55 * star); } e.noSh = true; e.exA = a0; e.draw(c); e.exA = null; e.noSh = false; }
+        const hit = Math.min(1, Math.max(0, e.an.hurt * 7));
+        if (star > .05 || hit > .05) { sil(e, hit > .05 ? '#ffb085' : '#e9c7a0'); rim(e, Math.max(.55 * star, .65 * hit)); } e.noSh = true; e.exA = a0; e.draw(c); e.exA = null; e.noSh = false; }
       // the Wraith must always read: a floor of exposure on his own sprite and a thin cold rim along his edges. light on him, not a pool around him
-      if (p.state !== 'dead') { const k = Math.max(sk, HP.clamp(1 - p.light * 1.3, .3, 1) * (p.disguised ? .3 : 1)); sil(p, p.nv ? '#d8ffe0' : '#a9bcd8');
+      if (p.state !== 'dead') { const k = Math.max(sk, HP.clamp(1 - p.light * 1.3, .3, 1)); sil(p, p.nv ? '#d8ffe0' : '#a9bcd8');
         // smear: fast moves leave two fading silhouettes behind, so the arc of the motion is seen as well as the pose
         const G2 = R.ghosts || (R.ghosts = { a: [], t: 0 }), fast = p.state === 'takedown' || p.state === 'melee' || p.state === 'dive' || p.state === 'slide' || p.state === 'vault' || p.state === 'roll';
         c.globalCompositeOperation = 'lighter'; for (const g of G2.a) { g.t += rdt; if (g.t < .2) { c.globalAlpha = .2 * (1 - g.t / .2); c.drawImage(g.cv, g.x - 65, g.y - 65, 130, 130); } } c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
         G2.t -= rdt; if (fast && G2.t <= 0 && R.quality) { G2.t = .05; let g = G2.a.length < 4 ? null : G2.a.shift(); if (!g) { g = { cv: document.createElement('canvas') }; g.cv.width = g.cv.height = 130; } const gx = g.cv.getContext('2d'); gx.globalCompositeOperation = 'copy'; gx.drawImage(hC, 0, 0, 130, 130); g.x = p.x; g.y = p.y; g.t = 0; G2.a.push(g); }
-        rim(p, .5 * k); p.noSh = true; c.globalAlpha = .55 + .3 * k; p.draw(c); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .2 * k; p.draw(c); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; p.noSh = false; }
+        p.noSh = true; c.globalAlpha = .55 + .3 * k; p.draw(c); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .2 * k; p.draw(c); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; p.noSh = false; }
     }
     // ---------- 10. emissive (unlit) ----------
     c.setTransform(Z, 0, 0, Z, ox, oy); c.globalCompositeOperation = 'lighter';
@@ -272,6 +275,16 @@
     { const beam = (x, y, ang, half, range, al) => { const pts = visPoly(L, x, y, ang, half, range, 10), g = c.createRadialGradient(x, y, 8, x, y, range); g.addColorStop(0, `rgba(205,222,255,${al})`); g.addColorStop(1, 'rgba(205,222,255,0)'); c.fillStyle = g; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fill(); };
       if (p.torch && p.state !== 'dead') beam(p.x, p.y, p.ang, .2, 420, .075);
       for (const e of G.enemies) { if (e.dead || !e.flash || e.level !== p.level || e.shownA < .2 || !onS(e.x, e.y, 400)) continue; beam(e.x, e.y, e.aim, .2, 360, .07 * e.shownA); c.fillStyle = `rgba(235,242,255,${.8 * e.shownA})`; c.beginPath(); c.arc(e.x + Math.cos(e.aim) * 15, e.y + Math.sin(e.aim) * 15, 1.8, 0, 7); c.fill(); } }
+    if (G.intelT > 0) {
+      c.save(); c.strokeStyle = 'rgba(255,208,96,.42)'; c.lineWidth = 1.5; c.setLineDash([5, 8]);
+      for (const e of G.enemies) {
+        if (e.dead || e.level !== p.level || !e.patrol || e.patrol.length < 2) continue;
+        c.beginPath(); c.moveTo(e.patrol[0].x, e.patrol[0].y);
+        for (let i = 1; i < e.patrol.length; i++) c.lineTo(e.patrol[i].x, e.patrol[i].y);
+        c.closePath(); c.stroke();
+      }
+      c.restore();
+    }
     // interrogation intel: every guard on the floor, wherever he is
     if (G.intelT > 0) for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.shownA > .6 || e.held) continue; const k = Math.min(1, G.intelT / 3) * (.55 + Math.sin(R.t * 5 + e.x) * .15); c.strokeStyle = `rgba(255,208,96,${k})`; c.lineWidth = 1.4; c.beginPath(); c.moveTo(e.x, e.y - 8); c.lineTo(e.x + 8, e.y); c.lineTo(e.x, e.y + 8); c.lineTo(e.x - 8, e.y); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + Math.cos(e.aim) * 16, e.y + Math.sin(e.aim) * 16); c.stroke(); }
     // thermal monocle: body heat, through smoke, fog and thin cover

@@ -7,11 +7,12 @@
   // ---------- new weapon types ----------
   Object.assign(HP.WEAPONS, {
     revolver: { name: 'Judge .357', kind: 'pistol', dmg: 78, rof: 1.9, mag: 6, reload: 2.4, spread: .02, range: 620, noise: 800, speed: 2400, snd: 'shot_rifle', crit: .3, big: 1.3, knock: 170, up: 'pistol', note: 'Six heavy rounds. Every hit staggers.' },
+    veil: { name: 'Veil Scout', kind: 'rifle', dmg: 96, rof: .75, mag: 3, reload: 2.65, spread: .005, range: 980, noise: 55, suppressed: 1, speed: 2850, snd: 'shot_sup', crit: .32, big: 1.35, up: 'rifle', note: 'Suppressed scout rifle. Three shots, measured bolt cycle.' },
     sniper: { name: 'Vigil .338', kind: 'rifle', dmg: 150, rof: .85, mag: 5, reload: 2.8, spread: .004, range: 1150, noise: 900, speed: 3400, snd: 'shot_rifle', crit: .4, big: 2, pierce: 2, up: 'rifle', note: 'Passes through two men. Slow bolt.' },
     lmg: { name: 'Anvil LMG', kind: 'rifle', dmg: 23, rof: 12.5, mag: 80, reload: 4.2, spread: .075, range: 620, noise: 820, speed: 2300, snd: 'shot_rifle', crit: .06, big: 1.3, spin: 1, up: 'rifle', note: 'Spins up as you hold the trigger. Long reload.' },
     crossbow: { name: 'Shrike Crossbow', kind: 'rifle', dmg: 120, rof: .8, mag: 1, reload: 1.25, spread: .006, range: 700, noise: 30, suppressed: 1, speed: 1500, snd: 'shot_sup', crit: .35, up: 'rifle', bolt: 1, note: 'Silent. One bolt at a time. Bolts come back when you search the body.' },
   });
-  HP.VARIANT.pistol = ['pistol', 'pistol', 'stiletto', 'stiletto', 'revolver']; HP.VARIANT.rifle = ['rifle', 'rifle', 'rifle', 'dmr', 'dmr', 'lmg', 'sniper'];
+  HP.VARIANT.pistol = ['pistol', 'pistol', 'stiletto', 'stiletto', 'revolver']; HP.VARIANT.rifle = ['rifle', 'rifle', 'rifle', 'dmr', 'dmr', 'lmg', 'sniper', 'veil'];
   HP.RARITY[5] = { n: 'Legendary', c: '#ff6a4a', m: 1.8 };
 
   // ---------- legendary weapons ----------
@@ -81,6 +82,7 @@
 
   // ---------- signature abilities ----------
   HP.SIGS = {
+    hunter: { name: 'COLD FOCUS', chip: 'SIGHT', col: '217,170,105', cd: 40, dur: 5, desc: 'Recover 30 Dead Eye focus. Take the shot when you are ready.' },
     ghost: { name: 'SHADOW STEP', chip: 'STEP', col: '127,208,160', cd: 45, dur: 5, desc: 'Five seconds no one can see you, and your footsteps make no sound.' },
     enforcer: { name: 'BULWARK', chip: 'WALL', col: '255,154,106', cd: 50, dur: 6, desc: 'Six seconds taking 60% less damage, with 30 armor strapped on.' },
     operator: { name: 'RECON PULSE', chip: 'PULSE', col: '143,208,255', cd: 45, dur: 12, desc: 'Twelve seconds seeing every man on the floor through the walls.' },
@@ -94,6 +96,7 @@
   HP.sigUse = () => {
     const p = G.player; if (!p || p.dead || U.screen !== 'play') return; const s = sigDef(); if ((p.sigCd || 0) > 0 || (p.sigT || 0) > 0) { HP.audio.play('ui', null, null, .4, .7); return; }
     p.sigT = s.dur; p.sigCd = s.cd; p.sigKind = P.cls; HP.audio.play('nv', null, null, .9, .7); HP.buzz && HP.buzz(30); F.ring(p.x, p.y, 90, s.col, p.level, .5); U.banner(s.name, '', `rgb(${s.col})`, 1.2);
+    if (P.cls === 'hunter') p.focus = Math.min(100, p.focus + 30);
     if (P.cls === 'enforcer') { p.armor = Math.min((p.maxArmor || 0) + 30, (p.armor || 0) + 30); }
     if (P.cls === 'operator') { G.intelT = Math.max(G.intelT || 0, s.dur); F.ring(p.x, p.y, 620, s.col, p.level, .9); if (k('overwatch')) for (const e of G.enemies) if (!e.dead && e.level === p.level && !e.def.boss && HP.dist(e.x, e.y, p.x, p.y) < 350) { e.blind = Math.max(e.blind || 0, 2.5); F.text(e.x, e.y - 40, 'BLIND', '#8fd0ff', e.level); } }
   };

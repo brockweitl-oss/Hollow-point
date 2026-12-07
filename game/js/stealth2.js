@@ -5,6 +5,17 @@
   const G = HP.game, F = HP.fx, T = 48, I = HP.input, U = HP.ui, A = HP.anim, PP = HP.Player.prototype, EP = HP.Enemy.prototype;
   const S2 = HP.s2 = { rng: Math.random, DRESS: 1.5, CRAWL: 1.6 };
   const hs = (x, y) => { const v = Math.sin(x * 91.7 + y * 213.3) * 43758.5453; return v - Math.floor(v); };
+  // Rectangles are authored in tile coordinates and checked only when wearing a jacket.
+  const restricted = {
+    tower: [0, 27, 4, 35, 10], audit: [0, 27, 4, 35, 10], club: [0, 35, 22, 41, 29],
+    hospital: [1, 31, 6, 41, 14], docks: [0, 43, 7, 49, 12], casino: [1, 42, 14, 49, 18],
+    yacht: [2, 33, 10, 42, 17], villa: [0, 15, 8, 22, 13]
+  };
+  const rankMismatch = p => {
+    const z = restricted[G.mission.id]; if (!z || z[0] !== p.level || p.disguiseRank === 'officer') return false;
+    const x = Math.floor(p.x / T), y = Math.floor(p.y / T);
+    return x >= z[1] && x <= z[3] && y >= z[2] && y <= z[4];
+  };
   const thr = (e) => (e.def.officer || e.hostileT > 0 || e.state === 'search') ? 300 : 150;
   const plainGuard = (e) => e.type !== 'dog' && !e.def.frontArmor && !e.def.shield && !e.def.boss && !e.vip;
   const calm = (e) => e.state === 'idle' || e.state === 'patrol';
@@ -41,12 +52,21 @@
       }
       S.radios.push(...mine);
       // vents: the farthest pair of wall-side tiles that cannot see each other and can both be walked to
+      const linkVents = (a, b) => {
+        const va = { level: lv, x: a.x, y: a.y, use: 0 }, vb = { level: lv, x: b.x, y: b.y, use: 0 };
+        va.o = vb; vb.o = va; S.vents.push(va, vb);
+      };
+      const pair = (m.ventPairs || []).find(q => q[0] === lv);
+      if (pair && L.walkable(pair[1], pair[2]) && L.walkable(pair[3], pair[4])) {
+        const center = (x, y) => ({ x: (x + .5) * T, y: (y + .5) * T });
+        linkVents(center(pair[1], pair[2]), center(pair[3], pair[4])); return;
+      }
       const vc = base.filter(q => !mine.some(o => HP.dist(o.ex, o.ey, q.x, q.y) < 110)).slice(0, 70), pairs = [];
       for (let i = 0; i < vc.length; i++) for (let j = i + 1; j < vc.length; j++) { const a = vc[i], b = vc[j], d = HP.dist(a.x, a.y, b.x, b.y); if (d < 10 * T || L.los(a.x, a.y, b.x, b.y)) continue; pairs.push([d, a, b]); }
       pairs.sort((a, b) => b[0] - a[0]);
       for (let i = 0; i < Math.min(6, pairs.length); i++) {
         const a = pairs[i][1], b = pairs[i][2], pa = L.path(a.x, a.y, b.x, b.y, null); if (!pa || !pa.length || !reach(a)) continue;
-        const va = { level: lv, x: a.x, y: a.y, use: 0 }, vb = { level: lv, x: b.x, y: b.y, use: 0 }; va.o = vb; vb.o = va; S.vents.push(va, vb); break;
+        linkVents(a, b); break;
       }
     });
   };
@@ -54,7 +74,7 @@
   // ---------------- disguise ----------------
   const lose = (p, why) => { if (!p.disguised) return; p.disguised = false; F.text(p.x, p.y - 52, 'COVER BLOWN', '#ff6a5a', p.level, true); U.addFeed('DISGUISE LOST: ' + why, '#ff9a80'); HP.audio.play('suspicious', p.x, p.y, .6); };
   const kl0 = EP.kill; EP.kill = function (o) { if (!this.dead) this.s2quiet = !!(o && (o.silent || o.takedown)); return kl0.call(this, o); };
-  const cs0 = EP.canSee; EP.canSee = function (p, L) { if (p.disguised && this.state !== 'combat' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) > thr(this)) return 0; return cs0.call(this, p, L); };
+  const cs0 = EP.canSee; EP.canSee = function (p, L) { if (p.disguised && !this.def.officer && !rankMismatch(p) && this.state !== 'combat' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) > thr(this)) return 0; return cs0.call(this, p, L); };
   const sp0 = EP.spot; EP.spot = function () { const was = this.state; sp0.call(this); if (was !== 'combat' && G.player && G.player.disguised) lose(G.player, 'made'); };
 
   // ---------------- radios pull guards over; they do not treat it as a threat ----------------
@@ -131,17 +151,21 @@
       this.fireCd = Math.max(this.fireCd, .15); this.meleeCd = Math.max(this.meleeCd, .15);
       up0.call(this, dt, rdt); mv.x = sx; mv.y = sy; mv.mag = sm; d.t += dt; this.ctx = null;
       if (this.hp < hp0 - .5 || this.state !== 'normal' || HP.dist(this.x, this.y, d.e.x, d.e.y) > 70) { this.s2dress = null; F.text(this.x, this.y - 34, 'INTERRUPTED', '#889', this.level); }
-      else if (d.t >= S2.DRESS) { this.s2dress = null; d.e.s2strip = true; this.disguised = true; this.an.sq.x = .9; F.text(this.x, this.y - 40, 'DISGUISED', '#7fd0a0', this.level, true); HP.audio.play('pickup', null, null, .6, .8); }
+      else if (d.t >= S2.DRESS) { this.s2dress = null; d.e.s2strip = true; this.disguised = true; this.disguiseRank = d.e.def.officer ? 'officer' : 'guard'; this.an.sq.x = .9; F.text(this.x, this.y - 40, 'DISGUISED', '#7fd0a0', this.level, true); HP.audio.play('pickup', null, null, .6, .8); }
     } else up0.call(this, dt, rdt);
     if (this.dead || this.hidden) return;
     const L = G.levels[this.level], an = this.an;
     if (this.disguised) {
-      let exposed = false, blow = null; const fast = this.sprinting || this.state === 'roll' || this.state === 'dive' || this.state === 'slide', viol = (this.state === 'melee' || this.state === 'takedown') && this.s2st !== this.state;
+      const restrictedRoom = rankMismatch(this);
+      if (restrictedRoom && !this.rankWarn) U.addFeed('Officer clearance required in this room.', '#ffd060');
+      this.rankWarn = restrictedRoom;
+      let exposed = restrictedRoom, blow = null; const fast = this.sprinting || this.state === 'roll' || this.state === 'dive' || this.state === 'slide', viol = (this.state === 'melee' || this.state === 'takedown') && this.s2st !== this.state;
       for (const e of G.enemies) {
         if (e.dead || e.level !== this.level || e.grabbed || e === this.victim && viol) continue; const dd = HP.dist(e.x, e.y, this.x, this.y); if (dd > 420 || !L.los(e.x, e.y, this.x, this.y)) continue;
         if (dd < thr(e)) exposed = true; if (e.blind > 0 || e.stag > 0) continue;
         const facing = Math.abs(HP.angDiff(e.aim, Math.atan2(this.y - e.y, this.x - e.x))) < e.def.fov * 1.15;
-        if (facing && viol) blow = 'violence in plain sight'; else if (facing && fast && dd < 240) blow = 'guards do not run';
+        if (facing && this.vis > .16 && dd < (e.def.officer ? 110 : 160) && (e.def.officer || restrictedRoom)) blow = e.def.officer ? 'the officer recognised you' : 'wrong uniform for this room';
+        else if (facing && viol) blow = 'violence in plain sight'; else if (facing && fast && dd < 240) blow = 'guards do not run';
       }
       if (an.fireAt !== this.s2fa && an.fireAt != null && this.w && !this.w.suppressed) blow = 'gunfire';
       if (blow) lose(this, blow); else if (!exposed) this.vis = Math.min(this.vis, .05);
@@ -159,7 +183,15 @@
   };
   // in a guard's jacket he is drawn as a guard, as long as he is only standing or walking
   const dr0 = PP.draw; PP.draw = function (c) {
-    if (this.s2vent) return;
+    if (this.s2vent) {
+      const v = this.s2vent, remaining = v.moved ? S2.CRAWL - v.t : v.t;
+      const k = HP.clamp(remaining / .42, 0, 1), scale = 1 - k * k;
+      if (scale < .02) return;
+      c.save(); c.translate(this.x, this.y); c.scale(scale, scale);
+      c.translate(-this.x, -this.y);
+      try { dr0.call(this, c); } finally { c.restore(); }
+      return;
+    }
     if (!this.disguised || this.hidden || this.dead || this.state !== 'normal' || this.stance !== 'stand' || this.hostage || this.cover || this.drag || this.reloadT > 0 || this.firing || G.time - (this.an.fireAt == null ? -9 : this.an.fireAt) < .6) return dr0.call(this, c);
     const CH = 'guard', an = this.an; if (!A.get(CH, 'l_stand') || !A.get(CH, 'l_walk') || !A.get(CH, 'u_low')) return dr0.call(this, c);
     const x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02, a = this.ang, sp = Math.hypot(this.vx, this.vy), moving = sp > 14, run = moving && sp > 175 && !!A.get(CH, 'l_run');

@@ -4,7 +4,14 @@
   const G = HP.game, F = HP.fx, A = HP.anim, T = 48, U = HP.ui;
   const st0 = G.start; G.start = (m) => {
     st0(m); G.civs = []; G.stats.civ = 0; G.crowdT = 0; G.panicAt = null; let i = 0;
-    for (const q of (m.civs || [])) G.civs.push({ x: q[1], y: q[2], hx: q[1], hy: q[2], level: q[0], mode: q[3] || 'dance', state: 'calm', ch: ['civa', 'civb', 'civc'][i++ % 3], ang: q[4] != null ? q[4] : HP.rand(0, 6.28), ph: HP.rand(0, 9), sp: HP.rand(.85, 1.15), t: 0, r: 12, vx: 0, vy: 0, a: 0, path: null, pk: 0, delay: 0 });
+    const witnesses = {
+      metro: [[1, 12, 10], [1, 20, 17], [0, 18, 9]],
+      gala: [[0, 42, 39], [0, 40, 40]],
+      tenement: [[3, 34, 26]]
+    };
+    const locals = (witnesses[m.id] || []).filter(([lv,x,y]) => G.levels[lv].walkable(x,y))
+      .map(([lv,x,y]) => [lv,(x+.5)*HP.T,(y+.5)*HP.T,'stand']);
+    for (const q of (m.civs || []).concat(locals)) G.civs.push({ x: q[1], y: q[2], hx: q[1], hy: q[2], level: q[0], mode: q[3] || 'dance', state: 'calm', ch: ['civa', 'civb', 'civc'][i++ % 3], ang: q[4] != null ? q[4] : HP.rand(0, 6.28), ph: HP.rand(0, 9), sp: HP.rand(.85, 1.15), t: 0, r: 12, vx: 0, vy: 0, a: 0, path: null, pk: 0, delay: 0 });
     for (const ch of ['civa', 'civb', 'civc']) if (G.civs.length) A.preload(ch);
   };
   const panic = (v, delay) => { if (v.state !== 'calm') return; v.state = 'scared'; v.delay = delay || 0; };

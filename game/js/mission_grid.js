@@ -232,7 +232,7 @@
       }
     },
     objectives: [
-      { id: 'inside', text: 'Get inside Halden Vault', level: 0, ...c(9.6, 24), kind: 'enter' },
+      { id: 'inside', text: 'Get inside Halden Vault', level: 0, ...c(11, 24), kind: 'enter' },
       { id: 'token', text: 'Pull the access token from the Network Operations Room', level: 1, x: 40 * T, y: 22.7 * T, kind: 'pickup', label: 'ACCESS TOKEN', verb: 'PULL TOKEN', after: 'inside' },
       { id: 'tap', text: 'Plant the tap on rack C-14 in the secure cage', level: 1, x: 34.7 * T, y: 11.5 * T, kind: 'pickup', label: 'TAP ON C-14', verb: 'PLANT TAP', after: 'token' },
       { id: 'exfil', text: 'Extract: the roof line, or the loading bay', level: 2, ...c(42, 26), kind: 'zone', r: 1.9 * T, after: 'tap', alt: [ALT] },
@@ -254,7 +254,7 @@
     alarms: [{ level: 0, x: 44.7 * T, y: 22.5 * T }, { level: 0, x: 25.7 * T, y: 9.5 * T }, { level: 1, x: 44.7 * T, y: 23.5 * T }],
     reinforce: { level: 1, ...c(42, 11), squad: ['rifle', 'striker', 'shield', 'officer'], banner: ['STAIR B', 'Response team is on the server floor'] },
     // crawlways under the raised floor (pairs, same level)
-    crawl: [[1, 11, 9, 36, 9], [1, 18, 24, 38, 24], [0, 11, 28, 35, 21]],
+    crawl: [[2, 14, 13, 35, 22], [1, 11, 9, 36, 9], [1, 18, 24, 38, 24], [0, 11, 28, 35, 21]],
     sweep: { level: 1, groups: SWEEP, every: SWEEP_T }, flood: { level: 2, groups: FLOOD, every: FLOOD_T }, gate: { level: 1, tile: GATE, lock: 90 },
     pickups: [['medkit', 0, 39, 12.6], ['ammo', 0, 22.5, 26.5], ['util', 0, 29, 10.6, 'smoke'], ['ammo', 0, 12.5, 12.5], ['util', 1, 12.4, 19.5, 'flash'], ['ammo', 1, 42.5, 14.5], ['medkit', 1, 24.5, 24.4], ['util', 1, 19, 9.6, 'smoke'], ['medkit', 2, 37.6, 22.5], ['ammo', 2, 21.5, 15.5]],
     enemies: [
@@ -346,7 +346,17 @@
     if (S.lockT > 0) { S.lockT -= dt; if (S.lockT <= 0) { S.lockT = 0; feed('CAGE LOCKDOWN LIFTED', '#7fe0a0'); HP.audio.play('ui', null, null, .7); } }
     const L = G.levels[m.gate.level], want = !G.obj.token.done || S.lockT > 0 ? 'F' : 'D';
     if (L.get(GATE[0], GATE[1]) !== want) { const gc = c(GATE[0], GATE[1]); if (want === 'F' && p.level === L.idx && Math.abs(p.x - gc.x) < 30 && Math.abs(p.y - gc.y) < 30) { /* never close it on him */ } else { L.set(GATE[0], GATE[1], want); G.onTileChange(L, GATE[0], GATE[1]); if (G.time > 1) HP.audio.play('door', gc.x, gc.y, .8, want === 'D' ? 1.3 : .6); } }
-    if (want === 'F' && p.level === L.idx && G.time > S.nag) { const gc = c(GATE[0], GATE[1]); if (dist(p, gc) < 74 && p.y > gc.y) { S.nag = G.time + 4; F.text(gc.x, gc.y - 26, S.lockT > 0 ? 'LOCKDOWN  ' + Math.ceil(S.lockT) + 's' : 'ACCESS TOKEN REQUIRED', '#ff9040', L.idx, true); } }
+    if (want === 'F' && p.level === L.idx && G.time > S.nag) {
+      const gc = c(GATE[0], GATE[1]);
+      if (dist(p, gc) < 90) {
+        S.nag = G.time + 4;
+        F.text(gc.x, gc.y - 26, S.lockT > 0 ? 'LOCKDOWN  ' + Math.ceil(S.lockT) + 's' : 'ACCESS TOKEN REQUIRED', '#ff9040', L.idx, true);
+        if (p.y < gc.y && !S.told.insideGate) {
+          S.told.insideGate = true;
+          feed('Gate locked. The grate in the north-east corner leads out to the cooling plant.', '#8fd0ff');
+        }
+      }
+    }
     // the archive: wiped, every camera records nothing
     if (!S.wiped && G.obj.archive.done) { S.wiped = true; for (const cm of G.cams) if (!cm.dead) { cm.loop = 1e6; cm.det = 0; } feed('ARCHIVE WIPED  every camera is recording nothing', '#8fd0ff'); }
     // the other way out: the alt point marks the objective done, the contract ends here

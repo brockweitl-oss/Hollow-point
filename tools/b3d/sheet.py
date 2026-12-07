@@ -4,7 +4,7 @@ import os, json, collections
 from PIL import Image
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game')
 SRC, DST = os.path.join(ROOT, 'assets', 'anim'), os.path.join(ROOT, 'assets', 'sheets')
-MAXW, MAXH, GAP = 2048, 4096, 2
+MAXW, MAXH, GAP = 2048, 4095, 2
 os.makedirs(DST, exist_ok=True)
 for f in os.listdir(DST): os.remove(os.path.join(DST, f))
 man = json.loads(open(os.path.join(ROOT, 'js', 'anim_manifest.js'), encoding='utf-8').read().split('HP.animData=', 1)[1].rstrip().rstrip(';'))
@@ -20,10 +20,11 @@ for ch in sorted(man['chars']):
     def new(): sheets.append({'x': 0, 'y': 0, 'rowh': 0, 'w': 0, 'put': []})
     new()
     for id, im in items:
+        if max(im.size) > 4095: raise ValueError(f'{id} is too large: {im.size}')
         s = sheets[-1]
         if s['x'] + im.width > MAXW: s['y'] += s['rowh'] + GAP; s['x'] = 0; s['rowh'] = 0
         if s['y'] + im.height > MAXH: new(); s = sheets[-1]
-        s['put'].append((id, im, s['x'], s['y'])); s['x'] += im.width + GAP; s['rowh'] = max(s['rowh'], im.height); s['w'] = max(s['w'], s['x'])
+        s['put'].append((id, im, s['x'], s['y'])); s['x'] += im.width + GAP; s['rowh'] = max(s['rowh'], im.height); s['w'] = max(s['w'], s['x'] - GAP)
     for n, s in enumerate(sheets):
         W, H = s['w'], s['y'] + s['rowh']; out = Image.new('RGBA', (W, H), (0, 0, 0, 0)); name = '%s_%d.webp' % (ch, n)
         for id, im, x, y in s['put']: out.paste(im, (x, y)); index[id] = [len(files), x, y, im.width, im.height]

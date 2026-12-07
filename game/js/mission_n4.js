@@ -57,7 +57,7 @@
   l.fill(47, 10, 48, 11, '=').v(52, 13, 14, '=').h(47, 48, 17, '=').s(50, 10, '=').s(50, 17, '=').s(49, 14, '=');   // bed, desk, sofa, cabinets, table
 
   HP.missions.yacht = {
-    id: 'yacht', name: 'DEEP WATER', act: 'ACT III', type: 'DUEL', par: 720, art: 'c_docks', noSeal: true,
+    id: 'yacht', name: 'DEEP WATER', act: 'ACT III', type: 'DUEL', par: 720, art: 'c_yacht', noSeal: true,
     brief: 'The chairman of the Table lives on the Tableau, forty miles out, where nobody can reach him. You swim. First cut her off: wreck the engines below or smash the radio on the bridge, either one. Then find his cabin on the lower deck and take what is in the desk. Cassius Vane is aboard. He has the helipad, a rifle and all night. He will wait for you to come up.',
     intro: 'M/Y Tableau. 03:30 AM. Forty miles from shore.',
     rain: 0, ambient: [0.13, 0.17, 0.25], outMul: [.9, 1.3, 1.45], visAdd: [.03, .05, .06], base: ['#06080b', '#0b1220', '#0c1424'], levelNames: ['LOWER DECK', 'MAIN DECK', 'UPPER DECK'], grade: 'rgba(30,80,150,.2)',
@@ -69,6 +69,7 @@
       { type: 'stairs', a: { level: 1, x: 15.5 * T, y: 19.5 * T }, b: { level: 2, x: 17.5 * T, y: 18.5 * T } },
     ],
     anchors: [],
+    ventPairs: [[0, 14, 9, 44, 17], [1, 18, 17, 42, 12], [2, 21, 10, 35, 17]],
     bossType: 'vane', bossAt: { level: 2, x: 52.5 * T, y: 13.5 * T, face: PI }, bossName: 'CASSIUS VANE', bossObj: 'vane', bossFallback: { type: 'officer', hp: 3.6, face: PI },
     bossAdds: [c(44.5, 9), c(44.5, 18)],
     lights: [
@@ -90,10 +91,10 @@
       [1, 'dining', 33, 12, 2, 2, 0], [1, 'dining', 33, 14, 2, 2, 0], [1, 'bookshelf', 31, 10, 2, 1, 0], [1, 'bonsai', 36, 17, 1, 1, 0],
       [1, 'shelf', 39, 11, 2, 1, 0], [1, 'cart', 41, 11, 1, 1, 0], [1, 'cabinet', 38, 10, 1, 1, 0], [1, 'bonsai', 38, 17, 1, 1, 0], [1, 'cabinet', 41, 17, 1, 1, 0],
       [1, 'tank', 28, 7, 1, 1, 0], [1, 'tank', 35, 8, 1, 1, 0], [1, 'tank', 21, 20, 1, 1, 0], [1, 'tank', 33, 19, 1, 1, 0], [1, 'tank', 40, 20, 1, 1, 0], [1, 'tank', 20, 7, 1, 1, 0],
-      [1, 'lounger', 47, 10, 1, 2, 0], [1, 'lounger', 49, 10, 1, 2, 0], [1, 'container_c', 47, 15, 2, 2, 0], [1, 'crates', 52, 11, 1, 1, 0], [1, 'crates', 52, 16, 1, 1, 0], [1, 'generator', 55, 13, 1, 2, 0], [1, 'boxes', 46, 19, 1, 1, 0],
+      [1, 'lounger', 47, 10, 1, 2, 0], [1, 'lounger', 49, 10, 1, 2, 0], [1, 'yacht_tender', 47, 15, 2, 2, 0], [1, 'crates', 52, 11, 1, 1, 0], [1, 'crates', 52, 16, 1, 1, 0], [1, 'generator', 55, 13, 1, 2, 0], [1, 'boxes', 46, 19, 1, 1, 0],
       [2, 'panel', 41, 12, 1, 3, 0], [2, 'armchair', 39, 13, 1, 1, -PI / 2], [2, 'desk', 35, 16, 2, 1, 0], [2, 'cabinet', 33, 10, 1, 1, 0], [2, 'cabinet', 33, 11, 1, 1, 0], [2, 'sofa', 37, 10, 2, 1, 0], [2, 'bonsai', 33, 17, 1, 1, 0],
       ...[20, 22, 24].flatMap(x => [[2, 'lounger', x, 9, 1, 2, 0], [2, 'lounger', x, 17, 1, 2, PI]]), [2, 'bar', 18, 13, 2, 1, 0], [2, 'vent', 26, 10, 1, 1, 0], [2, 'vent', 26, 17, 1, 1, 0], [2, 'sofa', 29, 16, 2, 1, 0], [2, 'coffee', 30, 11, 1, 1, 0], [2, 'boxes', 17, 9, 1, 1, 0],
-      [2, 'heli', 47, 11, 3, 5, 0], [2, 'crates', 44, 8, 2, 1, 0], [2, 'crates', 44, 19, 2, 1, 0], [2, 'tank', 52, 10, 1, 1, 0], [2, 'tank', 52, 17, 1, 1, 0], [2, 'toolbox', 54, 13, 1, 2, 0], [2, 'hvac', 45, 13, 1, 2, 0], [2, 'boxes', 49, 9, 1, 1, 0], [2, 'boxes', 49, 18, 1, 1, 0],
+      [2, 'heli', 47, 11, 3, 5, 0], [2, 'yacht_raft', 44, 8, 2, 1, 0], [2, 'crates', 44, 19, 2, 1, 0], [2, 'tank', 52, 10, 1, 1, 0], [2, 'yacht_capstan', 52, 17, 1, 1, 0], [2, 'yacht_helm', 54, 13, 1, 2, 0], [2, 'hvac', 45, 13, 1, 2, 0], [2, 'boxes', 49, 9, 1, 1, 0], [2, 'boxes', 49, 18, 1, 1, 0],
       [0, 'engine', 11, 10, 3, 2, 0], [0, 'engine', 11, 16, 3, 2, 0], [0, 'generator', 15, 16, 2, 2, 0], [0, 'toolbox', 17, 18, 2, 1, 0], [0, 'tank', 9, 13, 1, 1, 0], [0, 'tank', 9, 14, 1, 1, 0], [0, 'panel', 19, 10, 1, 3, 0], [0, 'crates', 17, 13, 1, 1, 0],
       [0, 'hbed', 21, 9, 1, 2, 0], [0, 'hbed', 23, 9, 1, 2, 0], [0, 'dining', 24, 16, 2, 1, 0], [0, 'cabinet', 27, 9, 1, 1, 0], [0, 'cabinet', 27, 10, 1, 1, 0], [0, 'boxes', 21, 18, 1, 1, 0], [0, 'cabinet', 27, 17, 1, 1, 0], [0, 'cart', 25, 12, 1, 1, 0],
       ...[29, 34, 39].flatMap(x => [[0, 'bed', x, 9, 2, 2, 0], [0, 'cabinet', x + 3, 9, 1, 1, 0], [0, 'bed', x, 17, 2, 2, PI], [0, 'cabinet', x + 3, 18, 1, 1, 0]]),
@@ -125,7 +126,7 @@
       { id: 'vane', text: 'Face Cassius Vane on the helipad', level: 2, x: 51.5 * T, y: 13.5 * T, kind: 'kill', after: 'cabin' },
       { id: 'exfil', text: 'Dive from the swim deck', level: 1, ...c(5, 13.5), kind: 'zone', r: 2 * T, after: 'vane' },
     ],
-    bonus: [{ id: 'bonds', text: 'Empty the wall safe in the main salon', level: 1, x: 28.6 * T, y: 16.6 * T, label: 'BEARER BONDS', verb: 'EMPTY', reward: { gold: 400 } }],
+    bonus: [{ id: 'bonds', text: 'Empty the wall safe in the main salon', level: 1, x: 28.6 * T, y: 16.6 * T, label: 'BEARER BONDS', verb: 'TAKE BONDS', reward: { gold: 400 } }],
     events: [
       { on: 'obj:cut', banner: ['DEAD IN THE WATER', 'Nobody is coming for them now. Find the chairman\'s cabin.'] },
       { on: 'obj:cabin', banner: ['VANE IS ABOARD', 'He is on the helipad. He wants you to come up.'], spawn: ['striker', 'rifle'], at: { level: 0, ...c(44.5, 11) }, to: { level: 0, ...c(49, 13) }, hostile: false },

@@ -24,6 +24,8 @@
     for (const [x, y] of [[16, 12], [29, 12], [16, 23], [29, 23]]) b.s(x, y, '#');       // pillars
     b.v(32, 15, 16, '=').v(32, 20, 21, '=').h(18, 19, 24, '=').h(26, 27, 24, '=');       // booths
     b.h(37, 38, 10, '=').v(40, 15, 16, '=').h(37, 38, 18, '=');                          // VIP sofas and table
+    // Short stall partitions keep the restroom entrance and sink aisle open.
+    b.v(30, 28, 29, '#').v(32, 28, 29, '#').s(28, 29, '=');
     b.h(37, 39, 27, '=');                                                                // office desk
     b.v(8, 9, 12, '=').v(8, 18, 21, '=');                                                // kitchen counters
     b.h(8, 9, 28, '=').h(13, 14, 27, '=');                                               // storage crates
@@ -65,7 +67,7 @@
       reinforce: { level: 0, ...c(22.5, 33), squad: ['striker', 'rifle', 'shield', 'striker', 'officer'], banner: ['FRONT DOOR', 'Kill squad has arrived'] },
       civs: (() => { const a = [], rnd = (i) => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); }; for (let i = 0; i < 26; i++) a.push([0, (17.6 + rnd(i) * 10.8) * T, (13.6 + rnd(i + 50) * 8.8) * T, 'dance']); for (const [x, y, f] of [[15.3, 13.5, PI], [15.3, 15.5, PI], [15.3, 18, PI], [30.8, 15.5, 0], [30.8, 20.5, 0], [20, 27.5, 0], [25, 28, PI], [19, 10.2, -PI / 2], [26, 10.2, -PI / 2]]) a.push([0, x * T, y * T, 'idle', f]); return a; })(),
       civExit: [{ level: 0, ...c(22.5, 34) }, { level: 0, ...c(3, 10) }, { level: 0, ...c(23, 4) }],
-      pickups: [['medkit', 0, 7, 14], ['ammo', 0, 12.6, 8], ['util', 0, 7, 28, 'smoke'], ['util', 0, 30, 28.6, 'flash'], ['medkit', 0, 36, 28.6], ['ammo', 0, 40.6, 8], ['weapon', 0, 12.6, 21.5, ['shotgun', 2]], ['util', 0, 47, 26, 'frag'], ['ammo', 0, 24, 8]],
+      pickups: [['medkit', 0, 7, 14], ['ammo', 0, 12.6, 8], ['util', 0, 7, 28, 'smoke'], ['util', 0, 32.5, 27.5, 'flash'], ['medkit', 0, 36, 28.6], ['ammo', 0, 40.6, 8], ['weapon', 0, 12.6, 21.5, ['shotgun', 2]], ['util', 0, 47, 26, 'frag'], ['ammo', 0, 24, 8]],
       enemies: [
         [0, 'heavy', 21, 31.6, null, { face: PI / 2 }], [0, 'guard', 24.4, 31.6, null, { face: PI / 2, smoke: 1 }],
         [0, 'guard', 20, 27.5, null, { face: 0 }],

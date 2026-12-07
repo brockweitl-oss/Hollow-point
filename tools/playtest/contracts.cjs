@@ -1,0 +1,241 @@
+// A campaign fixture selects a contract in an isolated profile before deployment.
+// From Deploy through debrief, the driver uses the same touchscreen as training.
+const approaches = ['ghost', 'ko', 'hunter', 'loud'];
+const gridRoute = [
+  [9, 16, 'STAIRS'],
+  [18, 24, 'VENT'],
+  [40, 22, 'PULL TOKEN'],
+  [38, 24, 'VENT'],
+  [11, 9, 'VENT'],
+  [34, 11, 'PLANT TAP'],
+  [36, 9, 'VENT'],
+  [9, 16, 'STAIRS'],
+  [13, 3, 'SLIP OUT'],
+];
+async function contractList(browser, base) {
+  const page = await browser.newPage();
+  try {
+    await page.goto(base);
+    await page.waitForFunction(() => window.HP?.CAMPAIGN);
+    return await page.evaluate(() => HP.CAMPAIGN.map((id) => ({ id, raid: !!HP.missions[id].raid })));
+  } finally {
+    await page.close();
+  }
+}
+async function deploy(page, id) {
+  await page.evaluate((id) => {
+    if (!HP.missions[id] || !HP.CAMPAIGN.includes(id)) throw Error('Unknown campaign contract ' + id);
+    HP.profile.mission = id;
+    HP.go('brief');
+  }, id);
+  await page.tap('#scr-brief [data-go="play"]');
+  await page.waitForFunction((id) => HP.game.mission?.id === id && HP.ui.screen === 'play', {}, id);
+}
+async function observe(page) {
+  return page.evaluate(() => {
+    const G = HP.game,
+      p = G.player,
+      o = G.objective(),
+      L = G.levels[p.level];
+    const foes = G.enemies
+      .map((e, id) => ({ e, id }))
+      .filter(({ e }) => !e.dead && e.level === p.level)
+      .map(({ e, id }, screenIndex) => ({
+        id,
+        screenIndex,
+        type: e.type,
+        tag: e.tag,
+        at: [e.x / 48, e.y / 48],
+        near: Math.hypot(e.x - p.x, e.y - p.y),
+        visible: L.los(p.x, p.y, e.x, e.y),
+        behind: Math.cos(e.ang - Math.atan2(e.y - p.y, e.x - p.x)) > 0.35,
+      }))
+      .filter((e) => e.type !== 'dog')
+      .sort((a, b) => a.near - b.near);
+    const desired =
+      o?.below != null ? o.below - 1 : G.mission.id === 'grid' && o?.kind === 'enter' ? 1 : o?.level;
+    const links = (G.mission.links || [])
+      .flatMap((l) => [
+        [l.a, l.b],
+        [l.b, l.a],
+      ])
+      .filter(([a, b]) => a.level === p.level && Math.abs(b.level - desired) < Math.abs(p.level - desired))
+      .sort(([a], [b]) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    const link = links[0]?.[0],
+      target = G.enemies.find((e) => !e.dead && e.tag === o?.id);
+    return {
+      done: G.done,
+      won: G.result,
+      reason: G.failWhy,
+      mode: G.rt?.key,
+      level: p.level,
+      pos: [p.x / 48, p.y / 48],
+      hp: p.hp,
+      ammo: p.w.ammo,
+      focus: p.focus,
+      act: p.ctx?.label,
+      kind: p.ctx?.kind,
+      foes,
+      objective: o?.id,
+      goal: o?.kind,
+      goalLevel: desired,
+      hasTape: !!G.obj.tape?.done,
+      dest: target ? [target.x / 48, target.y / 48] : o && [o.x / 48, o.y / 48],
+      link: link && [link.x / 48, link.y / 48],
+    };
+  });
+}
+async function playContract(page, c, id, style) {
+  const limit = Number(process.env.HP_TEST_SECONDS || 180);
+  if (!Number.isFinite(limit) || limit <= 0) throw Error('HP_TEST_SECONDS must be positive');
+  const deadline = Date.now() + limit * 1000,
+    move = style === 'loud' ? 'run' : 'sneak';
+  const rigs = new Set();
+  const exterior = [
+    [5, 11],
+    [3, 29],
+    [4, 31],
+    [39, 30],
+    [39, 3],
+  ];
+  let exteriorLeg = 0;
+  let step = 0,
+    last = '',
+    stalled = 0;
+  while (Date.now() < deadline) {
+    const s = await observe(page);
+    if (s.done) {
+      if (!s.won) throw Error(s.reason || 'Contract failed');
+      await page.waitForFunction(() => !!document.querySelector('#res-route')?.textContent, {
+        timeout: 5000,
+      });
+      const mark = await page.evaluate(() => ({
+        key: HP.game.rt.key,
+        text: document.querySelector('#res-route').textContent,
+      }));
+      if (mark.key !== style) throw Error('Requested ' + style + '; ' + mark.text);
+      return mark.text;
+    }
+    const key = [s.objective, s.level, ...s.pos.map(Math.floor)].join('/');
+    stalled = key === last ? stalled + 1 : 0;
+    last = key;
+    if (stalled >= 12) throw Error('No progress at ' + key + ' (ACT ' + (s.act || 'empty') + ')');
+    if (s.ammo === 0) {
+      await c.press('reload');
+      await c.wait(1300);
+      continue;
+    }
+    if (id === 'tenement' && style !== 'loud' && s.goal === 'zone' && exteriorLeg < exterior.length) {
+      const [x, y] = exterior[exteriorLeg];
+      await c.walk(x, y, style === 'ghost' ? 'sneak' : 'run', 4000);
+      const state = await c.state();
+      if (Math.hypot(state.at[0] - x - 0.5, state.at[1] - y - 0.5) < 1.1) exteriorLeg++;
+      continue;
+    }
+    if (id === 'tenement' && ['ghost', 'ko'].includes(style) && s.goal !== 'zone') {
+      let station;
+      if (s.level === 3) station = [37, 21, 'RAPPEL'];
+      else if (s.level === 2) {
+        if ((await c.state()).mode === 'hang') {
+          await c.press('action');
+          await c.wait(800);
+          continue;
+        }
+        station = !s.hasTape ? [35, 22, 'TAKE'] : s.pos[0] > 27 ? [31, 26, 'VENT'] : [23, 9, 'STAIRS DOWN'];
+      } else if (s.level === 1 && s.goal === 'pickup') station = [7, 6, ''];
+      else if (s.level === 1) station = [10, 12, 'DUMBWAITER DOWN'];
+      else if (s.level === 0 && s.hasTape) station = [14, 8, 'SEND EVIDENCE'];
+      if (station) {
+        const [x, y, action] = station;
+        await c.walk(x, y, 'sneak', 4500, false, action);
+        const near = await c.state();
+        if (
+          Math.hypot(near.at[0] - x - 0.5, near.at[1] - y - 0.5) < 1.7 &&
+          (action ? near.act?.includes(action) : ['HACK', 'UNLOCK', 'GRAB'].includes(near.act))
+        ) {
+          await c.press('action');
+          await c.wait(1100);
+        }
+        if (near.act === 'HACKING') await c.wait(1200);
+        continue;
+      }
+    }
+    if (id === 'grid' && style !== 'loud' && step < gridRoute.length) {
+      const [x, y, action] = gridRoute[step];
+      if (step === gridRoute.length - 1 && s.mode !== style && style !== 'ghost') {
+        const guard = s.foes.find((f) => f.visible && f.near < 400);
+        if (guard && style === 'hunter') await c.tag(guard.screenIndex);
+        if (guard && style === 'ko') {
+          if (guard.behind) await c.walk(guard.at[0] - 1, guard.at[1] - 1, 'sneak', 3200);
+          if ((await c.state()).melee === 'TAKEDOWN') await c.press('melee');
+        }
+      }
+      await c.walk(x, y, 'sneak', 6500, false, action);
+      const reached = await c.state();
+      if (
+        reached.act?.includes(action) &&
+        Math.hypot(reached.at[0] - x - 0.5, reached.at[1] - y - 0.5) < 1.8
+      ) {
+        await c.press('action');
+        await c.wait(1300);
+        console.log('  ' + action);
+        step++;
+      }
+      continue;
+    }
+    if (
+      id === 'gala' &&
+      s.goal === 'kill' &&
+      (style === 'ghost' || style === 'ko') &&
+      s.level === s.goalLevel
+    ) {
+      const first = s.objective === 'corvin',
+        use = first ? 'KILL EXTRACTOR' : 'SLIP HOIST BRAKE';
+      const [x, y] = rigs.has(use) ? (first ? [30, 14] : [42, 23]) : first ? [32, 7] : [52, 17];
+      await c.walk(x, y, 'sneak', 4000, false, rigs.has(use) ? null : use);
+      if ((await c.state()).act === use) {
+        await c.press('action');
+        rigs.add(use);
+      } else if (rigs.has(use)) await c.wait(900);
+      continue;
+    }
+    const target = s.foes.find((e) => e.tag === s.objective && e.visible && e.near < 540);
+    const foe = target || s.foes.find((e) => e.visible && e.near < 400);
+    if (foe && (target || style === 'loud' || style === 'hunter')) {
+      if ((await c.state()).melee === 'TAKEDOWN' && style === 'ghost') await c.press('melee');
+      else if (style === 'loud') {
+        await c.press('fire', 1000);
+      } else if (s.focus >= 30) await c.tag(foe.screenIndex);
+      else await c.press('fire', 650);
+    } else if (foe?.behind && foe.near < 70 && style === 'ko' && (await c.state()).melee === 'TAKEDOWN')
+      await c.press('melee');
+    if (
+      s.kind &&
+      ['unlock', 'hack', 'grab', 'stairs'].includes(s.kind) &&
+      (s.kind !== 'stairs' || s.level !== s.goalLevel)
+    ) {
+      await c.press('action');
+      await c.wait(s.kind === 'hack' ? 1600 : 700);
+      continue;
+    }
+    let dest = s.level !== s.goalLevel ? s.link : s.dest;
+    if (id === 'tenement' && s.level === 1 && s.goalLevel === 0) {
+      dest = [10, 12];
+      if (s.act?.includes('DUMBWAITER')) {
+        await c.press('action');
+        await c.wait(900);
+        continue;
+      }
+    }
+    if (s.level === s.goalLevel && s.goal === 'kill' && target) dest = target.at;
+    if (!dest) throw Error('No route to ' + s.objective + ' from floor ' + s.level);
+    await c.walk(Math.floor(dest[0]), Math.floor(dest[1]), move, 3000);
+    const a = (await c.state()).act;
+    if (a && /DUMBWAITER|STAIR|LADDER|HATCH|SHAFT/.test(a) && s.level !== s.goalLevel) {
+      await c.press('action');
+      await c.wait(900);
+    }
+  }
+  throw Error('Exceeded ' + limit + ' seconds without a matching debrief');
+}
+module.exports = { approaches, contractList, deploy, playContract };

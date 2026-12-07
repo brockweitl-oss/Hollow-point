@@ -360,7 +360,13 @@
       const f = o.force || 0; this.vx = Math.cos(o.ang || 0) * f; this.vy = Math.sin(o.ang || 0) * f; this.sq = o.takedown ? .9 : .7;
       if (this.weapon && !o.takedown && this.type !== 'dog') F.dropGun(this.x, this.y, o.ang != null ? o.ang : this.ang, this.level, this.spr !== 'guard' && this.spr !== 'vip' && this.spr !== 'officer' && this.spr !== 'shield');
       const wasCombat = this.state === 'combat'; this.state = 'dead'; G.bodies.push({ x: this.x, y: this.y, level: this.level, found: false, e: this });
-      const S = G.stats; S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) { S.vipKilled = true; if (G.obj.voss) G.obj.voss.done = true; HP.ui.banner('MAREK VOSS ELIMINATED', 'Bonus objective complete', '#ffcf70'); }
+      const S = G.stats; S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
+        S.vipKilled = true;
+        if (!this.tag && G.obj.voss && G.obj.voss.bonus) {
+          G.obj.voss.done = true;
+          HP.ui.banner(this.name + ' ELIMINATED', 'Bonus objective complete', '#ffcf70');
+        } else if (!this.tag) HP.ui.addFeed(this.name + ' DOWN', '#ffcf70');
+      }
       
       if (this.def.officer) { HP.ui.addFeed('OFFICER DOWN  squad shaken', '#ffcf70'); for (const e of G.enemies) if (!e.dead && e !== this && e.level === this.level && e.state === 'combat' && HP.dist(e.x, e.y, this.x, this.y) < 520) { e.stagger(.5, null); e.restT = 2.2; } }
       if (HP.M.killHeal && wasCombat && !p.dead) p.hp = Math.min(p.maxHp, p.hp + HP.M.killHeal); if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + HP.M.killFocus);
@@ -412,6 +418,11 @@
         else if ((this.radioT > 0 || (this.state === 'alarmrun' && this.pressT > 0) || this.state === 'fixpower' && !moving) && has('u_radio')) { uk = 'u_radio'; uf = A.frame(CH, uk, tm + this.y * .01); }
         else if (!moving && (this.state === 'suspicious' || ((this.state === 'search' || this.state === 'investigate') && (this.pause > 0 || this.delayT > 0))) && has('u_scan')) { uk = 'u_scan'; uf = A.frame(CH, uk, tm + this.y * .01); }
         else { uk = 'u_low'; uf = A.frame(CH, uk, tm + this.y * .01); }
+      }
+      const clip = this.guardClip && this.guardClip(uk);
+      if (clip) {
+        if (clip.full) { put(clip.key, clip.frame, a, x, y)(); return; }
+        uk = clip.key; uf = clip.frame;
       }
       const rc = an.rec.x * .05, bx = x + Math.cos(a) * rc, by = y + Math.sin(a) * rc;
       const d1 = put(lk, lf, la, x, y), d2 = put(uk, uf, a, bx, by); d1(); d2();

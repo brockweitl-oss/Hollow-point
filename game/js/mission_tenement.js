@@ -14,6 +14,7 @@
   const mk = HP.mapKit;
 
   // ================= level 3: the roof =================
+  const evidenceDesk = [{ level: 0, ...c(14, 8), label: 'LAUNDRY PHONE', verb: 'SEND EVIDENCE', banner: 'EVIDENCE RECEIVED' }];
   const r = mk(44, 34);
   r.fill(6, 5, 37, 28, 'o').rect(6, 5, 37, 28, '=');                                     // tar roof, knee-high parapet
   r.fill(19, 8, 24, 12, '#').fill(20, 9, 23, 11, '.').s(21, 9, 'S').s(22, 12, 'D');      // stair bulkhead
@@ -89,7 +90,7 @@
 
   HP.missions.tenement = {
     id: 'tenement', name: 'WHITEOUT', act: 'ACT II', type: 'GAUNTLET', par: 660, art: 'b_city', noSeal: true, reserve: 2, te: 1, snow: 1,
-    brief: 'Ada Brenner kept a rent book and was going to read it to a grand jury. Tobias Kell shot her on her own stairs. Now Kell sits in the boiler room of the Larkin, a condemned tenement on Pruett Street, and the Tallow crew holds four floors over his head. Come in off the roof. Take the landlord\'s ledger on the way down: it says who paid for the building, and for her. Then Kell. Leave by the east alley. The first loud shot brings every squad car in the precinct, snow or no snow.',
+    brief: 'Ada Brenner kept a rent book and was going to read it to a grand jury. Tobias Kell shot her on her own stairs. Now Kell sits in the boiler room of the Larkin, a condemned tenement on Pruett Street, and the Tallow crew holds four floors over his head. Come in off the roof. Take the landlord\'s ledger on the way down: it says who paid for the building, and for her. Then Kell. If you find Brenner’s dictaphone in flat 2B, the laundry phone can put him in custody. Leave by the east alley. The first loud shot brings every squad car in the precinct, snow or no snow.',
     intro: 'The Larkin, Pruett Street. 03:40 AM. Snow.',
     rain: 0, ambient: [0.15, 0.17, 0.23], outMul: [1.15, .9, .9, 1.7], visAdd: [.04, .03, .03, .08], base: ['#0b0e13', '#0a0c11', '#0a0c11', '#151b25'],
     levelNames: ['STREET LEVEL', 'LOWER FLATS', 'UPPER FLATS', 'ROOF'], grade: 'rgba(70,100,150,.18)',
@@ -115,7 +116,7 @@
       { level: 3, to: 2, tx: 37, ty: 21, dir: 0, land: { ...c(38.6, 21) }, hang: true, breach: { ...c(35.5, 21) }, glass: [37, 21] },
     ],
     // floor vents, authored: [level, ax, ay, bx, by]. They replace the automatic pair on each floor.
-    vents: [[2, 18, 13, 31, 26], [1, 36, 12, 32, 19], [0, 18, 6, 31, 27]],
+    vents: [[3, 10, 9, 30, 11], [2, 18, 13, 31, 26], [1, 36, 12, 32, 19], [0, 18, 6, 31, 27]],
     police: { t: 330, text: 'POLICE', fail: 'Blue lights on the snow. Pruett Street is sealed at both ends.' },
     gas: [{ level: 1, x: 12.6 * T, y: 22.6 * T }, { level: 1, x: 13.5 * T, y: 25.5 * T }, { level: 1, x: 18.5 * T, y: 22.5 * T }, { level: 0, x: 34.5 * T, y: 16.5 * T }],
     steam: [{ level: 0, x: 28.5 * T, y: 9.5 * T }, { level: 0, x: 32.5 * T, y: 10.5 * T }, { level: 0, x: 26.5 * T, y: 12.5 * T }, { level: 0, x: 34.5 * T, y: 12.6 * T }],
@@ -178,12 +179,23 @@
       if (lv === 3) { d.strokeStyle = 'rgba(30,40,56,.5)'; d.lineWidth = 5; d.setLineDash([7, 15]); d.beginPath(); d.moveTo(36.4 * T, 26.4 * T); d.lineTo(35.6 * T, 26.5 * T); d.stroke(); d.setLineDash([]); }
       if (lv === 2) { const g = d.createRadialGradient(12 * T, 9.5 * T, 20, 12 * T, 9.5 * T, 6.5 * T); g.addColorStop(0, 'rgba(6,5,4,.8)'); g.addColorStop(1, 'rgba(6,5,4,0)'); d.fillStyle = g; d.fillRect(7 * T, 6 * T, 12 * T, 8 * T); d.fillStyle = 'rgba(60,52,44,.7)'; for (let i = 0; i < 26; i++) d.fillRect(21 * T + hs(i, 3) * T, 25.7 * T + hs(i, 9) * 1.2 * T, 5 + hs(i, 1) * 9, 4 + hs(i, 2) * 6); }
       if (lv === 1) { d.fillStyle = 'rgba(74,4,10,.5)'; d.beginPath(); d.ellipse(22 * T, 11.6 * T, 30, 17, .3, 0, 7); d.fill(); d.fillStyle = 'rgba(74,4,10,.35)'; d.beginPath(); d.ellipse(21.3 * T, 12.5 * T, 13, 8, 1, 0, 7); d.fill(); }
+      if (lv === 0) {
+        const phone = evidenceDesk[0];
+        d.save(); d.translate(phone.x, phone.y - 12);
+        d.fillStyle = 'rgba(0,0,0,.45)'; d.fillRect(-8, -5, 20, 16);
+        d.fillStyle = '#536163'; d.fillRect(-10, -8, 20, 16);
+        d.fillStyle = '#17232a'; d.fillRect(-8, -6, 5, 12);
+        d.fillStyle = '#8dc2aa'; d.fillRect(0, -5, 6, 2);
+        d.fillStyle = '#a9b9ae'; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) d.fillRect(i * 2.5, j * 2.5, 1.5, 1.5);
+        d.restore();
+      }
       if (lv === 0) { const g = d.createRadialGradient(34 * T, 20 * T, 10, 34 * T, 20 * T, 5 * T); g.addColorStop(0, 'rgba(5,5,6,.7)'); g.addColorStop(1, 'rgba(5,5,6,0)'); d.fillStyle = g; d.fillRect(31 * T, 15 * T, 6 * T, 13 * T); }
     },
     objectives: [
       { id: 'down', text: 'Get down off the roof', level: 3, ...c(21, 10), kind: 'reach', below: 3 },
       { id: 'ledger', text: 'Take the ledger from the landlord\'s safe', level: 1, x: 7.5 * T, y: 6.5 * T, kind: 'pickup', label: 'THE LEDGER', lock: 1, after: 'down' },
-      { id: 'kell', text: 'Kill Tobias Kell in the boiler room', level: 0, ...c(29, 10), kind: 'kill', after: 'ledger' },
+      { id: 'kell', text: 'Stop Kell in the boiler room, or send the ledger and Brenner’s tape from the laundry phone', level: 0, ...c(29, 10), kind: 'kill', after: 'ledger',
+        get alt() { return HP.game.mission?.id === 'tenement' && HP.game.obj?.tape?.done && HP.game.obj.ledger.done ? evidenceDesk : []; } },
       { id: 'exfil', text: 'Leave by the east alley', level: 0, ...c(39.5, 3.6), kind: 'zone', r: 1.8 * T, after: 'kell' },
     ],
     bonus: [
@@ -278,7 +290,7 @@
       radio: [
         { at: 'start', who: 'JUNO', text: 'Three on the roof. Stairs, fire escape or the air shaft. Your pick.' },
         { at: 'obj:down', who: 'JUNO', text: 'You are inside. Ledger is one floor down, north-west office.' },
-        { at: 'obj:ledger', who: 'JUNO', text: 'That is the book. Kell is under you. Boiler room.' },
+        { at: 'obj:ledger', who: 'JUNO', text: 'The office dumbwaiter drops to the laundry. Call in the tape and ledger there, or take Kell in the boiler room.' },
         { at: 'obj:kell', who: 'JUNO', text: 'Kell is done. East alley, the gate at the north end.' },
         { at: 'combat', who: 'JUNO', text: 'That was loud. The precinct heard it. Clock is running.' },
         { at: 'low', who: 'JUNO', text: 'You are leaking. Get behind something solid.' },
@@ -312,7 +324,7 @@
       ['UPPER FLATS', ['hold the stair door and let the corridor come to you', 'fire escape ladder: never set foot inside', 'through 2A and the hole in the wall into 2B, skipping the corridor', 'air shaft again, straight down past the floor']],
       ['THE LEDGER', ['in by the fire escape window, behind the landlord: his key opens the safe', 'take the Bagman\'s key off him at the card game', 'hack the safe: eight seconds, and it ticks', 'kick the front office in and shoot your way to it']],
       ['LOWER FLATS', ['slip past the card game in the dark side of the room', 'put a round in a gas bottle and let the kitchen solve itself', 'cut the breaker in the corridor and walk through blind men', 'dumbwaiter from the inner office down to the laundry']],
-      ['KELL', ['air shaft drops you behind his boilers: first shots are free', 'coal chute door from the east alley, at his flank', 'through the coal store past his heavy, front door of the fight', 'make him charge a wall, then empty the magazine into his back']],
+      ['KELL', ['take Brenner’s dictaphone in flat 2B and the ledger, then call the evidence in from the ground-floor laundry', 'air shaft drops you behind his boilers: first shots are free', 'coal chute door from the east alley, at his flank', 'through the coal store past his heavy, front door of the fight', 'make him charge a wall, then empty the magazine into his back']],
       ['WAY OUT', ['coal chute to the east alley, gate at the north end', 'coal store side door, if the alley man is down', 'front doors and round by the street, if you like an audience', 'up the shaft and off the fire escape, if the lobby is a wall of guns']],
     ],
   };
@@ -335,7 +347,7 @@
   const cx0 = PP.context; PP.context = function () {
     cx0.call(this); if (!on() || this.state !== 'normal') return;
     const c0 = this.ctx;
-    if (c0 && c0.kind === 'stairs') { for (const k of G.mission.links) if ((k.a === c0.to || k.b === c0.to) && k.name) c0.label = k.name; return; }
+    if (c0 && c0.kind === 'stairs') { for (const k of G.mission.links) if ((k.a === c0.to || k.b === c0.to) && k.name) c0.label = k.name + (c0.to.level > this.level ? ' UP' : ' DOWN'); return; }
     if (c0 && c0.kind !== 'vault') return;
     for (const a of G.te.ropes) {
       if (this.level === a.level && HP.dist(this.x, this.y, a.x, a.y) < 78) { this.ctx = { label: 'RAPPEL', kind: 'rappel', a }; return; }
@@ -369,7 +381,18 @@
   const segHit = (x0, y0, x1, y1, cx, cy, rr) => { const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1; let t = ((cx - x0) * dx + (cy - y0) * dy) / l2; t = HP.clamp(t, 0, 1); return Math.hypot(x0 + dx * t - cx, y0 + dy * t - cy) < rr; };
 
   const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
+    if (on() && !G.done && G.obj.kell.done && !G.te.inCustody) {
+      const kell = G.enemies.find(e => e.tag === 'kell' && !e.dead);
+      if (kell && G.obj.ledger.done && G.obj.tape.done) {
+        G.te.inCustody = true;
+        G.dir.fired['obj:kell'] = 1;
+        G.enemies = G.enemies.filter(e => e !== kell);
+        U.addFeed('JUNO  The tape and ledger are with Brenner’s detective. Kell is in custody.', '#8fd0ff');
+      }
+    }
     us0(dt); if (!on() || G.done) return; const S = G.te, p = G.player, ms = G.mission;
+    // The director restores its timer when a checkpoint resumes.
+    if (G.dir.timer && G.dir.timer.text === ms.police.text) S.loud = true;
     // objectives that close when you reach a floor
     for (const o of ms.objectives) if (o.kind === 'reach' && !G.obj[o.id].done && p.level < o.below && p.state === 'normal') { G.obj[o.id].done = true; U.banner('INSIDE', ((G.objective() || {}).text || ''), '#ffcf70'); HP.addXP(60, 'Objective'); }
     // ropes: only the ones that touch this floor are drawn

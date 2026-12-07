@@ -18,7 +18,11 @@
     else if (where === 'full') { const el = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else (el.requestFullscreen || el.webkitRequestFullscreen).call(el).catch(() => { }); } catch (e) { } }
   };
   HP.pause = () => { if (U.screen !== 'play') return; running = false; U.show('pause'); };
-  HP.endMission = (win) => { if (G.done) return; G.done = true; G.result = win; G.stats.time = G.time; HP.profile.gold += G.player.coins; setTimeout(() => { running = false; U.results(win); }, win ? 900 : 300); if (win) { U.banner('EXFIL', 'Contract complete', '#7fe0a0'); F.slowmo(.3, 1); } };
+  HP.endMission = (win) => { if (G.done) return; G.done = true; G.result = win; G.stats.time = G.time; HP.profile.gold += G.player.coins; const finishedPlayer = G.player;
+    setTimeout(() => {
+      if (G.player !== finishedPlayer || !G.done) return;
+      running = false; U.results(win);
+    }, win ? 900 : 300); if (win) { U.banner('EXFIL', 'Contract complete', '#7fe0a0'); F.slowmo(.3, 1); } };
   function update(rdt) {
     I.update(rdt); if (I.pressed.pause) HP.pause();
     if (F.hitstop > 0) { F.hitstop -= rdt; F.update(0, rdt); return; }

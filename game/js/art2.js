@@ -87,7 +87,7 @@
   // ------------------------------------------------------------------ club and villa props
   // p_<name>.webp, 96 px per tile, registered here because the stock loader only knows .png/.jpg. The manifest entries are added
   // after the stock loader has taken its list, and the boot waits for both.
-  const PROPS = { clubbar: [96, 288], djbooth: [288, 96], booth: [192, 96], speaker: [96, 96], bartable: [192, 96], dtable: [192, 96], gpiano: [192, 96], fourposter: [192, 96], vsofa: [192, 96], fountain: [192, 192], statue: [192, 96], winerack: [192, 96] };
+  const PROPS = { yacht_tender: [256, 139], yacht_capstan: [256, 213], yacht_raft: [256, 134], yacht_helm: [256, 157], clubbar: [96, 288], djbooth: [288, 96], booth: [192, 96], speaker: [96, 96], bartable: [192, 96], dtable: [192, 96], gpiano: [192, 96], fourposter: [192, 96], vsofa: [192, 96], fountain: [192, 192], statue: [192, 96], winerack: [192, 96] };
   const ld0 = HP.assets.load; HP.assets.load = function (onProgress) {
     const base = ld0.call(this, onProgress), mine = [];
     for (const k of Object.keys(PROPS)) {

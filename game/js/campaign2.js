@@ -36,7 +36,7 @@
       else { const o = c0.o, a = c0.a; if (!G.obj[o.id].done) { G.obj[o.id].done = true; HP.audio.play('loot_rare'); U.banner(a.banner || (a.label + ' SECURED'), ((G.objective() || {}).text || ''), '#ffcf70'); HP.addXP(150, 'Objective'); F.ring(a.x, a.y, 90, '255,207,112', this.level, .6); } }
     }
     up0.call(this, dt, rdt);
-    if (this.ctx || this.state !== 'normal' || this.dead || this.hidden || this.hostage || !G.mission) return;
+    if ((this.ctx && !this.ctx.mv && !['vault', 'rappel', 'climb', 'stairs', 's2vent', 'switch'].includes(this.ctx.kind)) || this.state !== 'normal' || this.dead || this.hidden || this.hostage || !G.mission) return;
     const o = G.objective();
     if (o && o.alt) for (const a of o.alt) if (a.level === this.level && HP.dist(this.x, this.y, a.x, a.y) < 60) { this.ctx = { label: a.verb || 'GRAB', kind: 'alt', o, a }; return; }
     for (const b of sides()) if (b.x != null && b.level === this.level && !G.obj[b.id].done && HP.dist(this.x, this.y, b.x, b.y) < 58) { this.ctx = { label: b.verb || 'TAKE', kind: 'side', b }; return; }
@@ -51,11 +51,39 @@
     const g = inZ && calm && quiet; if (g !== !!this.guest && G.time - (S.gT || -9) > 4 && inZ) { S.gT = G.time; U.addFeed(g ? 'BLENDING IN  walk, gun quiet' : 'COVER BLOWN', g ? '#7fd0a0' : '#ff9040'); }
     this.guest = g; if (g) this.vis = Math.min(this.vis, .15);
   };
+  const guestHear = EP.hear;
+  EP.hear = function (x, y, kind, strength, source) {
+    if (kind === 'step' && source === G.player && source.guest && source.stance === 'stand' && !source.sprinting) return;
+    return guestHear.apply(this, arguments);
+  };
   const cs0 = EP.canSee; EP.canSee = function (p, L) { if (p === G.player && p.guest && this.state !== 'combat') return 0; return cs0.call(this, p, L); };
   const dh0 = G.drawHides; G.drawHides = (c, level, t) => {
     if (dh0) dh0(c, level, t); if (!G.mission) return; const pl = .5 + Math.sin(t * 3) * .5;
     for (const b of sides()) { if (b.x == null || b.level !== level || G.obj[b.id].done) continue; c.save(); c.translate(b.x, b.y); c.rotate(Math.PI / 4); c.strokeStyle = `rgba(143,208,255,${.4 + pl * .4})`; c.lineWidth = 2; c.strokeRect(-7 - pl * 2, -7 - pl * 2, 14 + pl * 4, 14 + pl * 4); c.fillStyle = 'rgba(143,208,255,.8)'; c.fillRect(-2.5, -2.5, 5, 5); c.restore(); }
     const o = G.objective(); if (o && o.alt) for (const a of o.alt) { if (a.level !== level) continue; c.strokeStyle = `rgba(255,200,100,${.35 + pl * .4})`; c.lineWidth = 2; c.setLineDash([8, 6]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(a.x, a.y, 26 + pl * 4, 0, 7); c.stroke(); c.setLineDash([]); c.fillStyle = '#ffcf70'; c.beginPath(); c.arc(a.x, a.y, 4, 0, 7); c.fill(); }
+  };
+  const drawSec = G.drawSecurity;
+  G.drawSecurity = (c, p, L, onScreen, t) => {
+    drawSec(c, p, L, onScreen, t);
+    c.save();
+    c.font = 'bold 12px system-ui'; c.textAlign = 'center'; c.lineWidth = 3;
+    for (const b of sides()) {
+      if (b.level !== p.level || b.x == null || G.obj[b.id].done || !onScreen(b.x, b.y)) continue;
+      c.strokeStyle = '#09131b'; c.fillStyle = '#a4daff';
+      c.strokeText(b.label, b.x, b.y - 19); c.fillText(b.label, b.x, b.y - 19);
+    }
+    for (const a of G.objective()?.alt || []) {
+      if (a.level !== p.level || !onScreen(a.x, a.y)) continue;
+      c.strokeStyle = '#151006'; c.fillStyle = '#ffcf70';
+      c.strokeText(a.label, a.x, a.y - 21); c.fillText(a.label, a.x, a.y - 21);
+    }
+    const h = G.dir && G.dir.hack;
+    if (h && h.o.level === p.level) {
+      const need = (HP.profile.cls === 'operator' ? 5 : 8) * HP.M.hack;
+      c.fillStyle = '#071018'; c.fillRect(h.o.x - 25, h.o.y - 18, 50, 6);
+      c.fillStyle = '#8fd0ff'; c.fillRect(h.o.x - 24, h.o.y - 17, 48 * Math.min(1, h.t / need), 4);
+    }
+    c.restore();
   };
   // ---------------- start: paint, state ----------------
   const st0 = G.start; G.start = (m) => {

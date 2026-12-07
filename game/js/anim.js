@@ -10,8 +10,8 @@
     const SH = HP.animSheets, at = SH && SH.at[id];
     if (!im && at) { im = A.img[id] = { view: 1, x: at[1], y: at[2], width: at[3], height: at[4], ok: false }; const fn = SH.files[at[0]]; let sh = A.sheet[fn];
       if (!sh) { sh = A.sheet[fn] = new Image(); sh.wait = []; A.pending++; sh.onload = () => { A.pending--; sh.ok = true; for (const w of sh.wait) w(); sh.wait = null; }; sh.onerror = () => { A.pending--; }; sh.src = 'assets/sheets/' + fn; }
-      const done = () => { im.src = sh; im.ok = true; A.sh[id] = shadowOf(im); }; if (sh.ok) done(); else sh.wait.push(done); }
-    if (!im) { im = A.img[id] = new Image(); A.pending++; im.onload = () => { A.pending--; im.ok = true; A.sh[id] = shadowOf(im); }; im.onerror = () => { A.pending--; }; im.src = 'assets/anim/' + id + '.webp'; }
+      const done = () => { im.src = sh; im.ok = true; }; if (sh.ok) done(); else sh.wait.push(done); }
+    if (!im) { im = A.img[id] = new Image(); A.pending++; im.onload = () => { A.pending--; im.ok = true; }; im.onerror = () => { A.pending--; }; im.src = 'assets/anim/' + id + '.webp'; }
     return im.ok ? e : null;
   };
   A.preload = (ch, keep) => { for (const k of Object.keys(D.chars[ch] || {})) if (!keep || keep(k)) A.get(ch, k); };
@@ -32,7 +32,8 @@
     const e = A.get(ch, k); if (!e) return false; o = o || {}; const id = key(ch, k); const d = ((Math.round(ang / Q) % 8) + 8) % 8, rem = HP.angDiff(d * Q, ang);
     f = Math.max(0, Math.min(e.n - 1, e.x2 ? Math.round(f * 2) : f | 0)); const s = A.scale * (o.sc || 1), r = e.r[d], w = r[0], h = r[1], dx = r[2] * s, dy = r[3] * s, dw = w * s, dh = h * s, sx = f * w, sy = r[4];
     c.save(); c.translate(x, y);
-    if (o.shadow) { c.save(); c.translate(o.shadow[0], o.shadow[1]); c.rotate(rem); c.globalAlpha = o.shadow[2] == null ? .4 : o.shadow[2]; c.drawImage(A.sh[id], sx / 4, sy / 4, w / 4, h / 4, dx, dy, dw, dh); c.restore(); if (o.shadowOnly) { c.restore(); return true; } }
+    if (o.shadow && o.shadow[2] !== 0) { if (!A.sh[id]) A.sh[id] = shadowOf(A.img[id]); c.save(); c.translate(o.shadow[0], o.shadow[1]); c.rotate(rem); c.globalAlpha = o.shadow[2] == null ? .4 : o.shadow[2]; c.drawImage(A.sh[id], sx / 4, sy / 4, w / 4, h / 4, dx, dy, dw, dh); c.restore(); if (o.shadowOnly) { c.restore(); return true; } }
+    if (o.shadowOnly) { c.restore(); return true; }
     if (o.sq && o.sq !== 1) { c.rotate(ang); c.scale(1 / o.sq, o.sq); c.rotate(-ang); }
     c.rotate(rem); if (o.alpha != null) c.globalAlpha = o.alpha;
     const im = A.img[id], src = im.view ? im.src : im, X = src === im ? sx : sx + im.x, Y = src === im ? sy : sy + im.y;

@@ -408,7 +408,7 @@
     const first = !ST().pro, replay = Tut.replay; Tut.on = false; Tut.replay = false; U.tip = null; ST().pro = 1;
     HP.profile.mission = !first && Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower';
     HP.save('resume', null); HP.saveProfile(); go0('title');
-    const after = () => { if (first) HP.go('brief'); };
+    const after = () => { if (first) HP.go(HP.training ? 'trainintro' : 'brief'); };
     if (skipped) { after(); return; }
     const post = S.scene('post', 'prologue'); mark('post:prologue'); HP.saveProfile(); CS.play([post], after);
   };
@@ -429,7 +429,7 @@
     go0(w);
   };
   { const sh0 = U.show; U.show = (name) => { sh0(name); const b = $('ps-skiptut'); if (b) b.style.display = name === 'pause' && Tut.on ? '' : 'none'; }; }
-  { const st0 = G.start; G.start = (m) => { st0(m); RQ.q.length = 0; RQ.next = 0; G.rad = m.tutorial ? null : { fired: {}, seen: {} }; Tut.on = false; if (m.tutorial) Tut.begin(); }; }
+  { const st0 = G.start; G.start = (m) => { st0(m); RQ.q.length = 0; RQ.next = 0; G.rad = m.tutorial ? null : { fired: {}, seen: {} }; Tut.on = false; if (m.tutorial && !m.training) Tut.begin(); }; }
   { const us0 = G.updateSecurity; G.updateSecurity = (dt) => { us0(dt); if (Tut.on) tutTick(dt); else if (!S.muteRadio) radioTick(); pump(); }; }
   { const die0 = PP.die; PP.die = function (b) { if (Tut.on && !G.done) { Tut.fail('DOWN', true); return; } return die0.call(this, b); }; }
   { const res0 = U.results; U.results = (win) => {

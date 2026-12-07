@@ -75,6 +75,7 @@
       { type: 'stairs', a: { level: 1, x: 8 * T, y: 7.5 * T }, b: { level: 0, x: 6 * T, y: 4.5 * T } },
     ],
     anchors: [],
+    ventPairs: [[0, 7, 14, 34, 8]], // file room to plant, both outside the vault
     guest: { level: 1, zones: [[7, 13, 37, 30], [3, 32, 50, 36], [21, 31, 22, 31]] }, keyAlt: 'access', grants: { access: 'vault' }, gates: [{ obj: 'vault', level: 0, tiles: [[20, 12], [20, 13]], to: 'e' }],
     lights: [
       // the floor: a warm pool over every table, colour off the machines, the bar
@@ -137,7 +138,7 @@
       { id: 'ledgers', text: 'Take the ledgers', level: 0, x: 20.5 * T, y: 17.6 * T, kind: 'pickup', label: 'THE LEDGERS', after: 'vault' },
       { id: 'exfil', text: 'Leave through the loading dock', level: 1, ...c(54.5, 34), kind: 'zone', r: 1.8 * T, after: 'ledgers' },
     ],
-    bonus: [{ id: 'cashbox', text: 'Clean out the high-roller cashbox in the cashier cage', level: 1, x: 26.4 * T, y: 7.8 * T, label: 'CASHBOX', verb: 'EMPTY', reward: { gold: 400 } }],
+    bonus: [{ id: 'cashbox', text: 'Clean out the high-roller cashbox in the cashier cage', level: 1, x: 26.4 * T, y: 7.8 * T, label: 'CASHBOX', verb: 'TAKE CASH', reward: { gold: 400 } }],
     events: [
       { on: 'obj:vault', banner: ['VAULT OPEN', 'The ledgers are on the centre table.'] },
       { on: 'obj:ledgers', banner: ['SILENT ALARM', 'The count room has seen the empty table. Loading dock, now.'], spawn: ['shield', 'striker', 'rifle'], at: { level: 1, ...c(21.5, 33) }, to: { level: 1, ...c(45, 28) }, hostile: false },
@@ -170,7 +171,7 @@
       // back of house
       [1, 'rifle', 39.4, 10, [[39.4, 10], [39.4, 29], [40, 29], [40, 8]], {}],
       [1, 'shield', 40, 15, null, { face: PI / 2 }],
-      [1, 'guard', 45, 8.4, null, { face: -PI / 2 }], [1, 'rifle', 47, 11.4, null, { face: PI }],
+      [1, 'guard', 45, 8.4, null, { face: -PI / 2 }],
       [1, 'striker', 46, 17.4, null, { face: -PI / 2 }],
       [1, 'guard', 46, 22.6, null, { face: PI, smoke: 1 }],
       [1, 'heavy', 45, 28, null, { face: PI }],

@@ -16,7 +16,7 @@
     droneop: { n: 'DRONE OPERATOR', col: '#7fe0ff', g: 'diam', how: 'His drone lights and marks you. Shoot the drone or put him down and it falls.' },
     handler: { n: 'DOG HANDLER', col: '#d9a441', g: 'paw', how: 'The hound smells you through the dark. Drop the handler and the dog loses its lead.' },
     dog: { n: 'HOUND', col: '#d9a441', g: null, how: 'Cannot be killed and smells you in the dark. Stay away, throw a coin, or deal with the handler.' },
-    boss: { n: 'TARGET', col: '#ff4040', g: 'skull', how: 'Heavy health. Heavy health. DEAD EYE him from cover, flash him, and work his blind side.' },
+    boss: { n: 'TARGET', col: '#ff4040', g: 'skull', how: 'Heavy health. DEAD EYE him from cover, flash him, and work his blind side.' },
   };
   const key = e => e.def.boss || e.tag ? 'boss' : TY[e.type] ? e.type : e.def.frontArmor ? 'heavy' : e.def.shield ? 'shield' : 'guard';
   HP.gtypeOf = key;
@@ -38,8 +38,10 @@
   }
   HP.gtypeGlyph = glyph;
   const d0 = EP.draw; EP.draw = function (c) {
-    const r = d0.call(this, c); if (this.dead || this.gdStash || this.type === 'dog' || this.grabbed) return r; const k = key(this), t = TY[k]; if (!t || !t.g || (k === 'guard' && !this.trait)) return r;
-    const x = this.x, y = this.y - 33 * (this.def.big || 1); c.save(); c.translate(x, y); c.globalAlpha = .92; c.fillStyle = 'rgba(8,11,15,.78)'; c.beginPath(); c.arc(0, 0, 7.5, 0, 7); c.fill(); c.strokeStyle = t.col; c.lineWidth = 1.2; c.stroke(); c.fillStyle = t.col; glyph(c, t.g, 5.2); c.restore(); return r;
+    const r = d0.call(this, c);
+    const visibility = this.shownA * (this.exA == null ? 1 : this.exA);
+    if (visibility < .03 || this.dead || this.gdStash || this.type === 'dog' || this.grabbed) return r; const k = key(this), t = TY[k]; if (!t || !t.g || (k === 'guard' && !this.trait)) return r;
+    const x = this.x, y = this.y - 33 * (this.def.big || 1); c.save(); c.translate(x, y); c.globalAlpha *= .92 * visibility; c.fillStyle = 'rgba(8,11,15,.78)'; c.beginPath(); c.arc(0, 0, 7.5, 0, 7); c.fill(); c.strokeStyle = t.col; c.lineWidth = 1.2; c.stroke(); c.fillStyle = t.col; glyph(c, t.g, 5.2); c.restore(); return r;
   };
   // first quiet look at a new type: name him and say how he is beaten (once per profile; again from the briefing)
   const up0 = EP.update; EP.update = function (dt) {

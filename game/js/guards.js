@@ -214,7 +214,7 @@
     else F.text(e.x, e.y - 30, 'IN THE OPEN', '#ffb060', this.level);
   };
   // ---------- named clips on a guard: e.playAnim('callout') / e.playAnim('radio', 3) / e.playAnim('pulled') / e.stopAnim() ----------
-  // Enemy.draw picks its sprites from state (legs l_* under a torso u_*). A requested clip is swapped in while that draw runs, so every overlay drawn by the
+  // Enemy.draw picks the base pose first, then asks guardClip for a substitution. Each overlay uses the
   // other wrappers stays: an upper-body clip (manifest l:'U': radio, callout) replaces the resting torso and the legs keep walking; a whole-body clip
   // (l:'F': handsup, pulled) replaces legs and torso. Firing, reloading, flinching, staggering and dying always show through. A surrendered guard
   // (gdSurr) drops to his knees (handsup_in) and stays there with his hands behind his head (handsup).
@@ -222,19 +222,19 @@
   const REST = { u_low: 1, u_aim: 1, uc_aim: 1, u_radio: 1, u_scan: 1, u_hurt: 1, u_idle_look: 1, u_idle_shift: 1 };
   EP.playAnim = function (k, dur) { const m = clipOf(this, k); if (!m) return false; this.clip = { k, t0: G.time, end: G.time + (dur != null ? dur : m.loop ? 2.5 : HP.anim.dur(this.spr, k) + .2), full: m.l !== 'U' }; return true; };
   EP.stopAnim = function (k) { if (this.clip && (!k || this.clip.k === k)) this.clip = null; };
-  const ed0 = EP.draw; EP.draw = function (c) {
-    if (this.gdStash) return; const A = HP.anim, tm = G.time, CH = this.spr; let cl = this.clip, k = null, t = 0, full = true;
-    if (cl && (tm >= cl.end || this.dead)) cl = this.clip = null;
-    if (this.gdSurr && !this.dead && clipOf(this, 'handsup')) { if (this.gdSurrAt == null) this.gdSurrAt = tm; t = tm - this.gdSurrAt; const d = A.dur(CH, 'handsup_in'); if (t < d) k = 'handsup_in'; else { k = 'handsup'; t -= d; } }
-    else { this.gdSurrAt = null; if (cl) { k = cl.k; t = tm - cl.t0; full = cl.full; } }
-    if (!k || !A.get(CH, k)) return ed0.call(this, c);
-    const d0 = A.draw, f = A.frame(CH, k, t), ang = this.ang;
-    A.draw = function (cx, ch, key, fr, a, x, y, o) {
-      if (ch !== CH || key[0] === 'f') return d0(cx, ch, key, fr, a, x, y, o);
-      if (key[0] === 'l') return full ? true : d0(cx, ch, key, fr, a, x, y, o);
-      return full || REST[key] ? d0(cx, ch, k, f, full ? ang : a, x, y, o) : d0(cx, ch, key, fr, a, x, y, o);
-    };
-    try { return ed0.call(this, c); } finally { A.draw = d0; }
+  EP.guardClip = function (base) {
+    const tm = G.time, A = HP.anim;
+    let clip = this.clip;
+    if (clip && tm >= clip.end) this.clip = clip = null;
+    if (!REST[base]) return null;
+    if (this.gdSurr && clipOf(this, 'handsup')) {
+      if (this.gdSurrAt == null) this.gdSurrAt = tm;
+      const elapsed = tm - this.gdSurrAt, enter = A.dur(this.spr, 'handsup_in');
+      const key = elapsed < enter ? 'handsup_in' : 'handsup';
+      if (A.get(this.spr, key)) return { key, frame: A.frame(this.spr, key, elapsed < enter ? elapsed : elapsed - enter), full: true };
+    } else this.gdSurrAt = null;
+    if (!clip || !A.get(this.spr, clip.k)) return null;
+    return { key: clip.k, frame: A.frame(this.spr, clip.k, tm - clip.t0), full: clip.full };
   };
 
   // ---------- 7. the search area ----------

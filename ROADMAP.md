@@ -1,58 +1,61 @@
-# Hollow Point: improvement plan
+# Hollow Point roadmap
 
-State at build 0.25. Ordered inside each section by how much it would change the game per unit of work.
+## Prototype build 0.29
 
-## 1. Missions and maps
+### Missions and movement
 
-1. **Hand-authored options per room.** Each contract is a sandbox: you start as Ghost and your actions move you one way along Ghost, Knockout, Hunter, Rampage. The options per problem (way in, alarm, lights, guards, each objective, way out) are generated from what is on the map. Next is writing them by hand per room with named places ("the kitchen service door", "the VIP window") and Hitman-style set pieces unique to each map (a chandelier to drop, a drink to spike, a fuse to blow during the speech).
-2. **Real entry choices.** Add climbable windows, skylights, roof hatches and sewer grates as marked entry points, so "enter through this window" is a real choice on every map. Today entries are doors, rappel anchors and one floor-vent pair per level.
-3. **Realistic layouts, map by map.** Rebuild each floor plan from a real reference for that kind of building (penthouse, container pier, metro station, nightclub, hospital ward, casino floor, cliff villa, yacht decks): corridors that lead somewhere, toilets, stairwells, staff areas, plant rooms, believable furniture. Order: the Meridian club, the docks, the hospital, then the rest.
-4. **Vents on every level.** The tower and audit start floor and all three yacht decks have no vent pair; add them by hand.
-5. **Yacht art.** Deep Water still borrows the docks art set.
-6. **Mission requirements on screen.** The briefing now lists what fails a contract. Add the same line to the pause screen and show the live count for limits (alarms used, time left).
-7. **Difficulty by play, not by numbers.** The audit ratings came from counts and rules. Each contract needs a full hand playthrough per approach, then tuning.
+Provenance, Cold Row and Whiteout each support briefing, objective completion and extraction. On the museum map the balcony shove uses the ledge on either side. On Cold Row the entrance marker and locked-cage escape hint point to usable routes. Whiteout retains the police clock across checkpoints. The ledger and the recorded testimony unlock an alternative ending at the phone. In Provenance a porter pass opens the staff corridor, restoration and receiving. The security room remains restricted. The ten earlier story contracts have named alternative passages, room-specific briefing options and an interactive fixture. The club, docks and hospital have revised service spaces. The hospital has a ward shortcut. Campaign floors now have paired vents. Deep Water has a new briefing image and four deck fittings.
 
-## 2. Stealth and guard AI
+Movement checks cover both ends of ten passages, objective priority on ACT, rope restoration, entrance clearance and stairs direction. Rope ascent and vent travel have visible intermediate poses. The player can use an available objective even where its radius overlaps a movement action.
 
-1. **True knockouts.** A "knockout" today is the existing silent takedown. Make unconscious guards a separate state: they can be woken by a colleague, and a woken guard raises the alert.
-2. **Guards carry and report bodies.** A guard who finds a body calls it in, then drags it out of the way and stands over it.
-3. **Lights back on.** Rattled guards use wall switches to relight rooms; shot-out lamps stay dark.
-4. **Reinforcements that sweep.** Squads arriving on an alarm fan out toward the search ring instead of walking straight to the last sighting.
-5. **Hands-up surrender art,** and a use for a surrendered guard: interrogate for a keycode or patrol routes.
-6. **Disguise depth.** Rank-restricted zones, officers who see through it.
-7. **Civilians as witnesses** on every public map, not only the club, hospital and casino.
+Still open: author alternatives room by room beyond the current named objective rooms, and review the remaining floor plans against building references. The current edits to the club, docks and hospital are a first layout pass.
 
-## 3. Combat and controls
+### Guards, combat and stealth
 
-1. **Feel pass on a real phone:** cover slide distance, lean speed, pop timing, dead-eye tap sizes, camera zoom (the hero reads small).
-2. **Blind fire from cover** and a visible "flanked" warning when a guard gets an angle.
-3. **Weapon identity.** Distinct recoil, reload rhythm and audio per gun; shotgun door breaching; a silenced sniper for the Hunter approach.
-4. **Gadgets per approach:** tranquiliser darts and a sleep-gas canister (Knockout), a camera jammer and lockpick (Ghost), tripmines and breaching charges (Rampage).
-5. **Hit readability:** kills in the dark are hard to see; add a short rim flash and a kill confirm.
+Guards can report and move bodies, use wall switches and sweep from reinforcement entry points. Surrender supports interrogation for a code or patrol information. Unconscious guards can wake. Disguise rank matters in restricted rooms and officers can identify an impostor. Witnesses have been added to public maps. Ghost can be recovered after an alert once every guard who knows has been silenced, exposed bodies have been hidden and the search subsides. Light inspections and guards with better hearing vary repeat visits.
 
-## 4. Progression and loot
+The combat pass includes directional blind fire from cover, a flanked warning, hit flashes, the suppressed scout rifle, individual shotgun shells and door breaching. Darts, jammer, lockpick, mines, breaching charges and sleep gas have usable effects. Relevant fixes include alarm-only kill squads, arrivals clear of stairs and the player, surviving raid stragglers, retry award eligibility, casino and club keycard access, the Burn charge position, empty safes, glass, disguise transparency, hack progress, banner collisions and marked side objectives.
 
-1. **Approach mastery.** Completing all four approaches on a contract unlocks a cosmetic or a unique weapon; a board in the safehouse shows the ticks.
-2. **Class trees tied to approaches** (Ghost, Enforcer, Hunter), with a capstone each.
-3. **Loot economy pass.** The first guard can drop a 400-gold bar; stacking raised bag capacity a lot. Rebalance prices, drop rates and stack sizes together.
-4. **Stack splitting** in the backpack, and a "use from stack" quick slot.
-5. **Safehouse cleanup:** eleven tabs is too many; merge into four.
+### Training, progression and interface
 
-## 5. Onboarding and interface
+Training has nine hand-built lessons, completion ticks and a prompt after the prologue. Lessons award no campaign currency or completion marks. The range has repeatable combat and stealth bays. All nine lesson scripts and their 59 gates were checked. Browser touch inputs cleared lessons 1, 4, 7 and 8, including all thirteen guard arenas.
 
-1. **A practice range** in the safehouse for cover, dead eye, takedowns and body hiding.
-2. **Explain every button and chip once,** in context, the first time it matters.
-3. **Portrait layout,** left-handed and twin-stick checks with the backpack open.
-4. **Furniture reads as obstacles:** stronger contact shadows and edge highlights.
+The safehouse has four main sections. The mastery board reads existing marks and unlocks the Midnight Citation cosmetic. Wraith's loadouts include Hunter with its own skill tree. Backpack stacks split. Assign a consumable in the bag, then hold the existing BAG chip to use one unit in play. Regular guard drops and valuable stacks have tighter limits. Portrait play is available and the action controls mirror for left-handed play. Furniture has stronger contact shadows. First-use hints for night vision, torch, laser, swap, stance, prone, signature, settings, map, bag, utility and reload use the existing tip bar and honor Tips Off.
 
-## 6. Presentation
+### Animation, sound and device checks
 
-1. **Audio pass with headphones.** No sound in the game has been heard by the builder. Check levels, replace weak clips, add approach stingers.
-2. **Character portraits** for the handler and targets in the briefing and subtitles.
-3. **Animation:** hands-up, carry-body, window climb, vent entry.
-4. **Performance on mid-range phones:** measure, then cut particle and lighting cost where needed.
+The guard renderer resolves each pose directly, including surrender, takedown and finisher. The audit checks alpha and bounds on 21,368 poses across 521 atlases and 40 sheets. Every sheet dimension is below 4096 pixels. Touch-viewport checks exercised guard rendering on Glass Ceiling, Last Call and Provenance. These checks establish that the revised assets and clip selection work in desktop Chrome. Reproducing the original invisible guard on the reporting handset remains open.
 
-## 7. Testing
+Juno and the targets have dossier art. Approach cues use the recorded score. Rain uses the recorded ambience. Shot samples have peak control. The physical headphone mix and distinct carried-body art for every guard remain open.
 
-1. **A bot that plays each contract** along each approach's steps, so difficulty and step logic are checked on every build.
-2. **Touch-mode versions** of the scripted checks, and a real-device smoke test list.
+On a mid-range phone, launch from both a fresh browser and a previously installed copy. Try the officer and heavy from behind and during a finisher. Flip between portrait and landscape in each handed layout with the bag open. Climb and descend the same rope, use a vent, and retry a checkpoint. Compare busy combat and quiet movement frame times, then listen for gunfire masking dialogue with headphones. Physical-device timing, input feel and listening remain open.
+
+### Build verification
+
+Run the legacy regression against port 8766. Run the portable touch tests using the commands in README.md. The prepared GitHub Actions workflow requires installation by an account with workflow-write permission. Once enabled, it runs the training suite and the four contract approaches separately. It checks the actual debrief mark and saves screenshots on failures. The scripted regression and the real-input contract tests measure different outcomes. The general-purpose touch controller still dies, stalls on objectives, or earns a different mark on many maps.
+
+Targeted play verified all four Cold Row marks and loud clears of Provenance and Whiteout. Whiteout also earned Hunter through its alternate evidence ending. The general-purpose controller earned four matching debriefs from 53 attempts. The 21 legacy scenarios passed after the club and docks pickup adjustments. Continue targeted input runs for missing marks, then tune stealth and loud difficulty using their results. Physical-device and headphone checks are still pending.
+
+### Difficulty estimates
+
+Scores describe a starter loadout on a ten-point scale. They combine encounter observations from this build with earlier playthroughs. They are estimates, especially where the touch controller missed a transition. For missions with alarm limits, the loud score assumes the player still obeys the mission's failure rules.
+
+| Mission | Stealth | Loud |
+| --- | ---: | ---: |
+| The Burn (guided prologue) | 3 | 4 |
+| Glass Ceiling | 7 | 3 |
+| Dead Freight | 8 | 8 |
+| Closing the Books | 8 | 3 |
+| Last Train | 8 | 5 |
+| Last Call | 8 | 7 |
+| Scorched Ledger | 7 | 6 |
+| Do No Harm | 8 | 7 |
+| House Edge | 9 | 8 |
+| House of Glass | 7 | 4 |
+| Deep Water | 8 | 3 |
+| Provenance | 8 | 7 |
+| Cold Row | 7 | 6 |
+| Whiteout | 8 | 8 |
+| Lockdown (wave raid) | — | 7 |
+
+The prologue has a guided mixed route. Raid is combat-only. The nine lessons and practice range teach prescribed actions and have no approach grades.

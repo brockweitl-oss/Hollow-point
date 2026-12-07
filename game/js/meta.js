@@ -4,12 +4,17 @@
   const U = HP.ui, G = HP.game, $ = id => document.getElementById(id);
   HP.CLASSES = {
     ghost: { name: 'Ghost', col: '#7fd0a0', tag: 'Unseen. Unheard.', desc: 'Crouch-walk 20% faster. +1 smoke. Every contract starts with DEAD EYE most of the way charged.', starter: 'pdw' },
+    hunter: { name: 'Hunter', col: '#d9aa69', tag: 'One quiet shot.', desc: 'A marksman loadout with tighter spread. Its tree rewards steady aim and suppressed fire.', starter: 'dmr' },
     enforcer: { name: 'Enforcer', col: '#ff9a6a', tag: 'Through the front door.', desc: 'Takes 15% less damage. +1 frag.', starter: 'shotgun' },
     operator: { name: 'Operator', col: '#8fd0ff', tag: 'Tools for every room.', desc: 'Starts with full DEAD EYE. +1 flash.', starter: 'smg' },
   };
   // Every skill has three ranks (some two). Rank I and II cost one point, rank III costs two and adds the skill's evolution.
   // Tier 2 opens with 3 points in the tree, tier 3 with 7, tier 4 (the combo skills) with 11.
   HP.SKILLS = [
+    { id: 'stillhand', tree: 'hunter', tier: 1, name: 'Still Hand', r: ['Tighten spread by 5%.','Tighten spread by 10%.','Tighten spread by 15%.'] },
+    { id: 'fieldcraft', tree: 'hunter', tier: 2, name: 'Fieldcraft', r: ['Reduce shot noise on suppressed guns by 10%.','Reduce it by 20%.','Reduce it by 30%.'] },
+    { id: 'sightline', tree: 'hunter', tier: 2, name: 'Sightline', r: ['Add 5% damage when attacking from darkness.','Add 10% damage.','Add 15% damage.'] },
+    { id: 'coldshot', tree: 'hunter', tier: 3, name: 'Cold Shot', max: 1, r: ['CAPSTONE: 25% more damage against unaware guards.'] },
     { id: 'softstep', tree: 'ghost', tier: 1, name: 'Soft Step', r: ['Footsteps, rolls and landings 20% quieter.', '35% quieter.', '50% quieter. EVOLUTION: +10% crouch speed.'] },
     { id: 'blend', tree: 'ghost', tier: 1, name: 'Shadow Blend', r: ['8% harder to see.', '15% harder to see.', '22% harder to see. EVOLUTION: cameras take 30% longer to pick you up.'] },
     { id: 'pickpocket', tree: 'ghost', tier: 2, name: 'Pickpocket', r: ['Searched bodies give double gold.', 'They always give a grenade too.', 'EVOLUTION: every search returns 15 DEAD EYE.'] },
@@ -76,7 +81,11 @@
     };
     base.vis *= ar.vis || 1; base.stepNoise *= (ar.noise || 1) * (kit.soles ? .75 : 1); base.reload *= ar.reload || 1;
     Object.assign(base, { armor: (ar.armor || 0) + (kit.insert ? 40 : 0), dmgTaken: ar.dmg || 1, speed: ar.speed || 1, eyes: g.eyes, melee: g.melee, tdSpeed: ml.td || 1, meleeDmg: ml.mdmg || 1, meleeStag: ml.stag || 1,
-      trauma: kit.trauma ? 1 : 0, reserve: kit.ammo ? 1.6 : 1, xUtil: kit.pouch ? 1 : 0, camK: (kit.jammer ? .5 : 1) * (k.blend >= 3 ? .77 : 1), xFocus: kit.stims ? 30 : 0 }); base.speed *= kit.boots ? 1.05 : 1; for (const f of (HP.modHooks || [])) f(base, P); return base;
+      trauma: kit.trauma ? 1 : 0, reserve: kit.ammo ? 1.6 : 1, xUtil: kit.pouch ? 1 : 0, camK: (kit.jammer ? .5 : 1) * (k.blend >= 3 ? .77 : 1), xFocus: kit.stims ? 30 : 0 }); base.spread *= (c === 'hunter' ? .88 : 1) * (1 - .05 * rk('stillhand'));
+    base.supNoise *= 1 - .1 * rk('fieldcraft');
+    base.darkDmg *= 1 + .05 * rk('sightline');
+    base.unawareDmg *= 1 + .25 * rk('coldshot');
+    base.speed *= kit.boots ? 1.05 : 1; for (const f of (HP.modHooks || [])) f(base, P); return base;
   };
   HP.calcMods();
   const build = s => { const w = HP.makeWeapon(s.id, s.rar, s.affix || null); w.stash = true; if (s.uniq && HP.applyUnique) HP.applyUnique(w, s.uniq); if (s.skin) w.skin = s.skin; const m = s.mods || {}; for (const sl in HP.WMODS) { const d = HP.WMODS[sl][m[sl]]; if (d && (!d.ok || d.ok(w))) d.fn(w); } w.ammo = w.mag; w.reserve = w.mag * 3; return w; };
@@ -87,7 +96,34 @@
   // ---- safehouse ----
   let tab = 'class', sel = -1;
   const wcard = (s, i) => { const w = build(s), r = HP.RARITY[s.rar], slot = P.equip.indexOf(i), ms = Object.keys(HP.WMODS).map(sl => (HP.WMODS[sl][(s.mods || {})[sl]] || {}).name).filter(Boolean); return `<div class="sf-card${slot >= 0 ? ' on' : ''}${sel === i ? ' sel' : ''}" data-sf="wsel:${i}"><b style="color:${r.c}">${w.name}${slot >= 0 ? `<span class="tagk">SLOT ${slot + 1}</span>` : ''}</b><em>${r.n}${w.affix ? ' · ' + w.affix : ''}</em>DMG ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ROF ${w.rof.toFixed(1)} · MAG ${w.mag}<br>${w.suppressed ? 'Suppressed' : 'Loud'} · range ${Math.round(w.range)}${ms.length ? '<br><span style="color:#8fd0ff">' + ms.join(' · ') + '</span>' : ''}</div>`; };
+  const groups = {
+    Operator: ['class', 'skills', 'builds', 'wardrobe'],
+    Equipment: ['armory', 'gear', 'market', 'fence'],
+    Contracts: ['ops', 'board', 'story', 'mastery'],
+    Training: ['training']
+  };
+  function groupNav() {
+    const top = document.querySelector('#scr-safe .sf-top'), row = top.querySelector('.row');
+    let sub = top.querySelector('.sf-sections');
+    if (!sub) {
+      sub = document.createElement('nav'); sub.className = 'sf-sections';
+      sub.setAttribute('aria-label', 'Safehouse sections'); top.appendChild(sub);
+      for (const [label, ids] of Object.entries(groups)) {
+        const b = document.createElement('button'); b.textContent = label;
+        b.dataset.sf = 'group:' + ids[0]; row.appendChild(b);
+      }
+    }
+    const ids = Object.values(groups).find(list => list.includes(tab)) || groups.Operator;
+    for (const b of top.querySelectorAll('[data-sf^="tab:"]')) {
+      if (b.parentNode !== sub) sub.appendChild(b);
+      b.hidden = !ids.includes(b.dataset.sf.slice(4)) || ids.length === 1;
+    }
+    for (const b of row.querySelectorAll('[data-sf^="group:"]')) {
+      b.classList.toggle('sel', b.dataset.sf === 'group:' + ids[0]);
+    }
+  }
   function render() {
+    groupNav();
     const need = HP.xpFor(P.level); $('sf-id').innerHTML = `${HP.CLASSES[P.cls].name.toUpperCase()} · LEVEL ${P.level}<span>${P.gold} GOLD</span>${HP.points() ? `<i>${HP.points()} SKILL POINT${HP.points() === 1 ? '' : 'S'}</i>` : ''}`; $('sf-xp').style.width = Math.min(100, P.xp / need * 100) + '%';
     for (const b of document.querySelectorAll('[data-sf^="tab:"]')) b.classList.toggle('sel', b.dataset.sf === 'tab:' + tab);
     let h = '';
@@ -112,7 +148,7 @@
   function act(a) {
     const [k, v] = a.split(':');
     if (HP.sfAct && HP.sfAct(a, k, v)) { HP.calcMods(); HP.saveProfile(); render(); return; }
-    if (k === 'tab') { tab = v; sel = -1; }
+    if (k === 'tab' || k === 'group') { tab = v; sel = -1; }
     else if (k === 'cls') { P.cls = v; grant(v); }
     else if (k === 'skill') { const s = HP.SKILLS.find(x => x.id === v); if (s && canBuy(s)) { P.skills[v] = rk(v) + 1; HP.audio.play('loot_rare'); } }
     else if (k === 'respec') P.skills = {};
