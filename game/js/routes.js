@@ -128,7 +128,7 @@
   // HUD: tier chip plus the nearest opportunity, and one marker on it
   const d0 = U.draw; U.draw = function (c, W, H, rdt) {
     const r = d0.apply(U, arguments); const R = G.rt; if (U.screen !== 'play' || !R || !R.on) return r;
-    const k = I.uiScale || 1, D = DEF[R.key], y = (W < H ? 188 : 60) * k + (G.dir && G.dir.timer ? 24 * k : 0) + (G.alarm.on ? 13 * k : 0), q = R.near;
+    const k = I.uiScale || 1, D = DEF[R.key], y = U.hudNext != null ? U.hudNext + 4 * k : (W < H ? 188 : 60) * k + (G.dir && G.dir.timer ? 24 * k : 0) + (G.alarm.on ? 13 * k : 0), q = R.near;
     const str = D.name + (q ? '   ' + q.k + ' nearby: ' + q.t : '');
     c.save(); c.font = `600 ${9.5 * k}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'center'; const w = Math.min(W * .56, c.measureText(str).width + 16 * k);
     c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(W / 2 - w / 2, y - 10 * k, w, 14 * k); c.fillStyle = D.col; c.fillRect(W / 2 - w / 2, y - 10 * k, 2, 14 * k); c.fillText(str, W / 2 + 1, y, W * .55); c.restore();

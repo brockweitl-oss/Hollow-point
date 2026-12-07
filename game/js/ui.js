@@ -129,14 +129,18 @@
     c.fillStyle = 'rgba(0,0,0,.5)'; const aw = 118 * s; c.fillRect(W / 2 - aw / 2, statusY, aw, 16 * s); c.fillStyle = ac; c.fillRect(W / 2 - aw / 2, statusY + 16 * s - 2, aw, 2); txt(c, an, W / 2, statusY + 11.5 * s, 10 * s, ac, 'center', 800);
     if (al === 2 && G.cautionT > 0) { c.fillStyle = 'rgba(255,144,64,.8)'; c.fillRect(W / 2 - aw / 2, statusY + 16 * s, aw * HP.clamp(G.cautionT / 40, 0, 1), 2); }
     if (p.focusOn || p.execSeq) { const g = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,150,60,0)'); g.addColorStop(1, 'rgba(190,60,20,.34)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(0, 0, W, H); if (p.focusOn) txt(c, p.tags.length ? p.tags.length + ' / ' + p.tagCap() + ' SHOTS · FIRE to shoot · DEAD EYE to cancel' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS', W / 2, H * .84, 10 * s, '#ffd0a0', 'center', 800); }
-    if (G.dir && G.dir.timer) { const tt = Math.max(0, G.dir.timer.t); txt(c, G.dir.timer.text + ' ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0'), W / 2, statusY + 62 * s, 15 * s, tt < 15 && tt % 1 > .5 ? '#fff' : '#ff5a40', 'center', 800); }
-    if (p.overkillT > 0 && !(G.dir && G.dir.timer)) txt(c, 'OVERKILL', W / 2, statusY + 62 * s, 14 * s, '#ffcf70', 'center', 800);
+    // status stack under the objective line: alarm, power, countdown, boss bar, then the approach tier line (routes.js) and the banner.
+    // Each row takes its place only when it is showing, so none of them can land on another.
+    let hy = 44; const yAlarm = hy; if (G.alarm.on) hy += 13; const yPower = hy; if (!G.power.on) hy += 13; const yBig = hy + 7; if ((G.dir && G.dir.timer) || p.overkillT > 0) hy += 21; const yBoss = hy - 2;
+    if (G.dir && G.dir.timer) { const tt = Math.max(0, G.dir.timer.t); txt(c, G.dir.timer.text + ' ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0'), W / 2, statusY + yBig * s, 15 * s, tt < 15 && tt % 1 > .5 ? '#fff' : '#ff5a40', 'center', 800); }
+    if (p.overkillT > 0 && !(G.dir && G.dir.timer)) txt(c, 'OVERKILL', W / 2, statusY + yBig * s, 14 * s, '#ffcf70', 'center', 800);
     if (p.keycard) txt(c, 'KEYCARD', X0, Y0 + 62 * s, 8 * s, '#8fd0ff', 'left', 800);
     const o = G.objective(); if (o) { txt(c, o.text.toUpperCase() + (o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + ((G.mission.levelNames || ['PENTHOUSE', 'ROOF'])[o.level] || '') : ''), W / 2, statusY + 30 * s, 10 * s, '#d9dee5', 'center', 600); }
-    if (!G.power.on) { txt(c, (G.power.fixer ? 'POWER OFF · REPAIR ' + Math.round(G.power.prog * 100) + '%' : 'POWER OFF') + (G.power.backup ? ' · BACKUP RUNNING' : G.power.gen && !G.power.gen.dead ? ' · BACKUP IN ' + Math.max(0, Math.ceil(22 - G.power.bt)) : ''), W / 2, statusY + 57 * s, 9 * s, '#8fd0ff', 'center', 800); }
-    const activeBoss = G.enemies.find(e => e.def.boss && !e.dead && e.level === p.level && (e.state === 'combat' || e.hp < e.maxHp)); { const bs = activeBoss; if (bs) { const bw2 = Math.min(340, W * .36) * s, by = statusY + 68 * s; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(W / 2 - bw2 / 2 - 2, by - 2, bw2 + 4, 7 * s + 4); c.fillStyle = '#c8322a'; c.fillRect(W / 2 - bw2 / 2, by, bw2 * HP.clamp(bs.hp / bs.maxHp, 0, 1), 7 * s); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(W / 2 - bw2 / 6, by, 2, 7 * s); c.fillRect(W / 2 + bw2 / 6, by, 2, 7 * s); txt(c, bs.name + (bs.stag > .5 ? '  ·  STUNNED' : ''), W / 2, by + 19 * s, 9.5 * s, bs.stag > .5 ? '#ffd070' : '#ff8a7a', 'center', 800); } }
+    if (!G.power.on) { txt(c, (G.power.fixer ? 'POWER OFF · REPAIR ' + Math.round(G.power.prog * 100) + '%' : 'POWER OFF') + (G.power.backup ? ' · BACKUP RUNNING' : G.power.gen && !G.power.gen.dead ? ' · BACKUP IN ' + Math.max(0, Math.ceil(22 - G.power.bt)) : ''), W / 2, statusY + yPower * s, 9 * s, '#8fd0ff', 'center', 800); }
+    const activeBoss = G.enemies.find(e => e.def.boss && !e.dead && e.level === p.level && (e.state === 'combat' || e.hp < e.maxHp)); { const bs = activeBoss; if (bs) { const bw2 = Math.min(340, W * .36) * s, by = statusY + yBoss * s; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(W / 2 - bw2 / 2 - 2, by - 2, bw2 + 4, 7 * s + 4); c.fillStyle = '#c8322a'; c.fillRect(W / 2 - bw2 / 2, by, bw2 * HP.clamp(bs.hp / bs.maxHp, 0, 1), 7 * s); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(W / 2 - bw2 / 6, by, 2, 7 * s); c.fillRect(W / 2 + bw2 / 6, by, 2, 7 * s); txt(c, bs.name + (bs.stag > .5 ? '  ·  STUNNED' : ''), W / 2, by + 19 * s, 9.5 * s, bs.stag > .5 ? '#ffd070' : '#ff8a7a', 'center', 800); } }
     if (G.alarm.on) { const k = .1 + .09 * Math.sin(t * 5); for (const sx of [0, 1]) { const g = c.createLinearGradient(sx ? W : 0, 0, sx ? W - W * .16 : W * .16, 0); g.addColorStop(0, `rgba(255,30,20,${k})`); g.addColorStop(1, 'rgba(255,30,20,0)'); c.fillStyle = g; c.fillRect(sx ? W - W * .16 : 0, 0, W * .16, H); } }
-    if (G.alarm.on) txt(c, G.raid || G.mission.noSeal || G.alarm.t >= 45 ? 'ALARM' : 'ALARM · EXFIL OPENS IN ' + Math.ceil(45 - G.alarm.t), W / 2, statusY + 44 * s, 10 * s, t % 1 < .5 ? '#ff4a3a' : '#7a2018', 'center', 900);
+    if (G.alarm.on) txt(c, G.raid || G.mission.noSeal || G.alarm.t >= 45 ? 'ALARM' : 'ALARM · EXFIL OPENS IN ' + Math.ceil(45 - G.alarm.t), W / 2, statusY + yAlarm * s, 10 * s, t % 1 < .5 ? '#ff4a3a' : '#7a2018', 'center', 900);
+    if (activeBoss) hy += 32; U.hudNext = statusY + hy * s;
     // objective direction chevron
     { const ot = o && (o.level === p.level ? o : (HP.wayTo && HP.wayTo(p, o.level))); if (ot) { const sp = HP.worldToScreen(ot.x, ot.y); if (sp.x < 30 || sp.x > W - 30 || sp.y < 30 || sp.y > H - 30) { const a = Math.atan2(sp.y - H / 2, sp.x - W / 2); const x = W / 2 + Math.cos(a) * W * .46, y = H / 2 + Math.sin(a) * H * .42; c.save(); c.translate(HP.clamp(x, 30, W - 30), HP.clamp(y, 60, H - 30)); c.rotate(a); c.fillStyle = '#ffcf70'; c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-2, 0); c.lineTo(-6, 7); c.fill(); c.restore(); } } }
     // ---- top-right: minimap + pause ----
@@ -158,7 +162,7 @@
     // combo
     if (G.stats.combo >= 2) { const k = HP.clamp(p.comboT / 4, 0, 1), cy = Math.max(H * .34, (U.miniB || 0) + 106 * s); txt(c, 'x' + G.stats.combo, W - 18, cy, 26 * s, '#ffcf70', 'right', 900); txt(c, 'CHAIN', W - 18, cy + 12 * s, 9 * s, '#c9a860', 'right'); bar(c, W - 18 - 60 * s, cy + 16 * s, 60 * s, 2, k, '#ffcf70'); }
     // xp feed
-    const bannerY = Math.max(H * .24, statusY + (activeBoss ? 119 : (G.dir && G.dir.timer) || p.overkillT > 0 || !G.power.on ? 103 : 75) * s);
+    const bannerY = Math.max(H * .24, statusY + (hy + (G.rt && G.rt.on ? 46 : 31)) * s);
     let feedY = statusY + 72 * s;
     const feedW = Math.max(80 * s, U.ban ? W * .5 - 205 * s - X0 : W * .46 - X0);
     if (U.ban && feedW <= 90 * s) feedY = bannerY + 44 * s;
@@ -211,8 +215,9 @@
       c.font = `700 ${(b.r > 40 ? 12 : 10) * s}px system-ui,sans-serif`;
       c.fillStyle = `rgba(${col},${dim ? .48 : .96})`; c.textAlign = 'center';
       c.fillText(label, b.x, b.y + (glyph ? b.rr * .47 : 3.5 * s), b.rr * 1.82); c.globalAlpha = 1;
+      if (b.id === 'action' && p.ctx && p.ctx.sub) txt(c, p.ctx.sub, b.x, b.y - b.rr - 9 * s, 9 * s, '#ffcf70', 'center', 800);
     }
-    if (!touch && p.ctx) { txt(c, '[E] ' + p.ctx.label, ps.x, ps.y + 52 * s, 11 * s, '#ffcf70', 'center', 800); }
+    if (!touch && p.ctx) { txt(c, '[E] ' + p.ctx.label + (p.ctx.sub ? ' ' + p.ctx.sub : ''), ps.x, ps.y + 52 * s, 11 * s, '#ffcf70', 'center', 800); }
     if (!touch && p.meleeCtx && p.meleeCtx.kind !== 'strike') { txt(c, '[V] ' + p.meleeCtx.label, ps.x, ps.y + (p.ctx ? 66 : 52) * s, 11 * s, '#ffcf70', 'center', 800); }
     // ---- banner (anticipation: slams in with overshoot, eases out) ----
     if (U.ban) { const b = U.ban; b.t += rdt; if (b.t > b.life) U.ban = null; else { const kin = HP.ease.outBack(Math.min(1, b.t * 5)), kout = Math.min(1, (b.life - b.t) * 3); c.globalAlpha = kout; const y = bannerY; c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(W / 2 - 200 * s, y - 26 * s, 400 * s, (b.sub ? 54 : 38) * s); c.fillStyle = b.color; c.fillRect(W / 2 - 90 * s * kin, y - 26 * s, 180 * s * kin, 2); c.save(); c.translate(W / 2, y); c.scale(kin, kin); txt(c, b.title, 0, 0, 20 * s, b.color, 'center', 900); if (b.sub) txt(c, b.sub, 0, 18 * s, 10.5 * s, '#d0d6dd', 'center', 500); c.restore(); c.globalAlpha = 1; } }

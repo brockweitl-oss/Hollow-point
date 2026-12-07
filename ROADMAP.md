@@ -10,6 +10,76 @@ Provenance, Cold Row and Whiteout use original briefing plates and matching stor
 
 Repeat the pose audit with `python tools/b3d/check_sheets.py` and the phone-size browser checks with `node tools/playtest/run.cjs visuals effects poses materials`. Scene captures sample a camera position on each floor. Physical handset contrast, thermal performance and OLED shadow detail remain unmeasured.
 
+State at build 0.35. Each item of the improvement plan is marked DONE, PARTLY or OPEN from what is in the code and the playtest fixtures at this build, not from earlier notes. The release notes for builds 0.29 to 0.32 follow the status list.
+
+## Status of the improvement plan
+
+### 1. Missions and maps
+
+1. **Hand-authored options per room.** PARTLY. The ten story contracts have named alternative passages and room-specific briefing options; Provenance, Cold Row and Whiteout are authored by hand. Rooms that hold no objective still use generated options.
+2. **Real entry choices.** DONE. Every story contract has a named second way in (skylight, service hatch, drain grate, culvert, kitchen, ward, loading and study windows, laundry chute, galley hatch), and windows can be broken or cut (moves.js).
+3. **Realistic layouts, map by map.** PARTLY. Club, docks and hospital have had a first layout pass. The other floor plans have not been reviewed against building references.
+4. **Vents on every level.** DONE. Every level of all fourteen contracts has at least one vent pair.
+5. **Yacht art.** DONE. Deep Water has its own briefing image and four deck fittings.
+6. **Mission requirements on screen.** DONE. Pause shows live panels, alarms used against the limit and time left.
+7. **Difficulty by play, not by numbers.** PARTLY. Targeted input runs earned all four Cold Row marks and loud clears of Provenance and Whiteout. The general touch controller earned 4 matching debriefs from 53 attempts, so most ratings are still estimates.
+
+### 2. Stealth and guard AI
+
+1. **True knockouts.** DONE. Unconscious guards are a separate state and a colleague can wake them.
+2. **Guards carry and report bodies.** DONE. Bodies are called in and a free guard is sent to move them (room jobs in security.js).
+3. **Lights back on.** DONE. Guards use wall switches; shot-out lamps stay dark.
+4. **Reinforcements that sweep.** DONE. Search stays inside a shrinking ring; sweep teams and kill squads come only while an alarm is on. Since 0.33 a kill squad uses the entrance farthest from the player, never within 8 tiles of him or beside the stairs he is on.
+5. **Hands-up surrender and interrogation.** DONE.
+6. **Disguise depth.** DONE. Rank matters in restricted rooms and officers see through it.
+7. **Civilians as witnesses on every public map.** PARTLY. Metro, club, hospital, casino, Provenance and Whiteout have civilians. Tower, docks, audit, Burn, villa, yacht and Cold Row have none.
+
+### 3. Combat and controls
+
+1. **Feel pass on a real phone.** OPEN. Only desktop Chrome with a touch viewport has been used.
+2. **Blind fire from cover and a flanked warning.** DONE.
+3. **Weapon identity.** PARTLY. Shotgun shells and door breaching and the suppressed scout rifle exist. Per-gun recoil, reload rhythm and audio have not been checked by ear.
+4. **Gadgets per approach.** DONE. Darts, sleep gas, jammer, lockpick, mines and breaching charges all have effects.
+5. **Hit readability.** DONE. Hit flashes and a kill confirm.
+
+### 4. Progression and loot
+
+1. **Approach mastery.** DONE. Mastery board and the Midnight Citation cosmetic.
+2. **Class trees tied to approaches.** DONE. Hunter loadout with its own tree and capstones.
+3. **Loot economy pass.** PARTLY. Guard drops and valuable stacks have tighter limits. Prices have not been rebalanced as a whole.
+4. **Stack splitting and a quick slot.** DONE.
+5. **Safehouse cleanup.** DONE. Thirteen tabs sit under four main sections.
+
+### 5. Onboarding and interface
+
+1. **A practice range.** DONE. Range with repeatable combat and stealth bays, plus nine lessons.
+2. **Explain every button and chip once.** DONE. First-use hints in the tip bar, including FINISH the first time it is offered. On Glass Ceiling the coach line holds the tip bar until the rappel, so other hints wait.
+3. **Portrait layout, left-handed and twin-stick checks.** PARTLY. Portrait and mirrored controls exist. They have not been checked on a handset with the bag open.
+4. **Furniture reads as obstacles.** DONE. Contact shadows.
+
+### 6. Presentation
+
+1. **Audio pass with headphones.** OPEN. Recorded footsteps, score cues and ambience are in; nobody has listened on headphones.
+2. **Character portraits.** DONE. Juno and target dossier art.
+3. **Animation.** PARTLY. Surrender, rope, window and vent poses exist. Carried-body art per guard type is missing.
+4. **Performance on mid-range phones.** PARTLY. The device recorder exports timings; no physical handset has been measured.
+
+### 7. Testing
+
+1. **A bot that plays each contract.** PARTLY. The touch controller plays every contract and approach, but rarely finishes with the intended mark.
+2. **Touch-mode checks and a device smoke list.** PARTLY. Eleven scripted fixtures and four touch-played lessons (1, 4, 7, 8) pass; 15 of 15 at this build. The device list in this file has not been run on a phone.
+
+### Fixes in 0.33
+
+- Kill squads and sweep teams pick the farthest valid entrance (declared entry, mission start, exit, scripted arrival point, or a stair on another floor), 8 tiles clear of the player, and never the far end of the stairs he is standing at.
+- Lockdown stragglers: when nobody has gone down for 20 seconds every survivor paths to the player, and one with no route is brought back in through a door.
+- Checkpoint retry moves any armed guard that would stand within five tiles and in sight of the player. Ropes placed before the checkpoint stay. Untouched is refused after a checkpoint death (already in 0.29).
+- Stairs prompts name the destination floor (STAIRS DOWN, TO VAULT LEVEL).
+- The status stack under the objective line (alarm, power, countdown, boss bar, approach tier, banner) is laid out row by row, so none overlap at 844x390.
+- A side objective or alternative objective point now beats a locker or alarm panel prompt that shares its spot. Movement prompts already lost to objectives.
+- Checked and found working: club and casino keycards, world and map markers for the hospital photo, casino cashbox, metro dead drop and yacht radio, emptied containers showing no prompt, safe and hack progress bars.
+
+
 ## Prototype build 0.32
 
 - Wraith accelerates and brakes through stick changes. Walking and running advance the leg animation with ground travel.

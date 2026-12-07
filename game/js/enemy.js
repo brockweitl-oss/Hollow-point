@@ -46,10 +46,10 @@
     perceive(dt, L) {
       const p = G.player; let s = this.stag > 0 ? 0 : this.canSee(p, L);
       // A firefight does not end because the one man with long eyes died: a guard already fighting keeps a clear line to a player
-      // who is shooting, or who stands inside one and a half times his sight, even past the range at which he would first notice him.
+      // who is still shooting (muzzle flash inside the last four seconds), even past the range at which he would first notice him.
       if (!(s > 0) && this.state === 'combat' && this.stag <= 0 && this.type !== 'dog' && this.weapon && !(this.blind > 0) && !p.dead && !p.hidden && !(p.vanishT > 0) && p.level === this.level && p.state !== 'hang' && p.state !== 'rappel' && p.state !== 'climb') {
         const d = HP.dist(this.x, this.y, p.x, p.y), shooting = G.time - (p.an.fireAt == null ? -9 : p.an.fireAt) < 4, R = this.def.vision * (G.alert >= 2 ? 1.12 : 1);
-        if (d < (shooting ? 1100 : R * 1.5) && (shooting || p.vis > .2) && Math.abs(HP.angDiff(this.aim, Math.atan2(p.y - this.y, p.x - this.x))) < this.def.fov * 1.5 && L.los(this.x, this.y, p.x, p.y, p.ducked() && d > 70) && !G.smokeBlocks(this.level, this.x, this.y, p.x, p.y)) s = .2;
+        if (shooting && d < Math.max(900, R) && Math.abs(HP.angDiff(this.aim, Math.atan2(p.y - this.y, p.x - this.x))) < this.def.fov * 1.5 && L.los(this.x, this.y, p.x, p.y, p.ducked() && d > 70) && !G.smokeBlocks(this.level, this.x, this.y, p.x, p.y)) s = .2;
       }
       this.seen = s > 0;
       if (this.def.smell && !p.dead && p.level === this.level) { const d = HP.dist(this.x, this.y, p.x, p.y); if (d < this.def.smell && L.los(this.x, this.y, p.x, p.y)) { this.sus += 1.3 * dt * (1 - d / this.def.smell + .3); this.smellAt = { x: p.x, y: p.y }; } }

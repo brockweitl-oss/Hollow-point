@@ -212,7 +212,15 @@
     if (R.wave > 0 && alive > 0) { R.nag -= dt; if (R.nag <= 0) { R.nag = 7; for (const e of G.enemies) if (!e.dead && !e.gdSurr && !e.grabbed && (alive <= 2 || e.state !== 'combat')) {
         e.alertTo(p, true);
         if (alive <= 2 && !G.levels[e.level].los(e.x, e.y, p.x, p.y)) { e.dest = { x: p.x, y: p.y }; e.path = null; e.delayT = 0; }
-      } } o.text = 'Wave ' + R.wave + ' of ' + M.waves.length + ' · ' + alive + ' left'; return; }
+      } }
+      // stragglers: nobody has gone down for a while, so whoever is left comes to the player. A man with no route (wedged, wrong floor,
+      // sealed room) is brought back in through a door he can walk from.
+      if (R.aliveN !== alive) { R.aliveN = alive; R.stall = 0; R.stallAt = 0; } else R.stall = (R.stall || 0) + dt;
+      if (R.stall > 20 && R.stall - (R.stallAt || 0) > 5) { R.stallAt = R.stall;
+        for (const e of G.enemies) { if (e.dead || e.gdSurr || e.grabbed) continue; const L = G.levels[e.level], lost = e.level !== p.level || !L.walkable(Math.floor(e.x / T), Math.floor(e.y / T)) || !(L.path(e.x, e.y, p.x, p.y, null) || []).length;
+          if (lost && HP.dist(e.x, e.y, p.x, p.y) > 2 * T) { let sp = null; for (const q of M.spawns.slice().sort((a, b) => HP.dist(b.x, b.y, p.x, p.y) - HP.dist(a.x, a.y, p.x, p.y))) if ((sp = G.arrivalPoint({ ...q, level: p.level }))) break; sp = sp || G.arrivalPoint({ x: p.x, y: p.y, level: p.level }, 5 * T); if (sp) { e.x = sp.x; e.y = sp.y; e.level = sp.level; e.path = null; } }
+          e.alertTo(p, true); if (e.state !== 'combat' || !G.levels[e.level].los(e.x, e.y, p.x, p.y)) { e.dest = { x: p.x, y: p.y }; e.path = null; e.delayT = 0; } } }
+      o.text = 'Wave ' + R.wave + ' of ' + M.waves.length + ' · ' + alive + ' left'; return; }
     if (R.wave >= M.waves.length) { if (!G.obj.waves.done) { G.obj.waves.done = true; HP.ui.banner('LOCKDOWN BROKEN', (G.objective() || {}).text || '', '#7fe0a0', 3); HP.addXP(400, 'Raid cleared'); p.coins += 150; } return; }
     if (R.t === 0 && R.wave > 0) { HP.addXP(60 + R.wave * 30, 'Wave ' + R.wave + ' cleared'); p.coins += 20 + R.wave * 10; const c = M.supply; G.spawnPickup('ammo', 0, c.x - 26, c.y); G.spawnPickup('medkit', 0, c.x + 26, c.y); G.spawnPickup('util', 0, c.x, c.y + 28, HP.pick(['frag', 'flash', 'smoke'])); HP.ui.banner('WAVE ' + R.wave + ' CLEARED', 'Supplies dropped in the bay', '#cfd8e2', 2.2); }
     R.t += dt; o.text = 'Next wave in ' + Math.max(0, Math.ceil((R.wave === 0 ? 4 : M.gap) - R.t));

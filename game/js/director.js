@@ -47,7 +47,7 @@
   HP.challenges = m => CH.filter(q => !(m.raid && q.stealth));
   const REWARD = 150;
   // ---------------- director ----------------
-  const spawn = (types, at, to, hostile) => { for (const t of types) { const pos = G.arrivalPoint(at); if (!pos) break; const e = new HP.Enemy(t, at.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); } };
+  const spawn = (types, at, to, hostile) => { const squad = at && at === G.mission.reinforce; if (squad) at = G.squadEntry(at) || at; for (const t of types) { const pos = G.arrivalPoint(at, squad ? 8 * HP.T : undefined); if (!pos) break; const e = new HP.Enemy(t, at.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); } };
   const st0 = G.start; G.start = (m) => { st0(m); G.cp = null; G.tier = Math.max(0, HP.CAMPAIGN.indexOf(m.id)); for (const e of G.enemies) { if (!e.def.boss) e.maxHp = e.hp = Math.round(e.hp * (1 + G.tier * .03)); if (G.tier >= 6 && e.nadeN) e.nadeN = 2; if (G.tier < 3) e.nadeN = 0; } G.enemies.forEach((e, i) => { e.idx = i; }); G.dir = { n0: G.enemies.length, reserve: m.raid ? 0 : (m.reserve == null ? 6 : m.reserve), t: 0, seen: {}, fired: {}, timer: null, unlocked: {}, hack: null, resp: null, kills: 0, killAt: -9, prevAlert: 0, ok: false, cpT: 0 }; };
   function fire(ev) {
     const D = G.dir, p = G.player; if (ev.banner) U.banner(ev.banner[0], ev.banner[1], '#ff9040', 3);
@@ -233,10 +233,14 @@
   // ---------------- screens ----------------
   HP.opsHTML = () => { const un = HP.unlocked(); return '<div class="sf-grid" style="grid-template-columns:repeat(3,1fr)">' + HP.CAMPAIGN.map((id, i) => { const m = HP.missions[id], open = un.indexOf(id) >= 0, ch = HP.challenges(m), got = ch.filter(q => (P.chal[id] || {})[q.id]).length, b = (P.best || {})[id];
     return `<div class="sf-card${P.mission === id || (!P.mission && i === 0) ? ' on' : open ? ' can' : ' lock'}" data-sf="op:${id}"><b>${i + 1} · ${m.name}</b><em>${m.type}${P.cleared[id] ? ' · cleared' : open ? '' : ' · locked'}</em>${open ? m.brief.split('. ')[0] + '.' : 'Clear the contract before it.'}<br><span style="color:#ffcf70">Challenges ${got}/${ch.length}</span>${b ? ` · <span style="color:#7fd0a0">${b.rating} ${fmt(b.time)}</span>` : ''}</div>`; }).join('') + '</div><p style="max-width:none;font-size:11px;color:#7c8794">Each challenge pays ' + REWARD + ' gold the first time. Contracts unlock in order.</p>'; };
+  // a checkpoint reload never leaves an armed, standing guard within five tiles and in sight of the player
+  const clearRetry = () => { const p = G.player, L = G.levels[p.level], T = HP.T;
+    for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.vip || e.tag || e.gdSurr || e.grabbed || e.def.boss || !e.weapon && e.type !== 'dog') continue; if (HP.dist(e.x, e.y, p.x, p.y) >= 5 * T || !L.los(e.x, e.y, p.x, p.y)) continue;
+      const at = e.home && HP.dist(e.home.x, e.home.y, p.x, p.y) >= 5 * T ? e.home : e, pos = G.arrivalPoint({ x: at.x, y: at.y, level: e.level }, 6 * T); if (pos) { e.x = pos.x; e.y = pos.y; e.path = null; } } };
   const go1 = HP.go; HP.go = (w) => {
     if (w === 'checkpoint') { const cp = G.cp; if (cp && G.player && G.mission && G.mission.id === HP.profile.mission && (G.player.lsN || G.player.dead)) cp.stats.checkpointDeath = true;
       G.restoringPosts = !!(cp && cp.posts);
-      try { go1('play'); if (cp) restore(cp); } finally { G.restoringPosts = false; } return; }
+      try { go1('play'); if (cp) { restore(cp); clearRetry(); } } finally { G.restoringPosts = false; } return; }
     go1(w);
     if (w === 'brief') { const m = HP.mission(), i = HP.CAMPAIGN.indexOf(m.id); $('br-act').textContent = 'CONTRACT ' + (i + 1) + ' OF ' + HP.CAMPAIGN.length + ' · ' + (m.type || '') + ' · OPPOSITION: ' + (i < 2 ? 'STREET CREW, NO GRENADES' : i < 4 ? 'TRAINED, FLASH AND FRAG' : 'PROFESSIONAL, FULL KIT'); $('br-obj').innerHTML = m.objectives.map(o => `<li>${o.text}</li>`).join('') + HP.challenges(m).map(q => `<li class="bonus">${(P.chal[m.id] || {})[q.id] ? '✓ ' : ''}${q.text(m)}</li>`).join(''); }
   };

@@ -239,12 +239,28 @@
     }
     return null;
   };
+  // Kill squads come in through the entrance farthest from the player: the declared one unless he is standing near it,
+  // otherwise the mission start, the exit zone, a scripted arrival point or a stair on another floor. Never within 8 tiles of him.
+  const SQUAD_CLEAR = 8 * T;
+  G.squadEntry = (R) => {
+    const p = G.player, m = G.mission, far = q => q.level !== p.level ? 1e6 : HP.dist(q.x, q.y, p.x, p.y);
+    if (!R) return null; if (far(R) >= 14 * T && G.arrivalPoint(R, SQUAD_CLEAR)) return R;
+    const c = [R].concat(R.alt || []);
+    if (m.start) c.push({ level: m.start.level, x: m.start.x, y: m.start.y, name: 'THE WAY YOU CAME IN' });
+    for (const o of m.objectives || []) if (o.kind === 'zone' && o.x != null) c.push({ level: o.level, x: o.x, y: o.y, name: 'THE EXIT' });
+    for (const ev of m.events || []) if (ev.spawn && ev.at) c.push({ level: ev.at.level, x: ev.at.x, y: ev.at.y, name: 'SECOND ENTRANCE' });
+    for (const k of m.links || []) if (!k.passage && k.a.level !== k.b.level) for (const [q, o] of [[k.a, k.b], [k.b, k.a]]) if (q.level !== p.level && !(o.level === p.level && far(o) < SQUAD_CLEAR)) c.push({ level: q.level, x: q.x, y: q.y, name: 'STAIRS' });
+    let best = null, bd = -1;
+    for (const q of c) { if (!G.levels[q.level] || !G.arrivalPoint(q, SQUAD_CLEAR)) continue; const d = q.level !== p.level ? (q === R ? 1e6 : 14 * T) : far(q) + (q === R ? T : 0); if (d > bd) { bd = d; best = q; } }
+    return best;
+  };
   G.updateAlarm = (dt) => {
     const A = G.alarm; if (!A.on) return; A.t += dt;
     if (!A.reinforced && A.t > 5 && A.t >= (A.entryRetry || 0) && G.power.on && !G.raid && G.mission.reinforce && G.stats.alarms > 0) {   // the elevator needs power
-      const R = G.mission.reinforce; let i = 0;
-      for (const type of (A.count <= 1 ? R.squad : R.squad.slice(0, 3))) { const pos = G.arrivalPoint(R); if (!pos) break; const e = new HP.Enemy(type, R.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); e.alertTo(G.lkp || G.player, true); i++; }
-      if (!i) { A.entryRetry = A.t + 3; return; } A.reinforced = true; HP.ui.banner((R.banner || ['ELEVATOR'])[0], 'Kill squad has arrived', '#ff8040'); HP.audio.play('alert');
+      let i = 0;
+      const R0 = G.mission.reinforce, R = G.squadEntry(R0); if (!R) { A.entryRetry = A.t + 3; return; }
+      for (const type of (A.count <= 1 ? R0.squad : R0.squad.slice(0, 3))) { const pos = G.arrivalPoint(R, SQUAD_CLEAR); if (!pos) break; const e = new HP.Enemy(type, R.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); e.alertTo(G.lkp || G.player, true); i++; }
+      if (!i) { A.entryRetry = A.t + 3; return; } A.reinforced = true; HP.ui.banner(R === R0 ? (R0.banner || ['ELEVATOR'])[0] : (R.name || 'SECOND ENTRANCE'), 'Kill squad has arrived', '#ff8040'); HP.audio.play('alert');
     }
   };
   G.objective = () => { for (const o of G.mission.objectives) { const s = G.obj[o.id]; if (!s.done && (!o.after || G.obj[o.after].done)) return o; } return null; };

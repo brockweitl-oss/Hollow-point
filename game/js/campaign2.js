@@ -36,7 +36,7 @@
       else { const o = c0.o, a = c0.a; if (!G.obj[o.id].done) { G.obj[o.id].done = true; HP.audio.play('loot_rare'); U.banner(a.banner || (a.label + ' SECURED'), ((G.objective() || {}).text || ''), '#ffcf70'); HP.addXP(150, 'Objective'); F.ring(a.x, a.y, 90, '255,207,112', this.level, .6); } }
     }
     up0.call(this, dt, rdt);
-    if ((this.ctx && !this.ctx.mv && !['vault', 'rappel', 'climb', 'stairs', 's2vent', 'switch'].includes(this.ctx.kind)) || this.state !== 'normal' || this.dead || this.hidden || this.hostage || !G.mission) return;
+    if ((this.ctx && !this.ctx.mv && !['vault', 'rappel', 'climb', 'stairs', 's2vent', 'switch', 'hide', 'panel'].includes(this.ctx.kind)) || this.state !== 'normal' || this.dead || this.hidden || this.hostage || !G.mission) return;
     const o = G.objective();
     if (o && o.alt) for (const a of o.alt) if (a.level === this.level && HP.dist(this.x, this.y, a.x, a.y) < 60) { this.ctx = { label: a.verb || 'GRAB', kind: 'alt', o, a }; return; }
     for (const b of sides()) if (b.x != null && b.level === this.level && !G.obj[b.id].done && HP.dist(this.x, this.y, b.x, b.y) < 58) { this.ctx = { label: b.verb || 'TAKE', kind: 'side', b }; return; }
