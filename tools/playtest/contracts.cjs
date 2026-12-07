@@ -10,12 +10,14 @@ const galaRoute = [
 const galaHunterRoute = [...galaRoute, [17, 40]];
 const gridRoute = [
   [9, 16, 'STAIRS'],
-  [18, 24, 'VENT'],
+  [18, 24, 'VENT', [38, 24]],
   [40, 22, 'PULL TOKEN'],
-  [38, 24, 'VENT'],
-  [11, 9, 'VENT'],
+  [38, 24, 'VENT', [18, 24]],
+  [18, 19], [16, 19], [12, 19], [12, 11],
+  [11, 9, 'VENT', [36, 9]],
   [34, 11, 'PLANT TAP'],
-  [36, 9, 'VENT'],
+  [36, 9, 'VENT', [11, 9]],
+  [12, 15],
   [9, 16, 'STAIRS'],
   [13, 3, 'SLIP OUT'],
 ];
@@ -220,7 +222,7 @@ async function basePlay(page, c, id, style) {
       }
     }
     if (id === 'grid' && step < gridRoute.length) {
-      const [x, y, action] = gridRoute[step];
+      const [x, y, action, landing] = gridRoute[step];
       if (step === gridRoute.length - 1 && s.mode !== style && style !== 'ghost') {
         const guard = s.foes.find((f) => f.visible && f.near < 400);
         if (guard && style === 'hunter') await c.tag(guard.screenIndex);
@@ -231,6 +233,10 @@ async function basePlay(page, c, id, style) {
       }
       await c.walk(x, y, 'sneak', 6500, false, action);
       const reached = await c.state();
+      if (!action) {
+        if (Math.hypot(reached.at[0] - x - 0.5, reached.at[1] - y - 0.5) < 0.8) step++;
+        continue;
+      }
       if (style === 'loud' && s.mode !== 'loud' && step === gridRoute.length - 1 && reached.act?.includes(action)) {
         await raise(s);
         stalled = 0;
@@ -240,8 +246,17 @@ async function basePlay(page, c, id, style) {
         reached.act?.includes(action) &&
         Math.hypot(reached.at[0] - x - 0.5, reached.at[1] - y - 0.5) < 1.8
       ) {
+        // Shadow Step covers the exposed west grate as Wraith emerges beside the patrolling aisle guard.
+        if (landing?.[0] === 18 && ['ghost', 'loud'].includes(style)) {
+          const rect = await page.evaluate(() => HP.ui.chips.find(chip => chip.id === 'sig').r);
+          await page.touchscreen.tap((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2);
+        }
         await c.press('action');
         await c.wait(1300);
+        if (landing) {
+          const after = await c.state();
+          if (Math.hypot(after.at[0] - landing[0] - 0.5, after.at[1] - landing[1] - 0.5) > 1.5) continue;
+        }
         console.log('  ' + action);
         step++;
       }

@@ -58,7 +58,7 @@ The default regression passed 31 scenarios in phone-size Chromium. The contract 
 
 ### Testing
 
-1. **Contract bot on every approach and build — PARTLY.** Seven of eight requested routes earned their intended grade in three fresh profiles. Docks Ghost remains open. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
+1. **Contract bot on every approach and build — PARTLY.** Tower and Whiteout earned Ghost and Rampage in all three fresh profiles per route. Docks Rampage earned 3/3 following a rifle pickup correction, and its alternate exit passed a checkpoint retry. Docks Ghost earned 0/3. Cold Row earned 3/3 on both routes after the controller verified vent arrivals and used Shadow Step on the exposed return trip. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
 2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 27 scripted fixtures and four touch-played lessons. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Physical phone and headphone sign-off remain open.
 
 ## Build history

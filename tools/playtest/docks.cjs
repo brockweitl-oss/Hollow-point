@@ -10,13 +10,19 @@ const quay = [
   [39, 3],
   [40, 7],
 ];
+// Pickup world coordinates are exact tile multiples. The walker adds half a tile.
+const officeRifle = [48.5, 10.5];
 const office = [
   [40, 8],
   [43, 10],
-  [49, 11],
+  officeRifle,
   [47, 9],
 ];
 const route = [...quay, ...office];
+const northExit = [
+  [46, 10], [40, 10], [40, 4], [16, 4], [13, 7],
+  [12, 15], [8, 19], [8, 25], [4, 33],
+];
 
 async function smokeAtFeet(page, c) {
   const { x, y } = await page.evaluate(() => {
@@ -67,7 +73,9 @@ module.exports = async function docks(page, c, id, style, basePlay) {
   const deadline = Date.now() + 1000 * Number(process.env.HP_TEST_SECONDS || 400);
   let leg = 0,
     acquired = false,
-    retries = 0;
+    retries = 0,
+    returnViaQuay = false,
+    exitLeg = 0;
   while (Date.now() < deadline) {
     const s = await page.evaluate(() => {
       const g = HP.game,
@@ -152,12 +160,33 @@ module.exports = async function docks(page, c, id, style, basePlay) {
       await page.waitForSelector('#res-cp', { visible: true });
       await page.tap('#res-cp');
       await page.waitForFunction(() => HP.ui.screen === 'play' && !HP.game.done);
+      if (s.objective === 'exfil') {
+        returnViaQuay = true;
+        exitLeg = 0;
+      }
       retries++;
       acquired = false;
       continue;
     }
     if (s.objective === 'exfil' && Math.hypot(s.x - 4.5, s.y - 33.5) < 1.4) {
       await c.wait(350);
+      continue;
+    }
+    // A checkpoint can restore the same group across the direct way out. Leave by the office
+    // and the north quay after a failed extraction, using cover to cross the exposed stretches.
+    if (returnViaQuay && s.objective === 'exfil') {
+      const underFire = s.foes.some((e) => e.state === 'combat' && e.d < 360);
+      if (underFire && s.signature) {
+        await page.touchscreen.tap(...s.signature);
+        await c.wait(120);
+      } else if (s.smokes && !s.smokeCover && underFire && s.hp < 65) {
+        if (s.utility !== 'smoke') await c.press('util', 65);
+        else await smokeAtFeet(page, c);
+      } else {
+        const [x, y] = northExit[exitLeg];
+        if (exitLeg < northExit.length - 1 && Math.hypot(s.x - x - 0.5, s.y - y - 0.5) < 1) exitLeg++;
+        else await c.walk(x, y, 'run', 1200);
+      }
       continue;
     }
     if (s.firing || s.reload > 0) {
@@ -193,7 +222,7 @@ module.exports = async function docks(page, c, id, style, basePlay) {
         await c.press('action');
         continue;
       } else {
-        await c.walk(49, 11, 'sneak', 1300);
+        await c.walk(...officeRifle, 'sneak', 1300);
         continue;
       }
     }
