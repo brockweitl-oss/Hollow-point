@@ -1,5 +1,15 @@
 # Hollow Point roadmap
 
+## Visual audit and prototype build 0.34
+
+The inventory covered 697 raster assets. All 521 authored animation atlases pack into 40 mobile sheets. The checker decoded 21,368 pose cells and found visible pixels within the correct frame bounds in every case. The largest texture dimension is 4,094 pixels. Original Blender geometry and eight-way poses remain the character source. All 18 character families received a material pass. Ground contact, shoulder movement, civilian gait and sprite opacity now follow the actor more closely.
+
+The environment audit rendered 26 maps and 52 floors, checked 1,095 prop placements and 465 shootable lamps, and restored the authored tower control desk. Wall edging, furniture contact shadows, floor materials, stair treads and broken lamp sockets received detail passes. Flicker is occluded by architecture. Smoke, gas, residue, shell casings, fragments and sparks use distinct silhouettes and lighting.
+
+Provenance, Cold Row and Whiteout use original briefing plates and matching story crops. The title art preserves Wraith's face beside the menu. Portrait briefings now scroll in reading order. Portrait story panels follow the reveal, and reduced-motion mode holds the art still. Existing touch controls have glyphs and a high-contrast backing. Training descriptions use sentence case.
+
+Repeat the pose audit with `python tools/b3d/check_sheets.py` and the phone-size browser checks with `node tools/playtest/run.cjs visuals effects poses materials`. Scene captures sample a camera position on each floor. Physical handset contrast, thermal performance and OLED shadow detail remain unmeasured.
+
 ## Prototype build 0.32
 
 - Wraith accelerates and brakes through stick changes. Walking and running advance the leg animation with ground travel.

@@ -470,7 +470,8 @@
         if (clip.full) { put(clip.key, clip.frame, a, x, y)(); return; }
         uk = clip.key; uf = clip.frame;
       }
-      const rc = an.rec.x * .05, bx = x + Math.cos(a) * rc, by = y + Math.sin(a) * rc;
+      const shift = moving ? A.shoulderShift(an.gait, sp) * (this.state === 'combat' ? .45 : 1) : 0;
+      const rc = an.rec.x * .05, bx = x + Math.cos(a) * rc - Math.sin(la) * shift, by = y + Math.sin(a) * rc + Math.cos(la) * shift;
       const d1 = put(lk, lf, la, x, y), d2 = put(uk, uf, a, bx, by); d1(); d2();
     }
   }

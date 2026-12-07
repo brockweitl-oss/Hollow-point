@@ -89,6 +89,18 @@
     return false;
   };
   function bar(c, x, y, w, h, k, col, bg) { c.fillStyle = bg || 'rgba(0,0,0,.55)'; c.fillRect(x, y, w, h); c.fillStyle = col; c.fillRect(x, y, w * HP.clamp(k, 0, 1), h); }
+  // Draw these at the same anchor as their touch target. Paths stay cached between frames.
+  const controlGlyph = Object.fromEntries(Object.entries({
+    fire: 'M-7 0h4M3 0h4M0 -7v4M0 3v4M-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    focus: 'M-8 0Q0 -9 8 0Q0 9 -8 0ZM-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    cover: 'M-7 5h9v-8h5M-4 1v-3l-3 -1',
+    reload: 'M5 -2a6 6 0 1 0 0 6M5 -6v5h-5',
+    roll: 'M-7 3q1 -8 9 -6l3 1M1 -6l5 4l-4 4M-6 6h5',
+    stance: 'M2 -4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M2 -1l-4 3l5 1l-3 3M-2 2l-4 4h-2',
+    melee: 'M-6 5l5 -5M-4 -1l5 5M-1 0l5 -6l3 -1l-1 3l-5 6',
+    util: 'M-3 -4h5l3 5q0 5 -5 5t-5 -5zM-1 -4v-3h4l3 3',
+    action: 'M-7 0h11M0 -4l5 4l-5 4'
+  }).map(([id, path]) => [id, new Path2D(path)]));
   function txt(c, s, x, y, size, col, align, weight) { c.font = `${weight || 700} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = align || 'left'; c.fillStyle = col; c.fillText(s, x, y); }
   U.draw = (c, W, H, rdt) => {
     if (U.screen !== 'play' && U.screen !== 'pause' && U.screen !== 'result') return; const p = G.player, s = I.uiScale || 1, t = HP.render.t;
@@ -184,9 +196,21 @@
       if (p.focusOn && b.id !== 'fire' && b.id !== 'focus') dim = true;
       if (b.id === 'reload') { const w = p.w; dim = w.ammo >= w.mag || p.reloadT > 0 || w.reserve <= 0; if (!dim && w.ammo <= w.mag * .3) col = '255,110,90'; }
       if (!touch && b.id !== 'action') { continue; }
-      c.globalAlpha = I.btnAlpha || 1; c.fillStyle = `rgba(${col},${on ? .3 : dim ? .03 : .07})`; c.beginPath(); c.arc(b.x, b.y, b.rr, 0, 7); c.fill(); c.strokeStyle = `rgba(${col},${dim ? .15 : .5})`; c.lineWidth = b.id === 'fire' ? 2.5 : 1.6; c.stroke();
+      c.globalAlpha = I.btnAlpha ?? 1;
+      c.fillStyle = on ? `rgba(${col},.29)` : dim ? 'rgba(8,13,18,.26)' : 'rgba(8,13,18,.55)';
+      c.beginPath(); c.arc(b.x, b.y, b.rr, 0, HP.TAU); c.fill();
+      c.strokeStyle = `rgba(${col},${dim ? .2 : on ? .86 : .5})`; c.lineWidth = 1; c.stroke();
+      const glyph = controlGlyph[b.id];
+      if (glyph) {
+        c.save(); c.translate(b.x, b.y - b.rr * .18);
+        const scale = Math.min(b.rr / 22, 1.45); c.scale(scale, scale);
+        c.lineWidth = 1.45; c.lineCap = 'round'; c.lineJoin = 'round';
+        c.strokeStyle = `rgba(${col},${dim ? .35 : .95})`; c.stroke(glyph); c.restore();
+      }
       if (b.id === 'action' && p.ctx) { c.strokeStyle = `rgba(${col},${.5 + Math.sin(t * 6) * .3})`; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, b.rr + 4, 0, 7); c.stroke(); }
-      txt(c, label, b.x, b.y + 3.5 * s, (b.r > 40 ? 12.5 : 9) * s, `rgba(${col},${dim ? .3 : .92})`, 'center', 800); c.globalAlpha = 1;
+      c.font = `700 ${(b.r > 40 ? 12 : 10) * s}px system-ui,sans-serif`;
+      c.fillStyle = `rgba(${col},${dim ? .48 : .96})`; c.textAlign = 'center';
+      c.fillText(label, b.x, b.y + (glyph ? b.rr * .47 : 3.5 * s), b.rr * 1.82); c.globalAlpha = 1;
     }
     if (!touch && p.ctx) { txt(c, '[E] ' + p.ctx.label, ps.x, ps.y + 52 * s, 11 * s, '#ffcf70', 'center', 800); }
     if (!touch && p.meleeCtx && p.meleeCtx.kind !== 'strike') { txt(c, '[V] ' + p.meleeCtx.label, ps.x, ps.y + (p.ctx ? 66 : 52) * s, 11 * s, '#ffcf70', 'center', 800); }

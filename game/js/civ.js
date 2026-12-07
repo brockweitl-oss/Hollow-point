@@ -39,7 +39,14 @@
     const tx = Math.floor((v.x + Math.cos(angle) * 20) / T), ty = Math.floor((v.y + Math.sin(angle) * 20) / T);
     const door = L.doors.get(ty * L.w + tx);
     if (door) door.hold = .8;
-    v.walk = (v.walk || 0) + speed * dt;
+  }
+  function moveCivilian(v, L, dt) {
+    const x = v.x, y = v.y;
+    v.x += v.vx * dt; v.y += v.vy * dt; L.collide(v);
+    const distance = Math.min(Math.hypot(v.x - x, v.y - y), Math.hypot(v.vx, v.vy) * dt);
+    v.walk = (v.walk || 0) + distance;
+    v.groundSpeed = dt > 0 ? distance / dt : 0;
+    if (distance > .01) v.travelAngle = Math.atan2(v.y - y, v.x - x);
   }
   function reportToGuard(v,L) {
     if (!v.observation || v.reported) return;
@@ -87,7 +94,7 @@
         else if (v.mode === 'dance') { v.ang += Math.sin(v.t * 1.3 * v.sp + v.ph) * dt * .9; const tx = v.hx + Math.cos(v.t * .5 * v.sp + v.ph) * 9, ty = v.hy + Math.sin(v.t * .4 * v.sp + v.ph * 2) * 9; v.vx = (tx - v.x) * 2; v.vy = (ty - v.y) * 2; } else { v.vx *= .8; v.vy *= .8; }
         if (dp < 24 && dp > .1) { const k = (24 - dp) / dp * 6; v.vx += (v.x - p.x) * k; v.vy += (v.y - p.y) * k; }   // they make room for you
         for (const e of G.enemies) if (e.dead && e.level === v.level && !e.hidden && !e.gdStash && !G.bodies.some(b => b.e === e && b.tuck) && HP.dist(e.x, e.y, v.x, v.y) < 130 && L.los(v.x, v.y, e.x, e.y)) { v.observation = {x:e.x,y:e.y,level:e.level}; panic(v, .3); break; }
-        v.x += v.vx * dt; v.y += v.vy * dt; L.collide(v);
+        moveCivilian(v, L, dt);
       } else if (v.state === 'scared') {
         v.delay -= dt; if (v.delay > 0) continue;
         for (const o of cs) if (o.state === 'calm' && o.level === v.level && HP.dist(o.x, o.y, v.x, v.y) < 120) panic(o, HP.rand(.15, .5));
@@ -99,7 +106,7 @@
         if (!n) { cs.splice(i, 1); continue; }
         const a = Math.atan2(n.y - v.y, n.x - v.x); v.ang = HP.lerpAng ? HP.lerpAng(v.ang, a, Math.min(1, dt * 10)) : a; v.vx = HP.lerp(v.vx, Math.cos(a) * v.run, Math.min(1, dt * 8)); v.vy = HP.lerp(v.vy, Math.sin(a) * v.run, Math.min(1, dt * 8));
         for (const o of cs) if (o !== v && o.state === 'flee' && Math.abs(o.x - v.x) < 20 && Math.abs(o.y - v.y) < 20) { const d = HP.dist(o.x, o.y, v.x, v.y) || 1; if (d < 20) { v.vx += (v.x - o.x) / d * 60; v.vy += (v.y - o.y) / d * 60; } }
-        v.x += v.vx * dt; v.y += v.vy * dt; L.collide(v); v.walk = (v.walk || 0) + v.run * dt;
+        moveCivilian(v, L, dt);
         if (v.t > 25) { v.state = 'cower'; v.t = 0; }
       } else { v.vx = v.vy = 0; }
     }
@@ -112,11 +119,15 @@
       if (v.level !== level || v.a < .03 || (v.state === 'dead') !== !!dead) continue; const o = { shadow: [3, 4, .3 * v.a], alpha: v.a }, tm = v.t * v.sp + v.ph;
       if (v.state === 'dead') { A.draw(c, v.ch, 'f_death', Math.min(4, Math.floor(v.t * 9)), v.ang, v.x, v.y, { alpha: v.a }); continue; }
       if (v.state === 'cower') { A.draw(c, v.ch, 'f_cower', Math.floor(tm * 3) % 2, v.ang, v.x, v.y, o); continue; }
-      if (v.state === 'flee') { A.draw(c, v.ch, 'l_run', Math.floor((v.walk || 0) / 56 * 8) % 8, Math.atan2(v.vy, v.vx), v.x, v.y, o); A.draw(c, v.ch, 'u_panic', Math.floor(tm * 10) % 4, v.ang, v.x, v.y, { alpha: v.a }); continue; }
-      if (v.appointment && v.state === 'calm') {
-        const frame = A.frame(v.ch, 'l_walk', (v.walk || 0) / 72);
-        A.draw(c, v.ch, 'l_walk', frame, v.ang, v.x, v.y, o);
-        A.draw(c, v.ch, 'u_idle', Math.floor(tm * 2) % 3, v.ang, v.x, v.y, { alpha: v.a });
+      if (v.state === 'flee' || (v.appointment && v.state === 'calm')) {
+        const fleeing = v.state === 'flee', speed = v.groundSpeed || 0;
+        const phase = (v.walk || 0) / (fleeing ? 86 : 72);
+        const facing = v.travelAngle ?? v.ang, shift = A.shoulderShift(phase, speed);
+        A.draw(c, v.ch, speed > 2 ? (fleeing ? 'l_run' : 'l_walk') : 'l_stand',
+          speed > 2 ? Math.floor(phase * 8) % 8 : 0, facing, v.x, v.y, o);
+        const torso = fleeing ? 'u_panic' : 'u_idle';
+        A.draw(c, v.ch, torso, A.frame(v.ch, torso, tm), v.ang,
+          v.x - Math.sin(facing) * shift, v.y + Math.cos(facing) * shift, { alpha: v.a });
         continue;
       }
       if (v.mode === 'dance' && v.state === 'calm') { const f = Math.floor(tm * 9) % 6; A.draw(c, v.ch, 'l_dance', f, v.ang, v.x, v.y, o); A.draw(c, v.ch, 'u_dance', f, v.ang, v.x, v.y, { alpha: v.a }); continue; }

@@ -15,23 +15,73 @@
   HP.screenToWorld = (sx, sy) => ({ x: (sx - R.w / 2) / R.cam.zoom + R.cam.x, y: (sy - R.h / 2) / R.cam.zoom + R.cam.y });
   HP.worldToScreen = (x, y) => ({ x: (x - R.cam.x) * R.cam.zoom + R.w / 2, y: (y - R.cam.y) * R.cam.zoom + R.h / 2 });
   // ---------- static level art (floor canvas + wall canvas) ----------
-  const pat = {};
+  // Venue finishes are baked into the floor and wall layers alongside the textures.
+  const finishes = {
+    brass: { trim: '#b49a65', crown: '#665c49', face: '#39342d' },
+    steel: { trim: '#8fa2a5', crown: '#47545b', face: '#252e33' },
+    cobalt: { trim: '#668f9f', crown: '#495e66', face: '#283c42' },
+    timber: { trim: '#ab8064', crown: '#655448', face: '#382c28' },
+  };
+  const venues = { gala: 'brass', casino: 'brass', villa: 'brass', club: 'timber', tenement: 'timber', yacht: 'brass', hospital: 'cobalt', grid: 'cobalt' };
+  function stairwell(ctx, x, y, hatch) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = hatch ? '#525b5e' : '#555451'; ctx.fillRect(1, 1, T - 2, T - 2);
+    ctx.fillStyle = '#16191e'; ctx.fillRect(3, 3, T - 6, T - 6);
+    for (let i = 0; i < 5; i++) {
+      const row = 5 + i * 7, tone = 32 + i * 9;
+      ctx.fillStyle = 'rgb(' + tone + ',' + (tone + 3) + ',' + (tone + 6) + ')'; ctx.fillRect(7, row, T - 14, 5);
+      ctx.fillStyle = 'rgba(228,225,209,' + (.18 + i * .035) + ')'; ctx.fillRect(7, row + 4, T - 14, 1);
+    }
+    ctx.fillStyle = '#969b98'; ctx.fillRect(4, 7, 1.5, T - 16); ctx.fillRect(T - 6, 7, 1.5, T - 16);
+    ctx.restore();
+  }
+  function finishEdges(ctx, L, tx, ty, surface, finish) {
+    const soft = surface === 'carpet' || surface === 'felt';
+    const formal = soft || surface === 'wood' || surface === 'marble' || surface === 'teak';
+    if (!formal && surface !== 'lino' && surface !== 'tile') return;
+    const sides = [L.P(tx, ty - 1), L.P(tx + 1, ty), L.P(tx, ty + 1), L.P(tx - 1, ty)];
+    for (let i = 0; i < 4; i++) {
+      const q = sides[i];
+      if (!q.wall && !(formal && q.floor && q.floor !== surface && !q.door && !q.solid && !q.stairs && !q.plat && !q.steps)) continue;
+      ctx.save(); ctx.translate((tx + .5) * T, (ty + .5) * T); ctx.rotate(i * Math.PI / 2); ctx.translate(-T / 2, -T / 2);
+      ctx.fillStyle = soft ? 'rgba(26,15,19,.65)' : 'rgba(13,20,24,.42)'; ctx.fillRect(0, 0, T, formal ? 8 : 6);
+      ctx.globalAlpha = soft ? .68 : .58; ctx.fillStyle = finish.trim; ctx.fillRect(0, formal ? 7 : 5, T, 1.5);
+      if (soft) { ctx.fillRect(0, 11, T, 1); for (let k = 4; k < T; k += 8) ctx.fillRect(k, 3, 3, 1); }
+      ctx.restore();
+    }
+  }
+  function coverTop(ctx, x, y, texture, finish) {
+    ctx.fillStyle = texture; ctx.fillRect(x, y, T, T);
+    ctx.fillStyle = finish.face; ctx.globalAlpha = .72; ctx.fillRect(x, y, T, T); ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(5,9,12,.75)'; ctx.lineWidth = 2; ctx.strokeRect(x + 3, y + 3, T - 6, T - 6);
+    ctx.fillStyle = finish.trim; ctx.globalAlpha = .7; ctx.fillRect(x + 4, y + 4, T - 8, 1.5);
+    ctx.fillRect(x + 4, y + 5, 1, T - 10);
+    for (const dx of [6, T - 8]) for (const dy of [7, T - 9]) ctx.fillRect(x + dx, y + dy, 2, 2);
+    ctx.globalAlpha = 1;
+  }
   function pattern(ctx, name) { const im = HP.assets.img['t_' + name]; if (!im || !im.width) return '#222'; const p = ctx.createPattern(im, 'repeat'); const s = (T * 5) / im.width; if (p.setTransform) p.setTransform(new DOMMatrix().scale(s)); return p; }
   R.buildLevel = (L) => {
     const mk = () => { const k = document.createElement('canvas'); k.width = L.pw; k.height = L.ph; return k; };
     L.floorC = L.floorC || mk(); L.wallC = L.wallC || mk(); L.lowC = L.lowC || mk(); const f = L.floorC.getContext('2d'), w = L.wallC.getContext('2d'), lw = L.lowC.getContext('2d'); f.clearRect(0, 0, L.pw, L.ph); w.clearRect(0, 0, L.pw, L.ph); lw.clearRect(0, 0, L.pw, L.ph);
     const fl = {}; for (const n of ['wood', 'concrete', 'marble', 'carpet', 'roof', 'wall', 'asphalt', 'grass', 'tile', 'dance', 'hedge', 'water'].concat(HP.FLOORS || [])) fl[n] = pattern(f, n);
     const hs = (a, b, k) => { let h = (a * 374761393 + b * 668265263 + k * 2246822519 + L.idx * 97) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }; L.puddles = []; L.water = []; L.waylights = [];
+    const finish = finishes[venues[G.mission.id] || 'steel'];
     const propAt = new Set(); for (const p of L.props) for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) propAt.add((p.ty + y) * L.w + p.tx + x);
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
       const ch = L.get(tx, ty), p = HP.TILE[ch]; if (p.void) continue; const x = tx * T, y = ty * T;
       let floor = p.floor; if (!floor) { // floor under cover/glass: take a neighbour's
-        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const q = L.P(tx + dx, ty + dy); if (q.floor && !q.plat) { floor = q.floor; break; } } floor = floor || 'concrete'; }
+        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const q = L.P(tx + dx, ty + dy); if (q.floor && !q.plat) { floor = q.floor; break; } }
+        if (!floor && propAt.has(ty * L.w + tx)) {
+          for (let reach = 2; reach <= 4 && !floor; reach++) for (const [dx, dy] of [[0, reach], [0, -reach], [-reach, 0], [reach, 0]]) {
+            const q = L.P(tx + dx, ty + dy); if (q.floor && !q.plat) { floor = q.floor; break; }
+          }
+        }
+        floor = floor || 'concrete'; }
       if (p.water) { f.fillStyle = fl.water; f.fillRect(x, y, T, T); f.fillStyle = 'rgba(190,200,205,.5)'; if (!L.P(tx, ty - 1).water) f.fillRect(x, y, T, 5); if (!L.P(tx, ty + 1).water) f.fillRect(x, y + T - 5, T, 5); if (!L.P(tx - 1, ty).water) f.fillRect(x, y, 5, T); if (!L.P(tx + 1, ty).water) f.fillRect(x + T - 5, y, 5, T); L.water.push(x, y); continue; }
       if (p.hedge) floor = 'grass';
-      if (!p.wall) { f.fillStyle = fl[floor]; f.fillRect(x, y, T, T); if (p.outside && floor !== 'grass') { f.fillStyle = 'rgba(20,34,52,.28)'; f.fillRect(x, y, T, T); } }
+      if (!p.wall || propAt.has(ty * L.w + tx)) { f.fillStyle = fl[floor]; f.fillRect(x, y, T, T); if (p.outside && floor !== 'grass') { f.fillStyle = 'rgba(20,34,52,.28)'; f.fillRect(x, y, T, T); } }
       if (p.plat || p.steps) { f.fillStyle = 'rgba(255,240,210,.07)'; f.fillRect(x, y, T, T); if (p.steps) { f.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 1; i < 4; i++) f.fillRect(x, y + i * T / 4 - 1, T, 2); } }
-      if (p.stairs) { f.fillStyle = '#0b0c0f'; f.fillRect(x + 3, y + 3, T - 6, T - 6); f.fillStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 5; i++) f.fillRect(x + 6, y + 6 + i * 8, T - 12, 3); }
+      if (p.stairs) stairwell(f, x, y, p.outside);
       if (p.stairs || p.exfil || p.elevator) {
         // A little battery-backed fitting and non-slip edge mark the threshold even during a blackout.
         const sx = x + 9, sy = y + T - 7;
@@ -51,6 +101,17 @@
       if (hard && p.outside && G.mission.rain && r2 < .085) { const px = x + T / 2 + (r1 - .15) * 60, py = y + T / 2, rw = 20 + r3 * 300 % 26, rh = rw * (.45 + r1); f.fillStyle = 'rgba(4,8,14,.5)'; f.beginPath(); f.ellipse(px, py, rw, rh, r3 * 6, 0, 7); f.fill(); f.strokeStyle = 'rgba(150,180,215,.13)'; f.lineWidth = 1.2; f.beginPath(); f.ellipse(px, py, rw - 1, rh - 1, r3 * 6, 3.4, 5.4); f.stroke(); L.puddles.push({ x: px, y: py, rw, rh, a: r3 * 6 }); }
       if (hard && p.outside && r1 > .988) { f.fillStyle = '#0a0b0d'; f.beginPath(); f.arc(x + T / 2, y + T / 2, 13, 0, 7); f.fill(); f.strokeStyle = 'rgba(120,125,135,.5)'; f.lineWidth = 1.5; f.stroke(); f.strokeStyle = 'rgba(120,125,135,.3)'; for (let i = -2; i <= 2; i++) { f.beginPath(); f.moveTo(x + T / 2 + i * 5, y + T / 2 - 10); f.lineTo(x + T / 2 + i * 5, y + T / 2 + 10); f.stroke(); } }
       if (p.outside && r3 > .8) { f.fillStyle = fk === 'grass' ? 'rgba(120,150,80,.3)' : 'rgba(150,140,120,.22)'; for (let i = 0; i < 3; i++) f.fillRect(x + hs(tx, ty, 20 + i) * T, y + hs(tx, ty, 30 + i) * T, 2, 1.4); }
+      if (!p.door && !p.plat && !p.steps) finishEdges(f, L, tx, ty, fk, finish);
+      // Access plate seams and concrete expansion cuts repeat at construction scale.
+      if (fk === 'metal' || (fk === 'concrete' && !p.door && !p.exfil)) {
+        const plate = fk === 'metal', spacing = plate ? 2 : 4;
+        f.fillStyle = plate ? 'rgba(8,16,20,.55)' : 'rgba(14,17,18,.23)';
+        if (tx % spacing === 0) f.fillRect(x, y, 1.5, T);
+        if (ty % spacing === 0) f.fillRect(x, y, T, 1.5);
+        if (plate && tx % spacing === 0 && ty % spacing === 0) {
+          f.fillStyle = '#828783'; f.fillRect(x + 4, y + 4, 2, 2); f.fillStyle = '#272d30'; f.fillRect(x + 4, y + 5, 2, 1);
+        }
+      }
       if (p.door) { const horiz = !L.walkable(tx - 1, ty) || !L.walkable(tx + 1, ty); f.fillStyle = 'rgba(190,180,150,.2)'; if (horiz) f.fillRect(x, y + T / 2 - 9, T, 18); else f.fillRect(x + T / 2 - 9, y, 18, T);
         for (const [dx, dy] of horiz ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]) { const q = L.P(tx + dx, ty + dy); if (!q.floor || !(q.floor === 'concrete' || q.floor === 'asphalt')) continue; f.save(); f.beginPath(); f.rect((tx + dx) * T + (dx > 0 ? 0 : dx < 0 ? T - 10 : 0), (ty + dy) * T + (dy > 0 ? 0 : dy < 0 ? T - 10 : 0), dx ? 10 : T, dy ? 10 : T); f.clip(); f.strokeStyle = 'rgba(225,185,60,.36)'; f.lineWidth = 5; for (let i = -T; i < T * 2; i += 14) { f.beginPath(); f.moveTo((tx + dx) * T + i, (ty + dy) * T); f.lineTo((tx + dx) * T + i + T, (ty + dy) * T + T); f.stroke(); } f.restore(); } }
     }
@@ -59,7 +120,7 @@
     if (en) { ex = ex / en * T; ey = ey / en * T; f.strokeStyle = 'rgba(255,170,70,.55)'; f.lineWidth = 5; f.beginPath(); f.arc(ex, ey, T * 2.2, 0, 7); f.stroke(); f.lineWidth = 9; f.beginPath(); f.moveTo(ex - 30, ey - 44); f.lineTo(ex - 30, ey + 44); f.moveTo(ex + 30, ey - 44); f.lineTo(ex + 30, ey + 44); f.moveTo(ex - 30, ey); f.lineTo(ex + 30, ey); f.stroke(); }
     // contact shadows: darken floor next to anything tall (ambient occlusion)
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
-      const p = L.P(tx, ty); if (!(p.wall || p.low || p.glass || p.plat || p.hedge)) continue; const x = tx * T, y = ty * T; const hgt = p.wall || p.hedge ? 26 : p.plat ? 12 : 14;
+      const p = L.P(tx, ty); if (!(p.wall || p.low || p.glass || p.plat || p.hedge) || propAt.has(ty * L.w + tx)) continue; const x = tx * T, y = ty * T; const hgt = p.wall || p.hedge ? 26 : p.plat ? 12 : 14;
       const sh = (dx, dy, x0, y0, x1, y1) => { const q = L.P(tx + dx, ty + dy); if (q.wall || q.void || q.water || (p.hedge && q.hedge) || (p.plat && q.plat) || (p.low && q.low)) return; const g = f.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(0,0,0,${p.wall || p.hedge ? .6 : .45})`); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.fillRect(Math.min(x0, x1), Math.min(y0, y1), dx ? hgt : T, dy ? hgt : T); };
       sh(0, 1, x, y + T, x, y + T + hgt); sh(1, 0, x + T, y, x + T + hgt, y); sh(0, -1, x, y, x, y - hgt * .5); sh(-1, 0, x, y, x - hgt * .5, y);
     }
@@ -74,7 +135,7 @@
     for (const d of G.decor) if (d[0] === L.idx) { const m = HP.manifest['p_' + d[1]]; if (m) drawProp(f, d[1], d[2] * T, d[3] * T, m.w * .42, m.h * .42, 0); }
     // generic low cover blocks (no prop art)
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
-      const p = L.P(tx, ty), x = tx * T, y = ty * T; if (p.low && !p.anchor && !p.broken && !propAt.has(ty * L.w + tx)) { lw.fillStyle = fl.wall; lw.fillRect(x, y, T, T); lw.fillStyle = 'rgba(0,0,0,.25)'; lw.fillRect(x, y, T, T); lw.strokeStyle = 'rgba(255,255,255,.1)'; lw.lineWidth = 2; lw.strokeRect(x + 2, y + 2, T - 4, T - 4); }
+      const p = L.P(tx, ty), x = tx * T, y = ty * T; if (p.low && !p.anchor && !p.broken && !propAt.has(ty * L.w + tx)) { coverTop(lw, x, y, fl.wall, finish); }
       if (p.anchor) { lw.fillStyle = fl.wall; lw.fillRect(x, y, T, T); lw.fillStyle = 'rgba(0,0,0,.25)'; lw.fillRect(x, y, T, T); drawProp(lw, 'anchor', x + T / 2, y + T / 2, T * 1.3, T * .8, 0); }
     }
     for (const p of L.props) drawProp(p.key.indexOf('container') === 0 ? w : lw, p.key, (p.tx + p.w / 2) * T, (p.ty + p.h / 2) * T, p.w * T, p.h * T, p.rot);
@@ -83,7 +144,11 @@
       const p = L.P(tx, ty), x = tx * T, y = ty * T;
       if (p.hedge) { w.fillStyle = fl.hedge; w.fillRect(x, y, T, T); w.fillStyle = 'rgba(160,220,140,.08)'; if (!L.P(tx, ty - 1).hedge) w.fillRect(x, y, T, 4); if (!L.P(tx - 1, ty).hedge) w.fillRect(x, y, 4, T); w.fillStyle = 'rgba(0,0,0,.45)'; if (!L.P(tx, ty + 1).hedge) w.fillRect(x, y + T - 5, T, 5); if (!L.P(tx + 1, ty).hedge) w.fillRect(x + T - 5, y, 5, T); }
       if (p.wall && !propAt.has(ty * L.w + tx)) { w.fillStyle = fl.wall; w.fillRect(x, y, T, T); w.fillStyle = `rgba(0,0,0,${.36 + hs(tx, ty, 5) * .14})`; w.fillRect(x, y, T, T); w.fillStyle = 'rgba(0,0,0,.3)'; if (hs(tx, ty, 6) < .5) w.fillRect(x, y + T - 1, T, 1); else w.fillRect(x + T - 1, y, 1, T);
-        w.fillStyle = 'rgba(255,255,255,.07)'; if (!L.P(tx, ty - 1).wall) w.fillRect(x, y, T, 3); if (!L.P(tx - 1, ty).wall) w.fillRect(x, y, 3, T); w.fillStyle = 'rgba(0,0,0,.55)'; if (!L.P(tx, ty + 1).wall) w.fillRect(x, y + T - 4, T, 4); if (!L.P(tx + 1, ty).wall) w.fillRect(x + T - 4, y, 4, T); }
+        // A continuous fascia makes exposed wall faces read above nearby cover.
+        w.fillStyle = finish.crown;
+        if (!L.P(tx, ty - 1).wall) w.fillRect(x, y, T, 7); if (!L.P(tx - 1, ty).wall) w.fillRect(x, y, 6, T);
+        if (!L.P(tx, ty + 1).wall) w.fillRect(x, y + T - 7, T, 7); if (!L.P(tx + 1, ty).wall) w.fillRect(x + T - 6, y, 6, T);
+        w.fillStyle = 'rgba(232,226,206,.23)'; if (!L.P(tx, ty - 1).wall) w.fillRect(x, y, T, 3); if (!L.P(tx - 1, ty).wall) w.fillRect(x, y, 3, T); w.fillStyle = 'rgba(0,0,0,.55)'; if (!L.P(tx, ty + 1).wall) w.fillRect(x, y + T - 4, T, 4); if (!L.P(tx + 1, ty).wall) w.fillRect(x + T - 4, y, 4, T); }
       if (p.glass || p.broken) {
         const horiz = L.P(tx - 1, ty).glass || L.P(tx + 1, ty).glass || L.P(tx - 1, ty).wall || L.P(tx + 1, ty).wall || L.P(tx - 1, ty).broken || L.P(tx + 1, ty).broken || L.P(tx - 1, ty).door || L.P(tx + 1, ty).door;
         f.fillStyle = '#0c0e12'; if (horiz) f.fillRect(x, y + T / 2 - 5, T, 10); else f.fillRect(x + T / 2 - 5, y, 10, T);
@@ -147,6 +212,17 @@
     // 3. floor + decals
     const sx = Math.max(0, vx0), sy = Math.max(0, vy0), sw = Math.min(L.pw, vx1) - sx, sh = Math.min(L.ph, vy1) - sy;
     if (sw > 0 && sh > 0) { c.drawImage(L.floorC, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(G.decals[p.level].c, sx, sy, sw, sh, sx, sy, sw, sh); }
+    // The small caged diffuser gives a shootable lamp a physical target and leaves a socket after it breaks.
+    for (const lamp of L.lights) {
+      if (!lamp.breakable || !onS(lamp.x, lamp.y, 15)) continue;
+      c.save(); c.translate(lamp.x, lamp.y);
+      c.fillStyle = '#151b1f'; c.fillRect(-11, -5, 22, 10);
+      c.fillStyle = '#687076'; c.fillRect(-10, -5, 20, 1);
+      c.fillStyle = lamp.on ? lamp.color : '#32393a'; c.fillRect(-8, -3, 16, 5);
+      c.fillStyle = '#3e4548'; c.fillRect(-5, -4, 1.5, 8); c.fillRect(4, -4, 1.5, 8);
+      if (lamp.broken) { c.fillStyle = '#101315'; c.fillRect(-2, -3, 5, 2); c.fillRect(0, -1, 5, 3); }
+      c.restore();
+    }
     // doors (sliding)
     for (const [i, d] of L.doors) { const tx = i % L.w, ty = (i / L.w) | 0, x = tx * T, y = ty * T; const horiz = !L.walkable(tx - 1, ty) || !L.walkable(tx + 1, ty); const o = HP.ease.inOut(d.open) * (T - 6); const glass = L.P(tx - 1, ty).glass || L.P(tx + 1, ty).glass || L.P(tx, ty - 1).glass || L.P(tx, ty + 1).glass; c.fillStyle = glass ? 'rgba(130,180,215,.45)' : '#3b2e24'; if (horiz) c.fillRect(x - o, y + T / 2 - 4, T, 8); else c.fillRect(x + T / 2 - 4, y - o, 8, T); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; if (horiz) c.strokeRect(x - o, y + T / 2 - 4, T, 8); else c.strokeRect(x + T / 2 - 4, y - o, 8, T); }
     // 4. ground layer: rings, objective, pickups, ropes, particles
@@ -212,7 +288,18 @@
     lc.setTransform(lz, 0, 0, lz, lox, loy); lc.imageSmoothingEnabled = true; lc.drawImage(L.lightC, 0, 0, L.pw, L.ph);
     lc.globalCompositeOperation = 'lighten'; lc.fillStyle = '#191d27'; lc.fillRect(0, 0, L.pw, L.ph);   // dark-adapted eyes: black is never quite black, but nothing glows
     lc.globalCompositeOperation = 'lighter';
-    for (const l of L.lights) if (l.on && l.flicker && onS(l.x, l.y, l.r)) { const fl = Math.sin(R.t * 31 + l.x) * Math.sin(R.t * 7.3) > .55 ? -.5 : .0; if (fl) { lc.globalCompositeOperation = 'source-over'; lc.fillStyle = `rgba(0,0,0,${-fl * .5})`; lc.beginPath(); lc.arc(l.x, l.y, l.r * .9, 0, 7); lc.fill(); lc.globalCompositeOperation = 'lighter'; } }
+    for (const l of L.lights) {
+      if (!l.on || !l.flicker || !l.poly || !onS(l.x, l.y, l.r) || Math.sin(R.t * 31 + l.x) * Math.sin(R.t * 7.3) <= .55) continue;
+      // Follow the lamp's baked visibility polygon, including closed doors.
+      lc.save(); lc.globalCompositeOperation = 'source-over'; lc.beginPath();
+      for (let i = 0; i < l.poly.length; i += 2) {
+        const x = l.x + l.poly[i], y = l.y + l.poly[i + 1]; if (i) lc.lineTo(x, y); else lc.moveTo(x, y);
+      }
+      lc.closePath();
+      const falloff = lc.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+      falloff.addColorStop(0, 'rgba(0,0,0,.29)'); falloff.addColorStop(1, 'rgba(0,0,0,0)');
+      lc.fillStyle = falloff; lc.fill(); lc.restore();
+    }
     // club lighting rides the beat: each rig throbs on its own count, clipped to what it can actually reach
     for (const l of L.lights) { if (!l.on || !l.beat || !l.poly || !onS(l.x, l.y, l.r)) continue; const k = Math.pow(Math.max(0, Math.sin(R.t * 6.6 + l.beat * 2.1)), 4); if (k < .03) continue; lc.save(); lc.beginPath(); for (let i = 0; i < l.poly.length; i += 2) { const x = l.x + l.poly[i], y = l.y + l.poly[i + 1]; i ? lc.lineTo(x, y) : lc.moveTo(x, y); } lc.closePath(); lc.clip(); const g = lc.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); g.addColorStop(0, HP.hexA(l.color, .5 * k)); g.addColorStop(1, HP.hexA(l.color, 0)); lc.fillStyle = g; lc.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); lc.restore(); }
     // enemy flashlights (shadow-casting cones)

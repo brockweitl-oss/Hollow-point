@@ -200,7 +200,9 @@
     const x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02, a = this.ang, sp = an.groundSpeed || 0, moving = sp > 2, run = moving && an.runGait && !!A.get(CH, 'l_run');
     let lk = moving ? (run ? 'l_run' : 'l_walk') : 'l_stand', la = a, lf = 0; if (moving) { const q = A.legs(a, this.moveAng, an.gait || 0, 8); la = q.ang; lf = q.f; }
     const uf = A.frame(CH, 'u_low', G.time), sh = [5, 7, this.noSh ? 0 : .42], o = { sq: an.sq.x, flash: an.hurt > 0 ? .3 : 0 };
-    A.draw(c, CH, lk, lf, la, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, 'u_low', uf, a, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, lk, lf, la, x, y, o); A.draw(c, CH, 'u_low', uf, a, x, y, o);
+    const shift = moving ? A.shoulderShift(an.gait || 0, sp) : 0;
+    const bx = x - Math.sin(la) * shift, by = y + Math.cos(la) * shift;
+    A.draw(c, CH, lk, lf, la, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, 'u_low', uf, a, bx, by, { shadow: sh, shadowOnly: true }); A.draw(c, CH, lk, lf, la, x, y, o); A.draw(c, CH, 'u_low', uf, a, bx, by, o);
   };
 
   // ---------------- world tick ----------------

@@ -32,6 +32,12 @@ module.exports = async (page) => {
           }
         }
       }
+      // A layered scene can fade a model again. Nested opacity must affect the sprite and its shadow.
+      ctx.clearRect(0,0,128,128); ctx.save(); ctx.globalAlpha = .4;
+      A.draw(ctx,'hero','l_stand',0,0,64,64,{alpha:.5}); ctx.restore();
+      const rgba = ctx.getImageData(0,0,128,128).data;
+      let peak = 0; for (let i=3;i<rgba.length;i+=4) peak = Math.max(peak,rgba[i]);
+      if (peak < 49 || peak > 52) throw Error('Nested character opacity: '+peak);
       return [enemies.length,count];
     });
     console.log(mission + ': checked ' + result[1] + ' rendered poses across ' + result[0] + ' enemy types');

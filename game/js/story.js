@@ -25,10 +25,13 @@
   const GENERIC = { alarm: '@alarm', combat: '@combat', low: '@low', obj: '@obj', exfil: '@exfil' };
 
   // ------------------------------------------------------------------ art: crops of the concept paintings  [image, focus x, focus y, zoom]
-  const IMG = { c_keyart: [1280, 853, 1.25], c_hero: [1280, 853, .8], c_enemies: [1280, 853, .85], c_tower: [1280, 853, 1], c_docks: [1280, 720, 1.6], b_city: [1024, 1024, 1.3] };
+  const IMG = { c_gala: [1440, 810], c_grid: [1440, 810], c_tenement: [1440, 810], c_keyart: [1280, 853, 1.25], c_hero: [1280, 853, .8], c_enemies: [1280, 853, .85], c_tower: [1280, 853, 1], c_docks: [1280, 720, 1.6], b_city: [1024, 1024, 1.3] };
   // treatments: the paintings are dark, so each is lifted before the ink goes on   [grayscale, brightness, contrast]
   const FX = { full: [0, 1.2, 1.12], ink: [1, 2, 1.5], red: [1, 2.3, 1.45], amber: [1, 2.1, 1.4], cold: [1, 2.2, 1.4], green: [1, 2.1, 1.4] };
   const ART = {
+    gala_hall: ['c_gala', .52, .55, 1], gala_globe: ['c_gala', .94, .54, 1.8], gala_gallery: ['c_gala', .42, .23, 1.45],
+    grid_gate: ['c_grid', .91, .52, 1.1], grid_aisle: ['c_grid', .62, .5, 1.45], grid_bench: ['c_grid', .43, .62, 1.7],
+    ten_court: ['c_tenement', .53, .58, 1], ten_window: ['c_tenement', .66, .41, 1.75], ten_stairs: ['c_tenement', .84, .72, 1.5],
     k_face: ['c_keyart', .367, .15, 3], k_hero: ['c_keyart', .28, .5, 1.25], k_glass: ['c_keyart', .79, .47, 1.9], k_gun: ['c_keyart', .06, .76, 2.8], k_city: ['c_keyart', .13, .2, 2.4], k_ledge: ['c_keyart', .5, .86, 2],
     h_front: ['c_hero', .14, .24, 1.5], h_face: ['c_hero', .145, .09, 4.2], h_side: ['c_hero', .365, .1, 3.8], h_back: ['c_hero', .6, .24, 1.5], h_top: ['c_hero', .865, .47, 2.4],
     e_suit: ['c_enemies', .095, .22, 1.8], e_suitface: ['c_enemies', .098, .14, 4.2], e_rifle: ['c_enemies', .27, .24, 1.8], e_heavy: ['c_enemies', .465, .22, 1.7], e_hood: ['c_enemies', .68, .21, 3.2], e_dog: ['c_enemies', .755, .56, 3], e_shield: ['c_enemies', .9, .24, 1.7], e_line: ['c_enemies', .5, .27, 1],
@@ -200,7 +203,7 @@
 
   // ------------------------------------------------------------------ reading a mission's own story field
   // panel: 'narration' | ['WHO', 'line'] | { cap|caption|text, who, say|line, a|art (crop name) | img + x,y,z, fx, vo, lb }
-  const SCEN = { c_docks: ['d_wide', 'd_tower', 'd_ship', 'd_water', 'd_door'], c_tower: ['t_corr', 't_glass', 't_living', 't_paint', 't_pad'], x: ['c_down', 'k_glass', 'c_edge', 'k_city', 'c_street'] }, SFX = ['cold', 'ink', 'red', 'cold', 'ink', 'amber'], HERO = [['k_face', 'ink'], ['h_side', 'cold'], ['k_hero', 'ink'], ['h_back', 'cold']];
+  const SCEN = { c_gala: ['gala_hall','gala_globe','gala_gallery'], c_grid: ['grid_gate','grid_aisle','grid_bench'], c_tenement: ['ten_court','ten_window','ten_stairs'], c_docks: ['d_wide', 'd_tower', 'd_ship', 'd_water', 'd_door'], c_tower: ['t_corr', 't_glass', 't_living', 't_paint', 't_pad'], x: ['c_down', 'k_glass', 'c_edge', 'k_city', 'c_street'] }, SFX = ['cold', 'ink', 'red', 'cold', 'ink', 'amber'], HERO = [['k_face', 'ink'], ['h_side', 'cold'], ['k_hero', 'ink'], ['h_back', 'cold']];
   function normScene(s, title, hint) {
     if (!s) return null; const arr = Array.isArray(s) ? s : s.panels; if (!arr || !arr.length) return null;
     const scen = SCEN[hint] || SCEN.x; let seed = 0; for (const ch of String(title)) seed += ch.charCodeAt(0); let jn = 0, hn = 0, sn = seed;
@@ -257,6 +260,17 @@
   .cs-say::before{content:"";position:absolute;left:14px;top:-7px;border:6px solid transparent;border-bottom-color:#ffcf70;border-top:0}.cs-say.vane::before{border-bottom-color:#ff5a50}
   #cs-hint{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(3px,env(safe-area-inset-bottom));font-size:8px;letter-spacing:.3em;color:#8d97a3;pointer-events:none;animation:cs-bl 1.6s ease-in-out infinite;z-index:4;text-shadow:0 0 4px #000}
   @keyframes cs-bl{50%{opacity:.25}}
+  @media(orientation:portrait){
+    #cs-page{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scroll-padding:2px}
+    #cs-page .cs-p{flex:0 0 clamp(230px,42vh,420px);width:100%}
+    #cs-page .cs-p.wait{visibility:hidden}
+    #cs-page .cs-say{font-size:13px;line-height:1.4}
+    #cs-page .cs-cap{font-size:11px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .cs-a,.cs-p:nth-child(even) .cs-a,#cs-hint{animation:none}
+    .cs-p{transition:none;transform:none}
+  }
   .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:7px}.st-h{font-size:10px;letter-spacing:.3em;font-weight:800;color:#ffcf70;margin:12px 0 5px}
   .st-grid .sf-card{min-height:52px}.st-grid .sf-card i{font-style:normal;color:#58ff86;font-size:9.5px;letter-spacing:.16em}
   `));
@@ -296,6 +310,7 @@
   function reveal() {
     const s = CS.q[CS.si], pg = $('cs-page'); CS.pi++; const pe = pg.children[CS.pi], P = s.panels[CS.pi]; if (!pe) return;
     pe.classList.remove('wait'); void pe.offsetWidth; pe.classList.add('on'); CS.tRev = performance.now();
+    if (matchMedia('(orientation:portrait)').matches) pe.scrollIntoView({ block: 'nearest' });
     const total = CS.q.reduce((a, q) => a + Math.min(6, q.panels.length), 0), at = CS.q.slice(0, CS.si).reduce((a, q) => a + Math.min(6, q.panels.length), 0) + CS.pi + 1; $('cs-n').textContent = at + ' / ' + total;
     try { AU.init(); if (P.vo) AU.play(VO[P.vo] ? voId(P.vo) : P.vo, null, null, 1); else AU.play('ui', null, null, .35, .7); } catch (e) { }
   }

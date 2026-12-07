@@ -154,7 +154,7 @@
   const FLOOD = [[[17, 13.6]], [[36, 15.5]]], FLOOD_T = 8;                                                        // roof floods: west bank, east bank
 
   HP.missions.grid = {
-    id: 'grid', name: 'COLD ROW', act: 'SIDE CONTRACT', type: 'INFILTRATION', par: 600, art: 'c_tower', noSeal: true, maxAlarms: 1, reserve: 2,
+    id: 'grid', name: 'COLD ROW', act: 'SIDE CONTRACT', type: 'INFILTRATION', par: 600, art: 'c_grid', noSeal: true, maxAlarms: 1, reserve: 2,
     alarmFail: 'Second alarm. Halden Vault wiped the cage and called it in. Contract void.',
     brief: 'Halden Vault keeps other people\'s secrets on the second floor of a concrete box by the ring road. The client wants a tap on one cabinet: rack C-14, inside the secure cage. The cage opens to an access token and the token lives in the Network Operations Room. Twelve men on the night shift, cameras, and aisle lights that walk the hall on a timer. One alarm locks the cage for ninety seconds and brings the response team up stair B. A second alarm and the contract is void. Out over the roof, or out through the loading bay.',
     intro: 'Halden Vault, Ring Road East. 02:40 AM. Rain.',

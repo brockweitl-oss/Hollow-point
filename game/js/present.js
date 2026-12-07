@@ -136,6 +136,32 @@
   #br-obj li:not(.bonus)+li.bonus{margin-top:7px;padding-top:9px;border-top:1px solid var(--pz-line)}
   #br-obj li:not(.bonus)+li.bonus::before{top:14px}
   @media (max-width:640px){#scr-brief.on{grid-template-columns:minmax(0,1fr);grid-template-rows:none}#scr-brief>*{grid-row:auto!important;grid-column:1!important}}
+  /* Compose the original key art around the title and keep the face in frame. */
+  #scr-title .bg{background-image:none;background-color:#080d11;overflow:hidden}
+  #scr-title .bg::before{content:"";position:absolute;inset:0;background:url(assets/img/c_keyart.jpg) center 12% / cover no-repeat;transform:scaleX(-1)}
+  #scr-title .bg::after{background:linear-gradient(90deg,rgba(5,9,13,.94),rgba(6,10,13,.78) 33%,rgba(7,10,12,.12) 66%),linear-gradient(0deg,rgba(2,5,8,.7),transparent 35%)}
+  #scr-title h1{font-size:clamp(50px,16vh,120px);letter-spacing:.035em;line-height:.85}
+  #scr-title h1 span{letter-spacing:.28em;color:#b9c6be}
+  #scr-title .small{color:#aab7c3}
+  [data-train].sf-card{padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid #344553;border-top:2px solid #658997;background:linear-gradient(145deg,#19252d,#0b1117 68%)}
+  [data-train].sf-card b{color:#edf0ec;letter-spacing:.035em}
+  [data-train].sf-card em{font:normal 12px/1.45 system-ui,sans-serif;color:#bac7d1;letter-spacing:0;text-transform:none}
+  [data-train].sf-card i{margin-top:auto}
+  [data-train="range"].sf-card{border-top-color:#bb935c}
+  @media(max-width:640px){
+    #scr-title{justify-content:flex-end}
+    #scr-title h1{font-size:clamp(48px,16vw,84px)}
+    #scr-title>.kicker{margin-top:auto}
+    #scr-title>:last-child{margin-bottom:3vh}
+    #scr-title .bg::before{background-position:40% top}
+    #scr-title .bg::after{background:linear-gradient(0deg,#070c10 0%,rgba(5,9,13,.91) 31%,rgba(6,10,14,.65) 54%,transparent 84%)}
+    #scr-brief.on{display:flex;align-items:stretch;justify-content:flex-start;gap:6px;overflow-y:auto;touch-action:pan-y}
+    #scr-brief .bg{position:fixed}
+    #scr-brief>:not(.bg){flex:none}
+    #scr-brief #br-obj{order:2;align-self:stretch;max-height:none;overflow:visible;margin-top:6px}
+    #scr-brief .row{margin-top:4px}
+    #scr-brief .keys{max-width:100%}
+  }
   /* pause and debrief */
   #scr-pause,#scr-result{background:radial-gradient(ellipse at 50% 45%,rgba(3,5,8,.74),rgba(3,5,8,.95))}
   #scr-pause .kicker,#scr-result .kicker{justify-content:center}

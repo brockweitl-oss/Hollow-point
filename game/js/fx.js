@@ -27,6 +27,7 @@
     timeScale: 1, slowT: 0, slowTarget: 1, hitstop: 0,
     zoomPunch: 0, vignette: 0, flash: 0, chroma: 0,
   };
+  let shakeClock = 0;
   F.addShake = (a) => { F.shake = Math.min(18, F.shake + a); };
   F.slowmo = (scale, dur) => { F.slowTarget = Math.min(F.slowTarget, scale); F.slowT = Math.max(F.slowT, dur); };
   F.stop = (t) => { F.hitstop = Math.max(F.hitstop, t); };
@@ -36,9 +37,14 @@
   // layers: 0 ground (under actors)  1 air (over actors)  2 glow (additive, also lights the scene)
   const MAXP = 900;
   F.p = (o) => {
-    if (F.parts.length > MAXP) F.parts.splice(0, 40);
+    if (F.parts.length >= MAXP) F.parts.splice(0, 40);
     o.life = o.life || .5; o.t = 0; o.vx = o.vx || 0; o.vy = o.vy || 0; o.drag = o.drag == null ? 2 : o.drag;
     o.size = o.size || 3; o.layer = o.layer == null ? 1 : o.layer; o.z = o.z || 0; o.vz = o.vz || 0; o.rot = o.rot || 0; o.vr = o.vr || 0;
+    if (o.kind === 'smoke') {
+      // Stable per-puff orientation; drawing the light and colour passes never advances it.
+      o.rot = (o.x * .17 + o.y * .23 + o.vx * .11) % HP.TAU;
+      o.vr = .55 * Math.sin(o.rot);
+    }
     F.parts.push(o); return o;
   };
   const burst = (n, fn) => { for (let i = 0; i < n; i++) fn(i); };
@@ -66,9 +72,9 @@
     const back = ang + Math.PI;
     F.p({ x, y, life: .07, size: 22, color: kind === 'glass' ? '190,230,255' : '255,210,150', layer: 2, kind: 'glow', level });
     const col = kind === 'wood' ? '150,110,70' : kind === 'glass' ? '200,235,255' : '200,200,205';
-    burst(kind === 'glass' ? 12 : 6, () => { const a = back + HP.rand(-.9, .9), s = HP.rand(60, 320); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.2, .55), size: HP.rand(1, 2.6), color: col, layer: 1, kind: 'chip', level, z: 6, vz: HP.rand(40, 140), drag: 2.5 }); });
-    burst(3, () => { const a = back + HP.rand(-.6, .6), s = HP.rand(10, 50); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.4, .8), size: HP.rand(4, 8), color: '140,140,150', layer: 1, kind: 'smoke', level, grow: 18, alpha: .22 }); });
-    if (kind !== 'glass') burst(3, () => { const a = back + HP.rand(-.5, .5), s = HP.rand(200, 500); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.08, .2), size: 1.5, color: '255,200,120', layer: 2, kind: 'spark', level, drag: 5 }); });
+    burst(kind === 'glass' ? 12 : 6, () => { const a = back + HP.rand(-.9, .9), s = HP.rand(60, 320); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.2, .55), size: HP.rand(1, 2.6), color: col, layer: 1, kind: kind === 'glass' ? 'shard' : 'chip', material: kind, level, z: 6, vz: HP.rand(40, 140), rot: a, vr: s * .07, drag: 2.5 }); });
+    burst(3, () => { const a = back + HP.rand(-.6, .6), s = HP.rand(10, 50); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.4, .8), size: HP.rand(4, 8), color: kind === 'wood' ? '168,139,102' : '140,140,150', layer: 1, kind: 'smoke', level, grow: 18, alpha: .22 }); });
+    if (kind !== 'glass' && kind !== 'wood') burst(3, () => { const a = back + HP.rand(-.5, .5), s = HP.rand(200, 500); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.08, .2), size: 1.5, color: '255,200,120', layer: 2, kind: 'spark', level, drag: 5 }); });
     HP.decal(level, d => { d.fillStyle = 'rgba(8,8,10,.55)'; d.beginPath(); d.arc(x, y, HP.rand(1.5, 3), 0, 7); d.fill(); });
   };
   F.blood = (x, y, ang, level, amt) => {
@@ -102,7 +108,12 @@
     if (F.slowT > 0) { F.slowT -= rdt; F.timeScale = HP.lerp(F.timeScale, F.slowTarget, Math.min(1, rdt * 14)); }
     else { F.slowTarget = 1; F.timeScale = HP.lerp(F.timeScale, 1, Math.min(1, rdt * 5)); }
     F.shake *= Math.pow(.0015, rdt); if (F.shake < .05) F.shake = 0;
-    F.shakeX = (Math.random() - .5) * F.shake * 2; F.shakeY = (Math.random() - .5) * F.shake * 2;
+    if (F.shake) {
+      // A continuous camera impulse also samples smoothly on high-refresh displays.
+      shakeClock += rdt;
+      F.shakeX = F.shake * (.63 * Math.sin(shakeClock * 72) + .37 * Math.sin(shakeClock * 113));
+      F.shakeY = F.shake * (.62 * Math.cos(shakeClock * 69) + .38 * Math.sin(shakeClock * 107));
+    } else { F.shakeX = F.shakeY = shakeClock = 0; }
     F.kick.x *= Math.pow(.0005, rdt); F.kick.y *= Math.pow(.0005, rdt);
     F.zoomPunch *= Math.pow(.01, rdt); F.flash *= Math.pow(.002, rdt); F.chroma *= Math.pow(.02, rdt);
     for (let i = F.parts.length - 1; i >= 0; i--) {
@@ -129,25 +140,102 @@
   const gunShape = (d, n, al) => { d.fillStyle = `rgba(52,54,60,${al})`; d.fillRect(-n / 2, -1.6, n, 3.2); d.fillRect(-n / 2 + 1, 0, 3, 5); d.fillStyle = `rgba(120,124,134,${al * .8})`; d.fillRect(-n / 2 + 2, -1.6, n - 4, 1); if (n > 12) { d.fillStyle = `rgba(30,31,35,${al})`; d.fillRect(n / 2, -.8, 4, 1.6); } };
   F.sparks = (x, y, ang, level, n) => { F.p({ x, y, life: .06, size: 14, color: '255,225,170', layer: 2, kind: 'glow', level, pass: 'E' }); burst(n || 5, () => { const a = ang + HP.rand(-.8, .8), s = HP.rand(160, 460); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.08, .2), size: 1.4, color: '255,214,140', layer: 2, kind: 'spark', level, drag: 5, pass: 'E' }); }); };
   F.dropGun = (x, y, ang, level, long) => { const a = ang + HP.rand(-.9, .9), s = HP.rand(60, 130); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 16, vz: HP.rand(60, 110), life: 2.5, size: long ? 17 : 9, layer: 1, kind: 'gun', level, rot: HP.rand(0, 6), vr: HP.rand(-9, 9), drag: 1.8 }); };
+  // Bake the soft edges once per colour. The two rendering passes reuse the same small stamps.
+  const stamps = new Map();
+  let smokeDetail;
+  function textureSmoke(c) {
+    if (!smokeDetail) {
+      // Seeded value noise. The mask is shared by dust, mist and smoke in every colour.
+      const noise = (x, y, cell) => {
+        const ix = Math.floor(x / cell), iy = Math.floor(y / cell);
+        const sample = (a, b) => {
+          let n = Math.imul(a + 71, 1597334677) ^ Math.imul(b + 193, 3812015801);
+          n = Math.imul(n ^ (n >>> 16), 2246822519);
+          return (n >>> 0) / 4294967296;
+        };
+        const fx = x / cell - ix, fy = y / cell - iy;
+        const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+        return HP.lerp(HP.lerp(sample(ix, iy), sample(ix+1, iy), u),
+          HP.lerp(sample(ix, iy+1), sample(ix+1, iy+1), u), v);
+      };
+      smokeDetail = new Float32Array(96 * 96);
+      for (let i = 0; i < smokeDetail.length; i++) {
+        const x = i % 96, y = Math.floor(i / 96);
+        smokeDetail[i] = .58 * noise(x, y, 21) + .30 * noise(x, y, 9) + .12 * noise(x, y, 4);
+      }
+    }
+    const pixels = c.getImageData(0, 0, 96, 96), data = pixels.data;
+    for (let i = 0; i < smokeDetail.length; i++) {
+      const grain = smokeDetail[i], p = i * 4;
+      const tone = .68 + grain * .54;
+      data[p] *= tone; data[p+1] *= tone; data[p+2] *= tone;
+      data[p+3] *= Math.max(.22, .38 + grain * 1.02);
+    }
+    c.putImageData(pixels, 0, 0);
+  }
+  function softStamp(color, smoke) {
+    const key = (smoke ? 'smoke/' : 'light/') + color;
+    let stamp = stamps.get(key);
+    if (stamp) return stamp;
+    stamp = document.createElement('canvas'); stamp.width = stamp.height = 96;
+    const c = stamp.getContext('2d');
+    const lobe = (x, y, r, alpha) => {
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${color},${alpha})`);
+      g.addColorStop(.45, `rgba(${color},${alpha * (smoke ? .76 : .41)})`);
+      g.addColorStop(1, `rgba(${color},0)`);
+      c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    if (smoke) {
+      lobe(44, 46, 38, .84); lobe(61, 47, 32, .7);
+      lobe(38, 32, 26, .62); lobe(37, 65, 26, .64);
+      textureSmoke(c);
+    } else lobe(48, 48, 48, 1);
+    if (stamps.size >= 64) stamps.delete(stamps.keys().next().value);
+    stamps.set(key, stamp);
+    return stamp;
+  }
+
+  F.drawSmokePuff = (c, x, y, r, angle, color, alpha) => {
+    c.save(); c.translate(x, y); c.rotate(angle); c.globalAlpha *= Math.min(1, alpha);
+    c.drawImage(softStamp(color, true), -r, -r, r * 2, r * 2); c.restore();
+  };
+
   // draw one layer of particles for a level
   F.draw = (ctx, layer, level, pass) => {
     for (const p of F.parts) {
       if (p.layer !== layer || p.level !== level || (p.pass && pass && p.pass !== pass)) continue;
       const k = p.t / p.life, y = p.y - p.z * .6;
       if (p.kind === 'smoke') {
-        const s = p.size + (p.grow || 0) * HP.ease.outQuad(k); ctx.fillStyle = `rgba(${p.color},${(p.alpha || .25) * (1 - k)})`;
-        ctx.beginPath(); ctx.arc(p.x, y, s, 0, 7); ctx.fill();
+        const s = p.size + (p.grow || 0) * HP.ease.outQuad(k);
+        F.drawSmokePuff(ctx, p.x, y, s, p.rot, p.color, (p.alpha ?? .25) * 1.5 * (1 - k * k));
       } else if (p.kind === 'glow') {
-        const s = p.size + (p.grow || 0) * k; const g = ctx.createRadialGradient(p.x, y, 0, p.x, y, s);
-        g.addColorStop(0, `rgba(${p.color},${(p.a || .9) * (1 - k)})`); g.addColorStop(1, `rgba(${p.color},0)`); ctx.fillStyle = g; ctx.fillRect(p.x - s, y - s, s * 2, s * 2);
+        const s = p.size + (p.grow || 0) * k;
+        ctx.save(); ctx.globalAlpha *= (p.a ?? p.alpha ?? .9) * (1 - k);
+        ctx.drawImage(softStamp(p.color, false), p.x - s, y - s, s * 2, s * 2); ctx.restore();
       } else if (p.kind === 'spark') {
-        ctx.strokeStyle = `rgba(${p.color},${1 - k})`; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, y); ctx.lineTo(p.x - p.vx * .025, y - p.vy * .025); ctx.stroke();
+        const dx = p.vx * .032, dy = p.vy * .032, scale = p.size / Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy * scale, ny = dx * scale;
+        ctx.fillStyle = `rgba(${p.color},${1 - k})`; ctx.beginPath();
+        ctx.moveTo(p.x + nx, y + ny); ctx.lineTo(p.x - dx, y - dy); ctx.lineTo(p.x - nx, y - ny); ctx.fill();
+        ctx.fillStyle = `rgba(255,248,222,${(1 - k) ** 2})`;
+        ctx.fillRect(p.x - p.size * .5, y - p.size * .5, p.size, p.size);
       } else if (p.kind === 'shell') {
-        ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); ctx.fillStyle = `rgb(${p.color})`; ctx.fillRect(-p.size, -.9, p.size * 2, 1.8); ctx.restore();
+        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(p.x - p.size + p.z * .08, p.y + 1, p.size * 2, 1.6);
+        ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); ctx.fillStyle = `rgb(${p.color})`;
+        ctx.fillRect(-p.size, -1, p.size * 2, 2);
+        ctx.fillStyle = '#fff1bb'; ctx.fillRect(-p.size, -1, p.size * 1.5, .7);
+        ctx.fillStyle = '#52422e'; ctx.fillRect(p.size - .6, -.8, .65, 1.6); ctx.restore();
       } else if (p.kind === 'gun') {
         ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); gunShape(ctx, p.size, 1); ctx.restore();
       } else if (p.kind === 'shard') {
-        ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); ctx.fillStyle = `rgba(${p.color},${.75 * (1 - k * .5)})`; ctx.beginPath(); ctx.moveTo(-p.size, 0); ctx.lineTo(p.size * .6, -p.size * .5); ctx.lineTo(p.size * .4, p.size * .6); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); ctx.fillStyle = `rgba(${p.color},${.75 * (1 - k * .5)})`; ctx.beginPath(); ctx.moveTo(-p.size, 0); ctx.lineTo(p.size * .6, -p.size * .5); ctx.lineTo(p.size * .4, p.size * .6); ctx.fill();
+        ctx.strokeStyle = `rgba(239,249,255,${(.3 + .6 * Math.abs(Math.cos(p.rot))) * (1 - k)})`; ctx.lineWidth = .85;
+        ctx.beginPath(); ctx.moveTo(-p.size, 0); ctx.lineTo(p.size * .6, -p.size * .5); ctx.stroke(); ctx.restore();
+      } else if (p.kind === 'chip' && p.material) {
+        ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.rot); ctx.fillStyle = `rgba(${p.color},${1 - k * k})`;
+        const len = p.size * (p.material === 'wood' ? 2.3 : 1.2);
+        ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(len, -p.size * .55); ctx.lineTo(len * .45, p.size * .72); ctx.fill(); ctx.restore();
       } else {
         ctx.fillStyle = `rgba(${p.color},${1 - k * k})`; ctx.fillRect(p.x - p.size / 2, y - p.size / 2, p.size, p.size);
       }

@@ -851,7 +851,8 @@
         lower(); upper(); return;
       }
       if (this.hostage) { const d1 = put(lk, lf, la, x, y), d2 = put('u_hold', fired < .125 ? 1 : 0, a, x, y); d1(); d2(); return; }
-      const rc = an.recoil.x * .05, bx = x + Math.cos(a) * rc, by = y + Math.sin(a) * rc;
+      const shift = moving ? A.shoulderShift(an.gait || 0, sp) * (crouch || uk === 'aim' || uk === 'fire' ? .45 : 1) : 0;
+      const rc = an.recoil.x * .05, bx = x + Math.cos(a) * rc - Math.sin(la) * shift, by = y + Math.sin(a) * rc + Math.cos(la) * shift;
       const d1 = put(lk, lf, la, x, y), d2 = put(pre + uk, uf, a, bx, by); d1(); d2();
     }
     drawMuzzleGlow(c) { }

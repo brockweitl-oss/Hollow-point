@@ -90,7 +90,7 @@
   const LV = [s.rows(), m.rows(), u.rows(), r.rows()];
 
   HP.missions.tenement = {
-    id: 'tenement', name: 'WHITEOUT', act: 'ACT II', type: 'GAUNTLET', par: 660, art: 'b_city', noSeal: true, reserve: 2, te: 1, snow: 1,
+    id: 'tenement', name: 'WHITEOUT', act: 'ACT II', type: 'GAUNTLET', par: 660, art: 'c_tenement', noSeal: true, reserve: 2, te: 1, snow: 1,
     brief: 'Ada Brenner kept a rent book and was going to read it to a grand jury. Tobias Kell shot her on her own stairs. Now Kell sits in the boiler room of the Larkin, a condemned tenement on Pruett Street, and the Tallow crew holds four floors over his head. Come in off the roof. Take the landlord\'s ledger on the way down: it says who paid for the building, and for her. Then Kell. If you find Brenner’s dictaphone in flat 2B, the laundry phone can put him in custody. Leave by the east alley. The first loud shot brings every squad car in the precinct, snow or no snow.',
     intro: 'The Larkin, Pruett Street. 03:40 AM. Snow.',
     rain: 0, ambient: [0.15, 0.17, 0.23], outMul: [1.15, .9, .9, 1.7], visAdd: [.04, .03, .03, .08], base: ['#0b0e13', '#0a0c11', '#0a0c11', '#151b25'],

@@ -236,7 +236,16 @@
   G.drawTacAir = (c, level, t) => {
     for (const s of G.smokes) {
       if (s.level !== level || s.r < 2) continue; const fade = Math.min(1, (s.life - s.t) / 3);
-      for (let i = 0; i < 9; i++) { const a = s.seed + i * 2.4 + t * (.05 + (i % 3) * .03) * (i % 2 ? 1 : -1), rr = i ? s.r * (.34 + (i % 4) * .1) : 0, x = s.x + Math.cos(a) * rr, y = s.y + Math.sin(a) * rr * .9, r = s.r * (i ? .62 + (i % 3) * .08 : .85); const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(176,182,190,${.5 * fade})`); g.addColorStop(.6, `rgba(150,156,166,${.36 * fade})`); g.addColorStop(1, 'rgba(140,146,156,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+      // Low, broad folds establish the obscured area; smaller lit crowns drift above them.
+      const spin = s.seed + t * .05;
+      F.drawSmokePuff(c, s.x, s.y, s.r * 1.18, spin, '106,115,128', .92 * fade);
+      for (let i = 0; i < 8; i++) {
+        const a = spin + i * 2.4 + Math.sin(t * .25 + i) * .18;
+        const rr = s.r * (.3 + (i % 4) * .095);
+        const x = s.x + Math.cos(a) * rr, y = s.y + Math.sin(a) * rr * .94;
+        F.drawSmokePuff(c, x, y, s.r * (.7 + (i % 3) * .075), a + s.seed,
+          i % 2 ? '162,171,181' : '188,195,202', .66 * fade);
+      }
     }
   };
   G.drawTacGlow = (c, level, t) => {

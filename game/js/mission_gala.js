@@ -105,7 +105,7 @@
   const publicRooms = [[19, 14, 40, 29], [7, 14, 18, 29], [41, 20, 52, 29], [24, 30, 35, 37], [18, 30, 23, 36], [7, 30, 16, 36], [36, 31, 41, 36], [43, 30, 52, 36], [1, 38, 58, 42]];
   const porterRooms = publicRooms.concat([[7, 11, 52, 13], [24, 4, 33, 10], [41, 14, 52, 19]]);
   const M = HP.missions.gala = {
-    id: 'gala', name: 'PROVENANCE', act: 'ACT II', type: 'SANDBOX HIT', par: 720, art: 'c_tower', noSeal: true, maxAlarms: 1,
+    id: 'gala', name: 'PROVENANCE', act: 'ACT II', type: 'SANDBOX HIT', par: 720, art: 'c_gala', noSeal: true, maxAlarms: 1,
     alarmFail: 'The alarm went twice. The gala was cleared and both names left under escort.',
     brief: 'The Aldermoor Museum is holding its charity auction tonight. Ansel Corvin, the director, writes the paperwork that turns the Table\'s stolen pictures into clean ones. Viktor Hale, his head of security, buries whoever asks about it. Both are in the building until the last lot. Out front it is two hundred guests and champagne: walk, keep the gun quiet, and nobody looks twice. Take the auction porter’s pass at the cloakroom to walk the staff corridor, restoration workshop and receiving bay. Behind the other staff doors it is cameras and Hale\'s men. Each of them keeps a routine. Learn it. How they die is up to you.',
     intro: 'The Aldermoor Museum. 9:40 PM. Lot four of nineteen.',
