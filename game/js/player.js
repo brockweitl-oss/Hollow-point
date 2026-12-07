@@ -106,7 +106,7 @@
       if (this.cover) max = SPEED.cover; else if (this.stance === 'prone') max = SPEED.prone; else if (this.stance === 'crouch') max = SPEED.crouch * HP.M.crouchSpeed;
       else if (mag > .92 || I.held.sprint) { max = this.target && this.firing ? SPEED.run : SPEED.sprint; this.sprinting = max === SPEED.sprint; } else if (mag > .55) max = SPEED.run; else max = SPEED.walk;
       if (this.focusOn) max *= 3.2; // the Wraith is not slowed as much as the world
-      max *= HP.M.speed; if (this.drag) max = Math.min(max, 78); if (this.hostage) { max = Math.min(max, 92); this.sprinting = false; }
+      max *= HP.M.speed; if (this.drag) max = Math.min(max, 118); if (this.hostage) { max = Math.min(max, 92); this.sprinting = false; }
       const sp = mag > .05 ? max * (this.stance === 'stand' && !this.cover ? 1 : Math.min(1, mag * 1.4)) : 0;
       const l = Math.hypot(mx, my) || 1; const tvx = mx / l * sp, tvy = my / l * sp;
       const acc = Math.min(1, dt * (sp > 0 ? 11 : 15)); // slow in / slow out
@@ -550,7 +550,7 @@
         if (!c) for (const b of G.bodies) if (b.e && !b.e.looted && b.e.loot && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 50) { c = { label: 'SEARCH', kind: 'loot', e: b.e }; break; }
         if (this.hostage) c = { label: this.hostage.talked ? 'RELEASE' : 'INTERROGATE', kind: 'hostage' };
         else if (this.grabE && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
-        else if (this.drag) c = { label: 'DROP', kind: 'drop' };
+        else if (this.drag) c = { label: HP.dropLabel ? HP.dropLabel(this) : 'DROP', kind: 'drop' };
         if (!c && this.stance !== 'prone') for (const b of G.bodies) if (b.e && (b.e.looted || !b.e.loot) && b.e.type !== 'dog' && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 46) { c = { label: 'DRAG', kind: 'drag', e: b.e }; break; }
         if (!c) { const o = G.objective(); if (o && o.kind === 'pickup' && o.level === this.level && HP.dist(this.x, this.y, o.x, o.y) < 60) { const D = G.dir; if (o.lock && D && !D.unlocked[o.id]) c = this.keycard ? { label: 'UNLOCK', kind: 'unlock', o } : { label: D.hack ? 'HACKING' : 'HACK', kind: 'hack', o }; else c = { label: o.verb || 'GRAB', kind: 'grab', o }; } }
         if (!c && this.stance !== 'prone') { const v = this.findVault(I.move.mag > .3 ? Math.atan2(I.move.y, I.move.x) : this.ang); if (v) c = { label: v.climb ? 'CLIMB' : 'VAULT', kind: 'vault', v }; }

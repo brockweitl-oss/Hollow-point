@@ -78,7 +78,7 @@
       [0, 'heavy', 34, 24, null, { face: Math.PI / 2 }],
       [0, 'rifle', 26, 21, [[26, 21], [26, 17], [34, 17], [34, 22]], {}],
       [0, 'guard', 44, 20, [[44, 20], [48, 20], [48, 17.4], [44, 18]], {}],
-      [0, 'boss', 39, 20, null, { face: Math.PI, name: 'KESSLER', tag: 'kessler' }],
+      [0, 'boss', 39, 20, null, { face: Math.PI, name: 'KESSLER', tag: 'kessler', hp: .85 }],
     ],
   };
   // ---- raid on the same pier: hold the loading bay against six waves ----

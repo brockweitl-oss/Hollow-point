@@ -71,7 +71,7 @@
       if (s > 0) { c.det += s * dt * HP.M.camK; c.ang = HP.turnTo(c.ang, Math.atan2(p.y - c.y, p.x - c.x), 1.5 * dt); if (c.det >= 1) camTrigger(c, p); }
       else { c.det = Math.max(0, c.det - dt * .45); c.ang = HP.turnTo(c.ang, c.base + Math.sin(c.t * .55) * c.sweep, .9 * dt); }
       // a body left in frame gets noticed
-      c.bodyT -= dt; if (c.bodyT <= 0) { c.bodyT = .5; for (const b of G.bodies) { if (b.found || b.level !== c.level) continue; const d = HP.dist(c.x, c.y, b.x, b.y); if (d < CAM_R * .9 && Math.abs(HP.angDiff(c.ang, Math.atan2(b.y - c.y, b.x - c.x))) < CAM_FOV && L.los(c.x, c.y, b.x, b.y) && G.lightAt(c.level, b.x, b.y) > .16) { b.found = true; HP.ui.banner('BODY ON CAMERA', 'Guards are moving to it', '#ff9040', 2.4); HP.audio.play('alert', c.x, c.y, .8); dispatch(b, b.level, 2, true, 'Man down on the feed!'); G.cautionT = 40; break; } } }
+      c.bodyT -= dt; if (c.bodyT <= 0) { c.bodyT = .5; for (const b of G.bodies) { if (b.found || b.level !== c.level) continue; const d = HP.dist(c.x, c.y, b.x, b.y); if (!b.tuck && d < CAM_R * .9 && Math.abs(HP.angDiff(c.ang, Math.atan2(b.y - c.y, b.x - c.x))) < CAM_FOV && L.los(c.x, c.y, b.x, b.y) && G.lightAt(c.level, b.x, b.y) > .3 && (b.cT = (b.cT || 0) + 1) >= 3) { b.found = true; HP.ui.banner('BODY ON CAMERA', 'Guards are moving to it', '#ff9040', 2.4); HP.audio.play('alert', c.x, c.y, .8); dispatch(b, b.level, 2, true, 'Man down on the feed!'); G.cautionT = 40; break; } } }
     }
     // rounds that pass through a camera housing destroy it
     for (const b of G.bullets) { if (b.team !== 0) continue; for (const c of G.cams) if (!c.dead && c.level === b.level && segDist(b.px, b.py, b.x, b.y, c.x, c.y) < 13) { G.killCam(c, b.owner); b.dist = 1e9; break; } }

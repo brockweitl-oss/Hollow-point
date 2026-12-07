@@ -88,7 +88,7 @@
       if (D.reserve >= 2 && G.power.on) { D.reserve -= 2; spawn(['rifle', 'guard'], m.reinforce, q, false); } U.addFeed('RADIO: "Check the asset. Now."', '#ffd060'); HP.audio.play('alert', null, null, .4); } }
     // sweep teams: thin the garrison quietly and fresh men come up to find out why the posts went silent
     const alive = G.enemies.reduce((n, e) => n + (e.dead ? 0 : 1), 0);
-    if (!G.raid && D.reserve >= 2 && alive < D.n0 * .62 && G.alert < 3 && !D.timer && G.power.on) { D.t += dt; if (D.t > 38) { D.t = 0; D.reserve -= 2; const b = G.bodies.filter(q => q.e && q.e.level === m.reinforce.level); const to = b.length ? HP.pick(b) : null; spawn(['rifle', 'guard'], m.reinforce, to ? { x: to.x, y: to.y, level: m.reinforce.level } : null, false); for (const e of G.enemies.slice(-2)) e.flash = true; U.addFeed('RADIO: "Sweep team moving in."', '#ffd060'); HP.audio.play('alert', null, null, .35); } }
+    if (!G.raid && D.reserve >= 2 && alive < D.n0 * .5 && G.alert < 3 && !D.timer && G.power.on) { D.t += dt; if (D.t > 60) { D.t = 0; D.reserve -= 2; const b = G.bodies.filter(q => q.e && !q.tuck && q.e.level === m.reinforce.level); const to = b.length ? HP.pick(b) : null; spawn(['rifle', 'guard'], m.reinforce, to ? { x: to.x, y: to.y, level: m.reinforce.level } : null, false); for (const e of G.enemies.slice(-2)) e.flash = true; U.addFeed('RADIO: "Sweep team moving in."', '#ffd060'); HP.audio.play('alert', null, null, .35); } }
     // countdowns
     if (D.timer) { D.timer.t -= dt; if (D.timer.t <= 10 && Math.floor(D.timer.t) !== Math.floor(D.timer.t + dt)) HP.audio.play('ui', null, null, .8, 1.6); if (D.timer.t <= 0) { const why = D.timer.fail; D.timer = null; if (why) { F.flash = 1; F.addShake(30); HP.audio.play('explosion', null, null, 1); G.failWhy = why; HP.endMission(false); } } }
     if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms) { G.failWhy = m.alarmFail || 'The alarm went twice. The targets were evacuated.'; U.banner('TARGETS EVACUATED', 'Contract void', '#ff4a3a', 3); HP.endMission(false); }
@@ -103,7 +103,16 @@
     if (S.combo >= HP.M.okNeed && !D.ok) { D.ok = true; p.overkillT = HP.M.okDur; U.banner('OVERKILL', 'Bottomless magazine. They break.', '#ffcf70', 2); F.zoomPunch = .1; for (const e of G.enemies) if (!e.dead && e.level === p.level && e.state === 'combat' && HP.dist(e.x, e.y, p.x, p.y) < 420) e.stagger(.6, Math.atan2(e.y - p.y, e.x - p.x)); }
     if (S.combo === 0) D.ok = false; if (p.overkillT > 0) { p.overkillT -= dt; p.w.ammo = p.w.mag; p.reloadT = 0; }
   };
-  HP.Enemy.prototype.s_flee = function (dt, L) { const d = this.fleeTo; this.flash = false; if (this.goTo(d, this.def.run * 1.08, dt, L) || HP.dist(this.x, this.y, d.x, d.y) < 46) { if (!G.done) { G.failWhy = this.fleeFail || 'The target got away.'; U.banner('TARGET LOST', 'Contract void', '#ff4a3a', 3); HP.endMission(false); } } };
+  HP.Enemy.prototype.s_flee = function (dt, L) {
+    const d = this.fleeTo, F = HP.fx; this.flash = false; this.fleeT = (this.fleeT || 0) + dt;
+    if (this.fleeT < 5) { this.vx *= .7; this.vy *= .7; this.look(this.aim + Math.sin(this.fleeT * 6) * .08, 4, dt); if (!this.fleeSaid) { this.fleeSaid = 1; F.text(this.x, this.y - 44, 'Get the car! Now!', '#ffd060', this.level, true); } return; }
+    if (this.goTo(d, this.def.run * .74, dt, L) || HP.dist(this.x, this.y, d.x, d.y) < 46) {
+      this.vx *= .5; this.vy *= .5; const was = this.carT || 0; this.carT = was + dt; const left = Math.ceil(12 - this.carT);
+      if (!was) { U.banner((this.name || 'TARGET') + ' IS AT THE CAR', 'Twelve seconds before he is gone', '#ff8040', 2.6); HP.audio.play('alert', null, null, .6); }
+      if (Math.floor(was) !== Math.floor(this.carT) && left > 0) F.text(this.x, this.y - 44, String(left), left <= 4 ? '#ff5a40' : '#ffd060', this.level, true);
+      if (this.carT >= 12 && !G.done) { G.failWhy = this.fleeFail || 'The target got away.'; U.banner('TARGET LOST', 'Contract void', '#ff4a3a', 3); HP.endMission(false); }
+    }
+  };
   // a man with holes in him moves like it: he limps, he leaves a trail, and his aim goes
   { const EP = HP.Enemy.prototype, gt0 = EP.goTo; EP.wounded = function () { return !this.def.boss && this.type !== 'dog' && this.hp < this.maxHp * .4; };
     EP.goTo = function (d, sp, dt, L) { return gt0.call(this, d, this.wounded() ? sp * .6 : sp, dt, L); };

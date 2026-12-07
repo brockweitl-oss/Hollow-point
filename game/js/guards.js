@@ -42,7 +42,9 @@
   };
   // a man mid-habit is paying less attention; a rattled one is paying more
   const see0 = EP.canSee; EP.canSee = function (p, L) {
-    const s = see0.call(this, p, L); if (!(s > 0) || !D || D.off || this.state === 'combat') return s;
+    const s = see0.call(this, p, L); if (!(s > 0) || !D) return s;
+    if (!G.power.on && p.light < .3 && !(p.an.flash > 0) && !p.torch) { if (dist(this.x, this.y, p.x, p.y) > 105) return 0; return s * .5; }
+    if (D.off || this.state === 'combat') return s;
     const h = this.gh; if (h && h.on && this.state === 'idle') return s * (h.kind === 'phone' ? .45 : h.kind === 'chat' ? .6 : .7);
     return D.rattled ? s * 1.25 : s;
   };
@@ -148,15 +150,18 @@
     D.t -= dt; if (D.t > 0) { zoneTick(dt); return; } const tk = .5; D.t = tk;
     // 1. radio check-ins: a post that goes quiet is called, then visited
     if (G.alert < 3) {
+      D.chkCd = (D.chkCd || 0) - tk;
       for (const b of G.bodies) { if (b.gd || !b.e) continue; b.gd = 1; b.missed = true; const e = b.e; if (b.found || e.reinforce || e.type === 'dog' || !e.def.radio || e.gdSurr) continue; D.q.push({ b, t: rand(16, 26), s: 0, n: G.enemies.indexOf(e) + 1 }); }
       const c = D.q[0];
       if (c) {
-        const b = c.b, h = b.e.home || b; c.t -= tk;
-        if (b.found) D.q.shift();
+        const b = c.b, h = (b.e || b.e0 || b).home || b; c.t -= tk;
+        if (b.found || b.stash) D.q.shift();
+        else if (c.s === 0 && c.t <= 0 && D.chkCd > 0) c.t = 4;
+        else if (c.s === 0 && c.t <= 0 && (b.tuck || G.lightAt(b.level, b.x, b.y) < .3)) { D.q.shift(); U.addFeed('NOT MISSED  that one is hidden well enough', '#7fd0a0'); }
         else if (c.s === 0 && c.t <= 0) { c.s = 1; c.t = 5; U.addFeed('DISPATCH  "Post ' + c.n + ', report in."', '#ffd060'); HP.audio.play('radio', null, null, .5); }
         else if (c.s === 1 && c.t <= 0) {
           const g = nearest(h, b.level, o => calm(o) && !o.gw);
-          if (g) { c.s = 2; c.g = g; c.t = 45; c.at = 0; g.gdChk = 1; g.alertTo({ x: h.x, y: h.y, level: b.level }, false); g.gdChk = 0; g.radioT = 1.2; say(g, 'Post ' + c.n + ' is not answering. Going to look.'); U.addFeed('RADIO CHECK  no answer. A guard is walking to that post', '#ffd060'); }
+          if (g) { c.s = 2; c.g = g; c.t = 45; c.at = 0; D.chkCd = 70; g.gdChk = 1; g.alertTo({ x: h.x, y: h.y, level: b.level }, false); g.gdChk = 0; g.radioT = 1.2; say(g, 'Post ' + c.n + ' is not answering. Going to look.'); U.addFeed('RADIO CHECK  no answer. A guard is walking to that post', '#ffd060'); }
           else { D.q.shift(); rattle('a post stopped answering'); G.cautionT = Math.max(G.cautionT || 0, 30); }
         }
         else if (c.s === 2) {
@@ -169,7 +174,7 @@
     }
     // 5. what makes them stay rattled
     if (G.alert === 3) { D.hadCombat = true; D.wasHot = true; }
-    if (!D.rattled && ((D.wasHot && G.alert < 3) || G.alarm.on || G.bodies.some(b => b.found))) rattle(G.alarm.on ? 'the alarm went up' : D.wasHot ? 'they have seen you' : 'they found a body');
+    if (!D.rattled && ((D.wasHot && G.alert < 3) || G.alarm.on || G.bodies.some(b => b.found && !b.stash))) rattle(G.alarm.on ? 'the alarm went up' : D.wasHot ? 'they have seen you' : 'they found a body');
     // searching guards open the lockers
     for (const e of G.enemies) {
       if (!reg(e) || e.state !== 'search' || e.delayT > 0) { if (e.gdLock && e.state !== 'search') e.gdLock = null; continue; }
@@ -190,6 +195,25 @@
     }
     zoneTick(dt);
   };
+
+  // ---------- bodies: a locker, a piece of low cover or a dark corner each hide one ----------
+  const PP = HP.Player.prototype;
+  const spotFor = (p, e) => {
+    const L = G.levels[p.level];
+    for (const h of G.hides || []) if (h.level === p.level && !h.body && dist(e.x, e.y, h.ex, h.ey) < 78) return { kind: 'stash', h, label: 'STASH' };
+    const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T); for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (L.P(x, y).low) return { kind: 'tuck', label: 'TUCK AWAY' };
+    return G.lightAt(p.level, e.x, e.y) < .3 ? { kind: 'dark', label: 'LEAVE IN DARK' } : { kind: 'open', label: 'DROP' };
+  };
+  HP.dropLabel = p => p.drag ? spotFor(p, p.drag).label : 'DROP';
+  const dd0 = PP.dropDrag; PP.dropDrag = function () {
+    const e = this.drag; if (!e) return dd0.call(this); const s = D ? spotFor(this, e) : null; dd0.call(this); const b = G.bodies.find(q => q.e === e); if (!b || !s) return;
+    b.tuck = false; b.sT = 0; b.cT = 0;
+    if (s.kind === 'stash') { b.stash = true; b.found = true; b.e0 = e; b.e = null; e.gdStash = true; e.x = s.h.x; e.y = s.h.y; b.x = e.x; b.y = e.y; s.h.body = e; s.h.open = 1; HP.audio.play('door', s.h.x, s.h.y, .5, 1.1); F.text(s.h.x, s.h.y - 40, 'BODY STASHED', '#7fd0a0', this.level, true); }
+    else if (s.kind === 'tuck') { b.tuck = true; F.text(e.x, e.y - 30, 'TUCKED OUT OF SIGHT', '#7fd0a0', this.level); }
+    else if (s.kind === 'dark') F.text(e.x, e.y - 30, 'HIDDEN IN THE DARK', '#7fd0a0', this.level);
+    else F.text(e.x, e.y - 30, 'IN THE OPEN', '#ffb060', this.level);
+  };
+  const ed0 = EP.draw; EP.draw = function (c) { if (this.gdStash) return; return ed0.call(this, c); };
 
   // ---------- 7. the search area ----------
   function zoneTick(dt) {

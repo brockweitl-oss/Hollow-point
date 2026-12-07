@@ -53,7 +53,7 @@
       if (this.sus >= 1) return this.spot();
       if (this.sus > .38 && (this.state === 'patrol' || this.state === 'idle' || this.state === 'return')) { this.setState('suspicious'); this.say('sus'); HP.audio.play('suspicious', this.x, this.y, .7); }
       // bodies
-      this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = .4; for (const b of G.bodies) { if (b.found || b.level !== this.level) continue; const d = HP.dist(this.x, this.y, b.x, b.y); if (d < 300 && Math.abs(HP.angDiff(this.aim, Math.atan2(b.y - this.y, b.x - this.x))) < this.def.fov && L.los(this.x, this.y, b.x, b.y) && G.lightAt(this.level, b.x, b.y) > .16) { b.found = true; this.say('body', true); HP.audio.play('alert', this.x, this.y, .8); G.alert = Math.max(G.alert, 2); G.cautionT = 40; this.radio({ x: b.x, y: b.y, level: b.level }, 900); this.alertTo(b, true); break; } } }
+      this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = .4; for (const b of G.bodies) { if (b.found || b.level !== this.level) continue; const d = HP.dist(this.x, this.y, b.x, b.y); if (d < (b.tuck ? 70 : 230) && Math.abs(HP.angDiff(this.aim, Math.atan2(b.y - this.y, b.x - this.x))) < this.def.fov && L.los(this.x, this.y, b.x, b.y) && G.lightAt(this.level, b.x, b.y) > .3 && (b.sT = (b.sT || 0) + 1) >= 3) { b.found = true; this.say('body', true); HP.audio.play('alert', this.x, this.y, .8); G.alert = Math.max(G.alert, 2); G.cautionT = 25; this.radio({ x: b.x, y: b.y, level: b.level }, 520); this.alertTo(b, true); break; } } }
     }
     spot() {
       if (this.state === 'combat') return; const first = G.alert < 3; this.setState('combat'); this.sus = 1; this.react = this.hostileT > 0 ? .25 : .5; this.callT = 1.15; this.an.bang = .9; this.lostT = 0; this.hostileT = 20; this.thinkT = 0; this.cov = null;

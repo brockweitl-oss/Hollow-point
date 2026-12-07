@@ -81,7 +81,7 @@
       { type: 'stairs', a: { level: 1, x: 33 * T, y: 14.5 * T }, b: { level: 0, x: 54 * T, y: 26.5 * T } },
     ],
     anchors: [],
-    startTimer: { t: 300, text: 'DEPARTURE', fail: 'The train left on time. The case went with it.', until: 'signal' },
+    startTimer: { t: 360, text: 'DEPARTURE', fail: 'The train left on time. The case went with it.', until: 'signal' },
     lights: [
       // platform A: tube lights down the whole length, one dying
       [0, 13, 9.5, 5, '#dfeaff', .85, 1], [0, 20, 9.5, 5, '#dfeaff', .85, 1], [0, 26, 9.5, 5, '#dfeaff', .8, 1, 1], [0, 32, 9.5, 5, '#dfeaff', .85, 1], [0, 38, 9.5, 5, '#dfeaff', .85, 1], [0, 44, 9.5, 5, '#dfeaff', .85, 1], [0, 50, 9.5, 4.5, '#dfeaff', .8, 1],
