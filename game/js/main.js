@@ -28,7 +28,7 @@
     G.updateBullets(dt); G.updateDoors(dt); G.updateAlarm(dt); G.updateTactics(dt); G.updateSecurity(dt);
     for (let i = G.noises.length - 1; i >= 0; i--) { G.noises[i].t += dt; if (G.noises[i].t > .5) G.noises.splice(i, 1); }
     // alert level
-    let a = 0; for (const e of G.enemies) { if (e.dead) continue; if (e.state === 'combat' || e.state === 'alarmrun') a = 3; else if (e.state === 'search') a = Math.max(a, 2); else if (e.state === 'suspicious' || e.state === 'investigate') a = Math.max(a, 1); }
+    let a = 0; for (const e of G.enemies) { if (e.dead) continue; if (e.state === 'combat' || e.state === 'alarmrun') a = 3; else if (e.state === 'search') a = Math.max(a, 2); else if (e.state === 'suspicious' || e.state === 'investigate' || e.state === 'challenge') a = Math.max(a, 1); }
     G.cautionT = (G.cautionT || 0) - dt; if (G.cautionT > 0) a = Math.max(a, 2); if (a === 3) G.cautionT = 25; G.alert = a; G.seenT += dt; G.combatT += dt;
     if (G.tokens < 0) G.tokens = 0;
     F.update(dt, rdt); HP.audio.update(rdt, a === 3 ? 1 : a === 2 ? .55 : a === 1 ? .25 : 0); { const tl = G.levels[p.level].at(p.x, p.y); HP.audio.ambience(!!(tl.outside || tl.void), rdt); }

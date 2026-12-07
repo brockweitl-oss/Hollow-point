@@ -47,6 +47,7 @@
   U.tipSeen = HP.load('tips', {}); U.tipsOff = HP.load('tipsOff', false);
 
   // world taps: mark enemies, shoot out lights, pause
+  U.enemyAt = (x, y) => { if (U.screen !== 'play') return null; const p = G.player, wp = HP.screenToWorld(x, y); let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } } return be; };
   U.hudTap = (x, y) => {
     if (U.screen !== 'play') return false; const w = HP.render.w;
     if (x > w - 54 && y < 54) { HP.pause(); return true; }
@@ -85,7 +86,7 @@
     const al = G.alert, an = ['UNDETECTED', 'SUSPICIOUS', 'SEARCHING', 'COMBAT'][al], ac = ['#7fd0a0', '#ffd060', '#ff9040', '#ff4a3a'][al];
     c.fillStyle = 'rgba(0,0,0,.5)'; const aw = 118 * s; c.fillRect(W / 2 - aw / 2, Y0, aw, 16 * s); c.fillStyle = ac; c.fillRect(W / 2 - aw / 2, Y0 + 16 * s - 2, aw, 2); txt(c, an, W / 2, Y0 + 11.5 * s, 10 * s, ac, 'center', 800);
     if (al === 2 && G.cautionT > 0) { c.fillStyle = 'rgba(255,144,64,.8)'; c.fillRect(W / 2 - aw / 2, Y0 + 16 * s, aw * HP.clamp(G.cautionT / 40, 0, 1), 2); }
-    if (p.focusOn || p.execSeq) { const g = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,150,60,0)'); g.addColorStop(1, 'rgba(190,60,20,.34)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(0, 0, W, H); if (p.focusOn) txt(c, p.tags.length ? p.tags.length + ' / ' + p.tagCap() + ' SHOTS · press DEAD EYE to fire' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS', W / 2, H * .84, 10 * s, '#ffd0a0', 'center', 800); }
+    if (p.focusOn || p.execSeq) { const g = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,150,60,0)'); g.addColorStop(1, 'rgba(190,60,20,.34)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(0, 0, W, H); if (p.focusOn) txt(c, p.tags.length ? p.tags.length + ' / ' + p.tagCap() + ' SHOTS · FIRE to shoot · DEAD EYE to cancel' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS', W / 2, H * .84, 10 * s, '#ffd0a0', 'center', 800); }
     if (G.dir && G.dir.timer) { const tt = Math.max(0, G.dir.timer.t); txt(c, G.dir.timer.text + ' ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0'), W / 2, Y0 + 62 * s, 15 * s, tt < 15 && tt % 1 > .5 ? '#fff' : '#ff5a40', 'center', 800); }
     if (p.overkillT > 0) txt(c, 'OVERKILL', W / 2, H * .2, 14 * s, '#ffcf70', 'center', 800);
     if (p.keycard) txt(c, 'KEYCARD', X0, Y0 + 62 * s, 8 * s, '#8fd0ff', 'left', 800);
@@ -132,8 +133,9 @@
       if (b.id === 'util') { const n = p.util[p.utilSel]; label = HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + n); dim = n <= 0; col = HP.UTIL[p.utilSel].col; }
       if (b.id === 'stance') label = p.stance === 'stand' ? 'CROUCH' : p.stance === 'crouch' ? 'STAND' : 'RISE';
       if (b.id === 'cover') { if (p.cover) col = '127,208,160'; }
-      if (b.id === 'focus') { const ex = p.focusOn && p.tags.length; label = ex ? 'FIRE ' + p.tags.length : p.focusOn ? 'CANCEL' : 'DEAD EYE'; if (ex) col = '255,90,70'; else if (p.focusOn) col = '255,190,140'; dim = !p.focusOn && p.focus < 15; }
-      if (b.id === 'fire') { col = '255,110,90'; label = 'FIRE'; }
+      if (b.id === 'focus') { const ex = p.focusOn && p.tags.length; label = p.focusOn ? 'CANCEL' : 'DEAD EYE'; if (p.focusOn) col = '255,190,140'; dim = !p.focusOn && p.focus < 15; }
+      if (b.id === 'fire') { col = '255,110,90'; label = p.focusOn && p.tags.length ? 'FIRE ' + p.tags.length : 'FIRE'; }
+      if (p.focusOn && b.id !== 'fire' && b.id !== 'focus') dim = true;
       if (b.id === 'reload') { const w = p.w; dim = w.ammo >= w.mag || p.reloadT > 0 || w.reserve <= 0; if (!dim && w.ammo <= w.mag * .3) col = '255,110,90'; }
       if (!touch && b.id !== 'action') { continue; }
       c.globalAlpha = I.btnAlpha || 1; c.fillStyle = `rgba(${col},${on ? .3 : dim ? .03 : .07})`; c.beginPath(); c.arc(b.x, b.y, b.rr, 0, 7); c.fill(); c.strokeStyle = `rgba(${col},${dim ? .15 : .5})`; c.lineWidth = b.id === 'fire' ? 2.5 : 1.6; c.stroke();

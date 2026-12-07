@@ -111,10 +111,22 @@
   const free = (b, x, y, w, h, skip) => { if (x < 0 || y < 0 || x + w > b.cols || y + h > b.rows) return false; for (const q of b.items) { if (q === skip) continue; const [ow, oh] = dims(q); if (x < q.x + ow && q.x < x + w && y < q.y + oh && q.y < y + h) return false; } return true; };
   const fitR = (b, it, skip) => { const [w, h] = dims(it); for (let y = 0; y <= b.rows - h; y++) for (let x = 0; x <= b.cols - w; x++) if (free(b, x, y, w, h, skip)) { it.x = x; it.y = y; return true; } return false; };
   const fit = (b, it, skip) => { const r0 = it.r ? 1 : 0; if (fitR(b, it, skip)) return true; const d = D(it); if (d.w !== d.h) { it.r = 1 - r0; if (fitR(b, it, skip)) return true; } it.r = r0; return false; };
-  const stow = it => { if (!G.bag || !fit(G.bag, it)) return false; G.bag.items.push(it); return true; };
+  // ---------- stacks: catalogue items of one kind share one footprint and carry a count `n` (absent means 1); weapons are rolled and never stack ----------
+  const STK = { res: 10, val: 5, intel: 5, use: 3 };
+  const cap = it => { const d = it.wd ? null : IT[it.id]; return !d ? 1 : d.stk || (d.w * d.h >= 4 ? 2 : d.rar >= 3 ? 3 : STK[d.cat] || 1); };
+  const cnt = it => it.wd ? 1 : Math.max(1, Math.floor(+it.n) || 1);
+  const setN = (it, n) => { if (n > 1) it.n = n; else delete it.n; };
+  const same = (a, b) => a !== b && !a.wd && !b.wd && a.id === b.id && !a.sec === !b.sec;
+  // pour `it` into the stacks of `list` (the preferred one first); returns how many are left over and leaves that count on `it`
+  const merge = (list, it, pref) => { let n = cnt(it); if (it.wd) return n; const go = q => { if (n <= 0 || !q || !same(it, q)) return; const m = Math.min(cap(q) - cnt(q), n); if (m > 0) { setN(q, cnt(q) + m); n -= m; } }; go(pref); for (const q of list) go(q); if (n > 0) setN(it, n); return n; };
+  // into a list that is not the bag (a pile, a box, the floor)
+  const put = (list, items) => { for (const it of items) if (merge(list, it)) list.push(it); };
+  const total = a => a.reduce((s, it) => s + cnt(it), 0);
+  const nx = it => cnt(it) > 1 ? ' <small class="bg-x">×' + cnt(it) + '</small>' : '';
+  const stow = it => { if (!G.bag) return false; if (!merge(G.bag.items, it)) return true; if (!fit(G.bag, it)) return false; G.bag.items.push(it); return true; };
   const used = () => G.bag ? G.bag.items.reduce((a, it) => a + D(it).w * D(it).h, 0) : 0;
-  const worth = a => a.reduce((s, it) => s + D(it).val, 0);
-  B.stow = stow; B.fit = fit; B.icon = icon; B.used = used;
+  const worth = a => a.reduce((s, it) => s + D(it).val * cnt(it), 0);
+  B.stow = stow; B.fit = fit; B.icon = icon; B.used = used; B.cnt = cnt; B.cap = cap;
 
   // ---------- containers: auto-placed against north walls, the way hide.js places lockers ----------
   const TITLE = { safe: 'SAFE', desk: 'DESK DRAWER', locker: 'FOOTLOCKER', duffel: 'DUFFEL BAG', crate: 'CRATE', pile: 'DROPPED' };
@@ -197,6 +209,7 @@
   #bag.tch{width:min(96vw,540px);min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#bag.tch button{min-height:40px}#bag.tch .bg-row{min-height:42px}#bag.tch .bg-head{margin-bottom:4px}
   #bg-list.drop{border-color:#ffcf70;background:rgba(255,207,112,.1)}.bg-row.drag{opacity:.35}.bg-it.drag{opacity:.3}
   .bg-it.sec::after{content:'';position:absolute;right:2px;bottom:2px;width:6px;height:6px;border-radius:50%;background:#7fe0a0;box-shadow:0 0 0 1px #06090d}
+  .bg-n{position:absolute;right:1px;bottom:1px;padding:0 3px;font-size:10px;line-height:13px;font-weight:800;font-style:normal;color:#fff;background:rgba(6,9,13,.9);border-radius:2px;pointer-events:none;letter-spacing:0}.bg-x{font-size:inherit;color:#e9edf2}.bg-it.stk.sec::after{bottom:auto;top:2px}
   .bg-ghost{position:fixed;z-index:9;pointer-events:none;border:1px solid;background:rgba(40,48,60,.9);opacity:.92;box-shadow:0 4px 14px rgba(0,0,0,.6)}.bg-ghost img{width:100%;height:100%;display:block}
   .bg-mark{position:absolute;pointer-events:none;z-index:1;border:2px solid #7fe0a0;background:rgba(127,224,160,.16);box-sizing:border-box}.bg-mark.no{border-color:#ff5a4a;background:rgba(255,90,74,.16)}
   @media (orientation:portrait){#bag,#bag.tch{width:96vw;min-width:0}}`;
@@ -212,17 +225,17 @@
     if (!B.open || (dg && dg.on)) return; const b = G.bag, s = B.src, cs = cell(), en = entries(), sel = b.items.indexOf(B.sel) >= 0 ? B.sel : (B.sel = null), sg = siege(); el.classList.toggle('tch', TCH);
     $('bg-title').textContent = s.kind === 'ground' ? 'BAG' : 'SEARCH'; $('bg-st').textContent = s.title; $('bg-cap').textContent = 'BAG ' + used() + '/' + b.cols * b.rows;
     const msg = B.msg && B.msg.t > performance.now() ? B.msg.s : null; el.classList.toggle('bad', !!msg);
-    $('bg-info').innerHTML = msg ? `<b style="color:#ff6a5a;letter-spacing:.16em">${msg}</b>` : sel ? `<span style="color:${D(sel).col}">${D(sel).name}</span> · ${CATS[D(sel).cat][0].toLowerCase()} · ${D(sel).val} gold${sg ? sel.sec ? ' · <span style="color:#7fe0a0">secured</span>' : ' · not secured yet' : ''}` : sg ? (b.items.some(it => !it.sec) ? worth(b.items.filter(it => !it.sec)) + ' gold of goods at risk · secured when the wave is cleared' : b.items.length ? 'all secured · ' + worth(b.items) + ' gold of goods' : 'secured each time a wave is cleared') : b.items.length ? 'carrying ' + worth(b.items) + ' gold of goods · lost if you fall' : 'yours only if you get out';
+    $('bg-info').innerHTML = msg ? `<b style="color:#ff6a5a;letter-spacing:.16em">${msg}</b>` : sel ? `<span style="color:${D(sel).col}">${D(sel).name}</span>${cnt(sel) > 1 ? ' ×' + cnt(sel) : ''} · ${CATS[D(sel).cat][0].toLowerCase()} · ${D(sel).val * cnt(sel)} gold${sg ? sel.sec ? ' · <span style="color:#7fe0a0">secured</span>' : ' · not secured yet' : ''}` : sg ? (b.items.some(it => !it.sec) ? worth(b.items.filter(it => !it.sec)) + ' gold of goods at risk · secured when the wave is cleared' : b.items.length ? 'all secured · ' + worth(b.items) + ' gold of goods' : 'secured each time a wave is cleared') : b.items.length ? 'carrying ' + worth(b.items) + ' gold of goods · lost if you fall' : 'yours only if you get out';
     const L = $('bg-list'); L.style.height = b.rows * cs + 'px';
-    L.innerHTML = en.length ? en.map((q, i) => { const d = D(q.it); return `<div class="bg-row${B.bad === i ? ' bad' : ''}" data-bi="${i}" style="border-left-color:${d.col}"><img src="${icon(q.it, 1)}" alt=""><span><b style="color:${d.col}">${d.name}</b><em>${q.pk ? 'ON THE FLOOR' : CATS[d.cat][0]} · ${d.w}x${d.h}</em></span><i>${d.val}g</i></div>`; }).join('') : `<div class="bg-empty">${s.kind === 'ground' ? 'Nothing at your feet. Tap an item in the bag, then DROP, USE or ROTATE.' : 'Empty.'}</div>`;
+    L.innerHTML = en.length ? en.map((q, i) => { const d = D(q.it); return `<div class="bg-row${B.bad === i ? ' bad' : ''}" data-bi="${i}" style="border-left-color:${d.col}"><img src="${icon(q.it, 1)}" alt=""><span><b style="color:${d.col}">${d.name}${nx(q.it)}</b><em>${q.pk ? 'ON THE FLOOR' : CATS[d.cat][0]} · ${d.w}x${d.h}</em></span><i>${d.val * cnt(q.it)}g</i></div>`; }).join('') : `<div class="bg-empty">${s.kind === 'ground' ? 'Nothing at your feet. Tap an item in the bag, then DROP, USE or ROTATE.' : 'Empty.'}</div>`;
     L.style.touchAction = L.scrollHeight > L.clientHeight + 2 ? 'pan-y' : 'none';
     const g = $('bg-grid'); g.style.width = b.cols * cs + 'px'; g.style.height = b.rows * cs + 'px'; g.style.backgroundSize = cs + 'px ' + cs + 'px';
-    g.innerHTML = b.items.map((it, i) => { const [w, h] = dims(it); return `<div class="bg-it${it === sel ? ' sel' : ''}${sg && it.sec ? ' sec' : ''}" data-gi="${i}" style="left:${it.x * cs + 1}px;top:${it.y * cs + 1}px;width:${w * cs - 1}px;height:${h * cs - 1}px;border-color:${D(it).col}"><img src="${icon(it)}" alt=""></div>`; }).join('');
+    g.innerHTML = b.items.map((it, i) => { const [w, h] = dims(it); return `<div class="bg-it${it === sel ? ' sel' : ''}${sg && it.sec ? ' sec' : ''}${cnt(it) > 1 ? ' stk' : ''}" data-gi="${i}" style="left:${it.x * cs + 1}px;top:${it.y * cs + 1}px;width:${w * cs - 1}px;height:${h * cs - 1}px;border-color:${D(it).col}"><img src="${icon(it)}" alt="">${cnt(it) > 1 ? '<span class="bg-n">×' + cnt(it) + '</span>' : ''}</div>`; }).join('');
     const bt = k => el.querySelector('[data-bag="' + k + '"]'); bt('all').disabled = !en.length; bt('drop').disabled = !sel; bt('rot').disabled = !sel || D(sel).w === D(sel).h; bt('use').disabled = !sel || !(sel.wd || IT[sel.id].use); bt('use').textContent = sel && sel.wd ? 'Equip' : 'Use';
   }
   const flash = (s, i) => { B.msg = { s, t: performance.now() + 900 }; B.bad = i == null ? -1 : i; HP.audio.play('ui', null, null, .6); HP.buzz && HP.buzz(30); paint(); setTimeout(() => { B.bad = -1; paint(); }, 950); };
   const ground = () => { const p = G.player, pile = (G.boxes || []).find(b => b.type === 'pile' && b.level === p.level && HP.dist(b.x, b.y, p.x, p.y) < 56); return pile ? { kind: 'pile', items: pile.items, title: 'DROPPED HERE', x: pile.x, y: pile.y, c: pile } : { kind: 'ground', items: [], title: 'AT YOUR FEET', x: p.x, y: p.y, level: p.level }; };
-  const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) near.items.push(...items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
+  const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) put(near.items, items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
   function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
   function closeP() {
     if (!B.open) return; B.open = false; el.style.display = 'none'; endDrag(); hideBtns(false); const s = B.src; B.src = null; B.sel = null; if (!s) return;
@@ -234,16 +247,18 @@
   function take(q) {
     const p = G.player, s = B.src, it = q.it, d = D(it);
     if (q.pk) { if (G.pickups.indexOf(q.pk) < 0) return true; if (!stow(it)) return false; G.pickups.splice(G.pickups.indexOf(q.pk), 1); return true; }
-    if (d.util && p.util[it.id] < HP.M.utilCap) d.use(p); else if (it.id === 'medkit' && p.hp < p.maxHp - 4) d.use(p); else if (!stow(it)) return false;
+    // grenades go to the belt and a medkit is used on a wound, one at a time; whatever is left of the stack goes in the bag
+    let n = cnt(it); while (n > 0 && (d.util ? p.util[it.id] < HP.M.utilCap : it.id === 'medkit' && p.hp < p.maxHp - 4) && d.use(p)) n--;
+    if (n > 0) { setN(it, n); if (!stow(it)) return false; }
     const i = s.items.indexOf(it); if (i >= 0) s.items.splice(i, 1); return true;
   }
   const act = {
     close: () => closeP(),
     all: () => { let miss = 0, got = 0; for (const q of entries()) { if (take(q)) got++; else miss++; } if (got) HP.audio.play('pickup', null, null, .6); if (miss) flash('NO ROOM'); else paint(); },
-    drop: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return; b.items.splice(b.items.indexOf(it), 1); B.sel = null; if (it.wd) G.pickups.push({ kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: HP.rand(-40, 40), vy: HP.rand(-40, 40) }); else { delete it.x; delete it.y; it.r = 0; B.src.items.push(it); } paint(); },
+    drop: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return; b.items.splice(b.items.indexOf(it), 1); B.sel = null; if (it.wd) G.pickups.push({ kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: HP.rand(-40, 40), vy: HP.rand(-40, 40) }); else { delete it.x; delete it.y; it.r = 0; put(B.src.items, [it]); } paint(); },
     use: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return;
       if (it.wd) { b.items.splice(b.items.indexOf(it), 1); B.sel = null; const pk = { kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: 0, vy: 0 }; G.pickups.push(pk); p.takeWeapon(pk); paint(); return; }
-      const d = IT[it.id]; if (!d.use) return; if (!d.use(p)) { flash(it.id === 'medkit' ? 'FULL HEALTH' : 'ALREADY FULL'); return; } b.items.splice(b.items.indexOf(it), 1); B.sel = null; HP.audio.play('pickup', null, null, .6); paint(); },
+      const d = IT[it.id]; if (!d.use) return; if (!d.use(p)) { flash(it.id === 'medkit' ? 'FULL HEALTH' : 'ALREADY FULL'); return; } if (cnt(it) > 1) setN(it, cnt(it) - 1); else { b.items.splice(b.items.indexOf(it), 1); B.sel = null; } HP.audio.play('pickup', null, null, .6); paint(); },
     rot: () => { const it = B.sel, b = G.bag; if (!it) return; const r0 = it.r ? 1 : 0, x0 = it.x, y0 = it.y; it.r = 1 - r0; const [w, h] = dims(it); if (!free(b, x0, y0, w, h, it) && !fitR(b, it, it)) { it.r = r0; it.x = x0; it.y = y0; flash('NO ROOM'); return; } paint(); },
   };
   let dragged = false;
@@ -260,15 +275,20 @@
   const inR = (r, x, y, m) => x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m;
   // the cell the dragged thing would land in, or null when the finger is off the grid
   const cellAt = (q, x, y) => { const g = $('bg-grid').getBoundingClientRect(), cs = cell(), b = G.bag, [w, h] = dims(q.it); if (!inR(g, x, y, cs * .45)) return null; const gx = q.kind === 'g' ? q.it.x * cs + x - q.x0 : x - g.left - w * cs / 2, gy = q.kind === 'g' ? q.it.y * cs + y - q.y0 : y - g.top - h * cs / 2 - (q.touch ? 18 : 0); return { x: HP.clamp(Math.round(gx / cs), 0, Math.max(0, b.cols - w)), y: HP.clamp(Math.round(gy / cs), 0, Math.max(0, b.rows - h)) }; };
+  // the stack a dragged thing would pour into at that cell: one of its own kind under the footprint, with room left
+  const stackAt = (b, it, x, y, w, h) => { if (it.wd) return null; for (const q of b.items) { if (!same(it, q) || cnt(q) >= cap(q)) continue; const [ow, oh] = dims(q); if (x < q.x + ow && q.x < x + w && y < q.y + oh && q.y < y + h) return q; } return null; };
   const overList = (x, y) => inR(el.querySelector('.bg-left').getBoundingClientRect(), x, y, 0);
-  const lift = q => { const cs = cell(), [w, h] = dims(q.it), d = D(q.it), r0 = q.n.getBoundingClientRect(); q.gx = r0.left; q.gy = r0.top; q.on = true; q.n.classList.add('drag'); ghost = document.createElement('div'); ghost.className = 'bg-ghost'; ghost.style.width = w * cs - 1 + 'px'; ghost.style.height = h * cs - 1 + 'px'; ghost.style.borderColor = d.col; ghost.innerHTML = `<img src="${icon(q.it)}" alt="">`; document.body.appendChild(ghost); mark = document.createElement('div'); mark.className = 'bg-mark'; mark.style.display = 'none'; $('bg-grid').appendChild(mark); };
+  const lift = q => { const cs = cell(), [w, h] = dims(q.it), d = D(q.it), r0 = q.n.getBoundingClientRect(); q.gx = r0.left; q.gy = r0.top; q.on = true; q.n.classList.add('drag'); ghost = document.createElement('div'); ghost.className = 'bg-ghost'; ghost.style.width = w * cs - 1 + 'px'; ghost.style.height = h * cs - 1 + 'px'; ghost.style.borderColor = d.col; ghost.innerHTML = `<img src="${icon(q.it)}" alt="">${cnt(q.it) > 1 ? '<span class="bg-n">×' + cnt(q.it) + '</span>' : ''}`; document.body.appendChild(ghost); mark = document.createElement('div'); mark.className = 'bg-mark'; mark.style.display = 'none'; $('bg-grid').appendChild(mark); };
   const track = (q, x, y) => { const cs = cell(), [w, h] = dims(q.it), c = cellAt(q, x, y); ghost.style.left = (q.kind === 'g' ? q.gx + x - q.x0 : x - w * cs / 2) + 'px'; ghost.style.top = (q.kind === 'g' ? q.gy + y - q.y0 : y - h * cs / 2 - (q.touch ? 18 : 0)) + 'px';
-    if (c) { mark.style.display = 'block'; mark.style.left = c.x * cs + 'px'; mark.style.top = c.y * cs + 'px'; mark.style.width = w * cs + 1 + 'px'; mark.style.height = h * cs + 1 + 'px'; mark.classList.toggle('no', !free(G.bag, c.x, c.y, w, h, q.kind === 'g' ? q.it : null)); } else mark.style.display = 'none';
+    if (c) { mark.style.display = 'block'; mark.style.left = c.x * cs + 'px'; mark.style.top = c.y * cs + 'px'; mark.style.width = w * cs + 1 + 'px'; mark.style.height = h * cs + 1 + 'px'; mark.classList.toggle('no', !free(G.bag, c.x, c.y, w, h, q.kind === 'g' ? q.it : null) && !stackAt(G.bag, q.it, c.x, c.y, w, h)); } else mark.style.display = 'none';
     $('bg-list').classList.toggle('drop', q.kind === 'g' && !c && overList(x, y)); };
   const land = (q, x, y) => { const b = G.bag, it = q.it, c = cellAt(q, x, y), [w, h] = dims(it);
-    if (q.kind === 'g') { if (b.items.indexOf(it) < 0) return; if (c) { if (free(b, c.x, c.y, w, h, it)) { it.x = c.x; it.y = c.y; } else if (c.x !== it.x || c.y !== it.y) flash('NO ROOM'); } else if (overList(x, y)) { B.sel = it; act.drop(); } return; }
+    if (q.kind === 'g') { if (b.items.indexOf(it) < 0) return; if (c) { const tg = free(b, c.x, c.y, w, h, it) ? null : stackAt(b, it, c.x, c.y, w, h);
+        if (tg) { const m = Math.min(cap(tg) - cnt(tg), cnt(it)); setN(tg, cnt(tg) + m); if (m >= cnt(it)) { b.items.splice(b.items.indexOf(it), 1); if (B.sel === it) B.sel = tg; } else setN(it, cnt(it) - m); HP.audio.play('pickup', null, null, .5); }
+        else if (free(b, c.x, c.y, w, h, it)) { it.x = c.x; it.y = c.y; } else if (c.x !== it.x || c.y !== it.y) flash('NO ROOM'); } else if (overList(x, y)) { B.sel = it; act.drop(); } return; }
     const s = B.src; if (!c || !s || (q.pk ? G.pickups.indexOf(q.pk) < 0 : s.items.indexOf(it) < 0)) return;
-    if (free(b, c.x, c.y, w, h)) { it.x = c.x; it.y = c.y; b.items.push(it); } else if (!stow(it)) { flash('NO ROOM', q.i); return; }
+    // stacks of its kind fill first (the one it was dropped on before the others); what is left over takes the cell
+    if (merge(b.items, it, stackAt(b, it, c.x, c.y, w, h))) { if (free(b, c.x, c.y, w, h)) { it.x = c.x; it.y = c.y; b.items.push(it); } else if (!stow(it)) { flash('NO ROOM', q.i); return; } }
     if (q.pk) G.pickups.splice(G.pickups.indexOf(q.pk), 1); else s.items.splice(s.items.indexOf(it), 1); HP.audio.play(D(it).rar >= 3 ? 'loot_rare' : 'pickup', null, null, .6); };
   el.addEventListener('pointerdown', ev => { if (!B.open || dg || (ev.pointerType === 'mouse' && ev.button)) return; const n = ev.target.closest('.bg-it'), row = n ? null : ev.target.closest('.bg-row'), base = { x0: ev.clientX, y0: ev.clientY, on: false, id: ev.pointerId, touch: ev.pointerType !== 'mouse' };
     if (n) { const it = G.bag.items[+n.dataset.gi]; if (it) dg = Object.assign(base, { kind: 'g', it, n }); }
@@ -303,6 +323,8 @@
       this.ctx = { label: best.type === 'safe' && !best.opened ? 'CRACK' : 'SEARCH', kind: 'bagc', c: best };
     }; }
 
+  // once the new pickups are secured they close up with the secured stacks of their kind
+  const compact = () => { const a = G.bag.items; for (let i = a.length - 1; i > 0; i--) { const it = a[i]; if (!merge(a.slice(0, i), it)) { if (B.sel === it) B.sel = null; a.splice(i, 1); } } };
   // ---------- per-frame: drops, the long magnet, the open panel, checkpoints ----------
   { const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
       us0(dt); const p = G.player; if (!p || !G.bag) return; const L = G.levels[p.level];
@@ -312,7 +334,7 @@
         if (p.dead || G.done || U.screen !== 'play' || p.state !== 'normal' || p.hp < B.hp - .01 || (G.alert === 3 && B.alert < 3) || (I.move.mag > .35 && B.t > .3) || I.pressed.fire || I.pressed.roll || I.pressed.melee || HP.dist(p.x, p.y, s.x, s.y) > 100) { const hit = p.hp < B.hp - .01; closeP(); if (hit && !p.dead) F.text(p.x, p.y - 44, 'BAG CLOSED', '#ff9a6a', p.level); }
         else { B.hp = p.hp; B.alert = Math.min(B.alert, G.alert); } }
       // the siege has no exfil: the bag is secured each time a wave is cleared, and only what came after that is at risk
-      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n++; } if (n) { U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
+      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n += cnt(it); } if (n) { compact(); U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
       // a checkpoint remembers the bag, every container, and what is still on the bodies (they are gone after a reload, so their pockets become piles where they lay)
       if (G.cp && !G.cp.bag) { try { const bx = (G.boxes || []).map(b => ({ level: b.level, x: b.x, y: b.y, ax: b.ax, ay: b.ay, k: b.k, out: b.out, type: b.type, items: b.items, opened: b.opened, seen: b.seen || 0, coins: b.coins || 0, prog: 0 })), pile = (level, x, y, items, seen) => bx.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, seen: seen ? 1 : 0, coins: 0, prog: 0 });
           for (const e of G.enemies) if (e.dead && e.loot && e.loot.items && e.loot.items.length) pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
@@ -336,9 +358,9 @@
   const goalTxt = g => [g[4] ? g[4] + ' gold' : '', g[5] ? g[5] + ' salvage' : '', g[6] ? g[6] + ' upgrade token' + (g[6] > 1 ? 's' : '') : ''].filter(Boolean).join(' · ');
   const checkGoals = () => { const f = fen(), got = []; for (const g of GOALS) if (!f.goals[g[0]] && g[3]()) { f.goals[g[0]] = 1; P.gold += g[4]; P.salv = (P.salv || 0) + g[5]; f.tokens += g[6]; got.push(g); } return got; };
   { const r0 = U.results; U.results = (win) => {
-      closeP(); const f = fen(), b = G.bag, all = b ? b.items : [], sg = !win && siege(), items = win ? all : sg ? all.filter(it => it.sec) : [], n = items.length, lost = all.length - n, val = worth(items), keep = win || n > 0; let extra = '';
+      closeP(); const f = fen(), b = G.bag, all = b ? b.items : [], sg = !win && siege(), items = win ? all : sg ? all.filter(it => it.sec) : [], n = total(items), lost = total(all) - n, val = worth(items), keep = win || n > 0; let extra = '';
       if (keep && n) { let sold = 0;
-        for (const it of items) { if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + 1; continue; } const w = it.wd; if (w.stash) continue; if (P.stash.length < STASH_MAX) { const s = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null }; if (w.uniq) { s.uniq = w.uniq; (P.uniq || (P.uniq = {}))[w.uniq] = 1; } P.stash.push(s); } else { P.gold += WSELL[Math.min(w.rar, 5)]; sold++; } }
+        for (const it of items) { if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + cnt(it); continue; } const w = it.wd; if (w.stash) continue; if (P.stash.length < STASH_MAX) { const s = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null }; if (w.uniq) { s.uniq = w.uniq; (P.uniq || (P.uniq = {}))[w.uniq] = 1; } P.stash.push(s); } else { P.gold += WSELL[Math.min(w.rar, 5)]; sold++; } }
         f.ext += n; f.val += val; f.best = Math.max(f.best, n); const C = HP.career ? HP.career() : null; if (C) { C.loot = (C.loot || 0) + n; C.lootVal = (C.lootVal || 0) + val; } if (sold) extra = ' · stash full, ' + sold + ' weapon' + (sold > 1 ? 's' : '') + ' sold';
       }
       const goals = keep ? checkGoals() : []; if (b) b.items = [];

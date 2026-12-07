@@ -492,7 +492,7 @@
     get sprintK() { return HP.M.sprint; }
     onFocusButton() {
       if (this.execSeq) return;
-      if (this.focusOn) return this.endFocus(true);
+      if (this.focusOn) { const n = (this.tags || []).length; this.focus = Math.min(100, this.focus + n * 3); F.text(this.x, this.y - 30, 'CANCELLED', '#889', this.level); return this.endFocus(false); }
       if (this.focus >= 15 && this.state !== 'dead') { this.focusOn = true; this.tags = []; HP.audio.play('focus', null, null, .8); F.zoomPunch = .06; if (this.w.ammo <= 0 && this.w.reserve > 0) { const w = this.w, take = Math.min(w.mag, w.reserve); w.ammo = take; w.reserve -= take; this.reloadT = 0; } }
       else F.text(this.x, this.y - 30, 'NO FOCUS', '#889', this.level);
     }

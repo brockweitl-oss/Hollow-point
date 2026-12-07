@@ -61,6 +61,8 @@
     if (HP.ui && HP.ui.onTap && HP.ui.blocking()) { for (const t of e.changedTouches) HP.ui.onTap(t.clientX, t.clientY); e.preventDefault(); return; }
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY;
+      // dead eye: a man standing under a button can still be tagged. The first tap on him tags, the next one is the button
+      { const fp = HP.game && HP.game.player; if (fp && fp.focusOn && !fp.execSeq && HP.ui && HP.ui.enemyAt) { const be = HP.ui.enemyAt(x, y); if (be && !fp.tags.some(q => q.e === be)) { fp.tagEnemy(be); continue; } } }
       const b = btnAt(x, y);
       if (b) { touches.set(t.identifier, { kind: 'btn', btn: b.id, x0: x, y0: y }); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue; }
       if (HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y)) continue;
