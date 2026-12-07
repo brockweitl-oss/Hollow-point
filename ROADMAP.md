@@ -1,5 +1,9 @@
 # Hollow Point roadmap
 
+## Prototype build 0.31
+
+All four Provenance debrief marks were earned through real inputs. The Hunter run finished in 1:27 with one guard death, three shots and zero alarms. The portable replay uses the west curb for this approach. Device measurement exports now separate crowded scenes and the first second after floor, viewport, checkpoint and visibility changes.
+
 ## Prototype build 0.30
 
 - Wraith's gait follows distance traveled. Paired moves account for victim size, nearby walls and the available landing. The movement fixture exercises guard, officer and heavy contacts in eight directions. Thumb ownership, retained aim, manual fire and competing ACT prompts have dedicated checks.

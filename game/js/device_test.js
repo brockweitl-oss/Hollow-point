@@ -1,11 +1,13 @@
 // Opt-in device measurements. Exported locally from Pause on ?deviceTest runs.
 'use strict';
 (() => {
-  const phases = new Map(), events = [], failures = new Set(), heap = [];
+  const phases = new Map(), scenes = new Map(), events = [], failures = new Set(), heap = [];
+  let transitionUntil = 0, nextCrowdCheck = 0, crowded = false;
   let previous = null, pendingTouch = null, floor = '', lastHeap = -Infinity;
   const mark = (event, detail) => {
     events.push({ atMs: Math.round(performance.now()), event, detail });
     if (events.length > 500) events.shift();
+    if (['floor','resize','checkpoint','retry','visibility'].includes(event)) transitionUntil = performance.now() + 1000;
   };
   function record(values, ms) {
     const index = Math.min(1000, Math.max(0, Math.round(ms)));
@@ -33,6 +35,7 @@
       for (const e of list.getEntries()) if (e.responseStatus >= 400) failures.add(e.name);
     }).observe({ type: 'resource', buffered: true });
   }
+  addEventListener('resize', () => mark('resize', [innerWidth,innerHeight]));
   document.addEventListener('visibilitychange', () => { previous = pendingTouch = null; mark('visibility', document.visibilityState); });
   document.addEventListener('click', e => {
     const action = e.target.closest?.('[data-go]')?.dataset.go;
@@ -45,7 +48,21 @@
     if (pendingTouch !== null) { record(touches, now-pendingTouch); pendingTouch = null; }
     const phase = g.alarm?.on ? 'alarm' : g.alert >= 2 ? 'search/combat' : 'quiet';
     if (!phases.has(phase)) phases.set(phase, new Uint32Array(1001));
-    if (previous !== null) record(phases.get(phase), t-previous);
+    if (t >= nextCrowdCheck) {
+      nextCrowdCheck = t + 500;
+      let nearby = 0;
+      for (const civilian of g.civs || []) {
+        if (!civilian.dead && civilian.level === g.player.level &&
+            Math.hypot(civilian.x-g.player.x,civilian.y-g.player.y) < 7*HP.T) nearby++;
+      }
+      crowded = nearby >= 3;
+    }
+    const scene = now < transitionUntil ? 'transition' : crowded ? 'crowded' : 'open';
+    if (!scenes.has(scene)) scenes.set(scene, new Uint32Array(1001));
+    if (previous !== null) {
+      record(phases.get(phase), t-previous);
+      record(scenes.get(scene), t-previous);
+    }
     previous = t;
     if (performance.memory && now-lastHeap >= 10000) {
       heap.push([Math.round(now), performance.memory.usedJSHeapSize]); lastHeap = now;
@@ -56,6 +73,7 @@
     return { build: document.querySelector('#scr-title .kicker')?.textContent, browser: navigator.userAgent,
       viewport: [innerWidth, innerHeight], dpr: devicePixelRatio, rendererDpr: window.HP?.render?.dpr,
       renderedFloors: (window.HP?.game?.levels || []).filter(l => l.floorC).length,
+      scenes: Object.fromEntries([...scenes].map(([k,v]) => [k,summarize(v)])),
       frames: Object.fromEntries([...phases].map(([k,v]) => [k,summarize(v)])),
       failedSheets: Object.entries(window.HP?.anim?.sheet || {}).filter(([, image]) => image.complete && !image.naturalWidth).map(([name]) => name),
       touchToRenderedFrame: summarize(touches), jsHeapBytes: heap.slice(), events: events.slice(), failedResources: [...failures] };

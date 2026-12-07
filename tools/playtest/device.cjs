@@ -15,7 +15,7 @@ module.exports = async function device(page) {
   await page.evaluate(() => HP.pause());
   const report = await page.evaluate(() => hpDeviceTest.report());
   if (report.viewport[0] !== 390 || !report.events.some(e => e.event === 'floor') ||
-      report.failedSheets.length || report.failedResources.length) throw Error(JSON.stringify(report));
+      !report.scenes.transition?.n || report.failedSheets.length || report.failedResources.length) throw Error(JSON.stringify(report));
   const save = await page.$('#hp-device-export');
   if (!save || !await save.evaluate(el => el.textContent.includes('Save device measurements'))) throw Error('Device export unavailable');
   console.log('Phone viewport ' + report.viewport.join('x') + ' · frame p50/p95 ' +

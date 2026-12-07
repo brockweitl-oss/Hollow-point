@@ -6,6 +6,8 @@ const galaRoute = [
   [47,11], [47,14], [52,17,'SLIP HOIST BRAKE'], [47,14], [47,11], [37,11],
   [37,14], [30,28], [30,38],
 ];
+// Wait for the final appointment within a short run of the west car.
+const galaHunterRoute = [...galaRoute, [17, 40]];
 const gridRoute = [
   [9, 16, 'STAIRS'],
   [18, 24, 'VENT'],
@@ -53,6 +55,7 @@ async function observe(page) {
         at: [e.x / 48, e.y / 48],
         near: Math.hypot(e.x - p.x, e.y - p.y),
         visible: L.los(p.x, p.y, e.x, e.y),
+        screen: HP.worldToScreen(e.x, e.y),
         behind: Math.cos(e.ang - Math.atan2(e.y - p.y, e.x - p.x)) > 0.35,
       }))
       .filter((e) => e.type !== 'dog')
@@ -188,18 +191,24 @@ async function playContract(page, c, id, style) {
       continue;
     }
     if (id === 'gala' && style !== 'loud') {
-      if (s.goal === 'zone' && (s.mode === style || style === 'ghost')) {
+      const route = style === 'hunter' ? galaHunterRoute : galaRoute;
+      const atExitStage = s.goal === 'zone' && (style !== 'hunter' || step === route.length);
+      if (atExitStage && (s.mode === style || style === 'ghost')) {
         const exitX = s.pos[0] < 30 ? 6 : 56;
         await c.walk(exitX, 40, s.mode === 'ghost' ? 'walk' : 'run', 6000);
-      } else if (s.goal === 'zone') {
-        const foe = s.foes.find(e => e.visible && !e.tag && e.near < 410);
-        if (!foe) await c.walk(29, 38, 'walk', 3500);
+      } else if (atExitStage) {
+        const foe = s.foes.find(e => e.visible && !e.tag && (style === 'ko' ? e.near < 410 :
+          e.near < 710 && e.screen.x > 0 && e.screen.x < 844 && e.screen.y > 0 && e.screen.y < 390));
+        if (!foe) {
+          const waitAt = style === 'hunter' ? [19,40] : [29,38];
+          await c.walk(...waitAt, 'walk', 3500);
+        }
         else if (style === 'ko') {
           await c.walk(...foe.at, 'sneak', 3000, true, null, foe.id);
           if ((await c.state()).melee === 'TAKEDOWN') { await c.press('melee'); await c.wait(1100); }
         } else await c.tag(foe.screenIndex, 3);
-      } else if (step < galaRoute.length) {
-        const [x, y, act] = galaRoute[step];
+      } else if (step < route.length) {
+        const [x, y, act] = route[step];
         await c.walk(x, y, 'walk', 5000, false, act);
         const near = await c.state();
         if (act && near.act === act) { await c.press('action'); step++; }

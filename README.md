@@ -9,7 +9,7 @@ Prototype build, version 0.x.
 
 ## Phone measurements
 
-Open `game/?deviceTest=1` on the phone. Play a quiet room, trigger an alarm, change floors, retry a checkpoint and resume after locking the screen. Pause and choose **Save device measurements** to download the local JSON. It records rendered-frame intervals during play, touch-to-render timing, floor changes, page visibility, available JavaScript heap readings and resource failures. Touch-to-render measures the browser callback through completion of the drawing code. Hardware input delay and display latency require a device recording.
+Open `game/?deviceTest=1` on the phone. Play a quiet room, trigger an alarm, change floors, retry a checkpoint and resume after locking the screen. Pause and choose **Save device measurements** to download the local JSON. It records rendered-frame intervals during play (quiet, search/combat and alarm), separate samples around crowds and transitions, touch-to-render timing, floor changes, page visibility, available JavaScript heap readings and resource failures. Touch-to-render measures the browser callback through completion of the drawing code. Hardware input delay and display latency require a device recording.
 
 ## Touch playtests
 
