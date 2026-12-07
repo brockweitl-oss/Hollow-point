@@ -229,9 +229,9 @@
   U.results = (win) => {
     const S = G.stats, P = HP.profile; const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
     let rating = 'PROFESSIONAL', rc = '#cfd8e2';
-    if (!win) { rating = 'CONTRACT FAILED'; rc = '#ff4a3a'; } else if (S.spotted === 0 && S.kills === 0) { rating = 'GHOST'; rc = '#7fd0a0'; } else if (S.spotted === 0) { rating = 'SHADOW'; rc = '#7fd0a0'; } else if (S.alarms === 0 && S.spotted <= 2) { rating = 'PROFESSIONAL'; } else if (S.kills >= 12) { rating = 'ONE MAN ARMY'; rc = '#ffcf70'; } else { rating = 'LOUD'; rc = '#ff9040'; }
+    if (!win) { rating = 'CONTRACT FAILED'; rc = '#ff4a3a'; } else if (S.spotted === 0 && S.kills === 0) { rating = 'GHOST'; rc = '#7fd0a0'; } else if (S.spotted === 0) { rating = 'SHADOW'; rc = '#7fd0a0'; } else if (S.alarms === 0 && !S.fought && S.spotted <= 2) { rating = 'PROFESSIONAL'; } else if (S.kills >= 12) { rating = 'ONE MAN ARMY'; rc = '#ffcf70'; } else { rating = 'LOUD'; rc = '#ff9040'; }
     let bonus = 0; const rows = [];
-    if (win) { bonus += 300; rows.push(['Contract complete', '+300']); if (S.spotted === 0) { bonus += 400; rows.push(['Never spotted', '+400']); } if (S.alarms === 0) { bonus += 150; rows.push(['No alarms', '+150']); } if (S.vipKilled) { bonus += 200; rows.push(['Bonus target eliminated', '+200']); } if (S.bestCombo >= 5) { bonus += S.bestCombo * 15; rows.push(['Best chain x' + S.bestCombo, '+' + S.bestCombo * 15]); } }
+    if (win) { bonus += 300; rows.push(['Contract complete', '+300']); if (S.spotted === 0) { bonus += 400; rows.push(['Never spotted', '+400']); } if (S.alarms === 0 && !S.fought) { bonus += 150; rows.push(['No alarms', '+150']); } if (S.vipKilled) { bonus += 200; rows.push(['Bonus target eliminated', '+200']); } if (S.bestCombo >= 5) { bonus += S.bestCombo * 15; rows.push(['Best chain x' + S.bestCombo, '+' + S.bestCombo * 15]); } }
     if (win) { let g = 120; if (S.spotted === 0) g += 100; if (S.vipKilled) g += 80; P.gold += g; rows.push(['Contract fee', '+' + g + ' gold']); }
     const lv0 = P.level; if (bonus) HP.addXP(bonus, null, true); const got = HP.extract(win); HP.saveProfile();
     if (win) { const B = P.best || (P.best = {}), b = B[G.mission.id]; if (!b || S.time < b.time) B[G.mission.id] = { rating, time: Math.round(S.time) }; HP.saveProfile(); }

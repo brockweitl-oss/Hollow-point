@@ -22,18 +22,20 @@
     setTimeout(() => {
       if (G.player !== finishedPlayer || !G.done) return;
       running = false; U.results(win);
-    }, win ? 900 : 300); if (win) { U.banner('EXFIL', 'Contract complete', '#7fe0a0'); F.slowmo(.3, 1); } };
+    }, win ? 900 : 300); if (win) { U.banner((G.mission && G.mission.name ? G.mission.name + ': ' : '') + 'EXFIL', 'Contract complete', '#7fe0a0'); F.slowmo(.3, 1); } };
   function update(rdt) {
     I.update(rdt); if (I.pressed.pause) HP.pause();
     if (F.hitstop > 0) { F.hitstop -= rdt; F.update(0, rdt); return; }
     const dt = rdt * F.timeScale; G.time += dt; const p = G.player;
-    p.update(dt, rdt);
+    p.update(dt, rdt); p.lowShown = !!p.lowCtx && p.state === 'normal' && !p.dead && !p.hidden && (!p.ctx || p.ctx.kind === 'vault'); if (p.lowShown) p.ctx = p.lowCtx;   // light switch: last in the ACT ranking
     for (const e of G.enemies) e.update(dt);
     G.updateBullets(dt); G.updateDoors(dt); G.updateAlarm(dt); G.updateTactics(dt); G.updateSecurity(dt);
     for (let i = G.noises.length - 1; i >= 0; i--) { G.noises[i].t += dt; if (G.noises[i].t > .5) G.noises.splice(i, 1); }
     // alert level
     let a = 0; for (const e of G.enemies) { if (e.dead) continue; if (e.state === 'combat' || e.state === 'alarmrun') a = 3; else if (e.state === 'search') a = Math.max(a, 2); else if (e.state === 'suspicious' || e.state === 'investigate' || e.state === 'challenge') a = Math.max(a, 1); }
     G.cautionT = (G.cautionT || 0) - dt; if (G.cautionT > 0) a = Math.max(a, 2); if (a === 3) G.cautionT = 25; G.alert = a; G.seenT += dt; G.combatT += dt;
+    // debrief truth: a sustained exchange of fire is on the record even when nobody reached an alarm panel
+    if (a === 3 && !G.done && G.time - (p.an.fireAt == null ? -99 : p.an.fireAt) < 3.5) { const S = G.stats; S.fightT = (S.fightT || 0) + dt; if (S.fightT > 3) S.fought = 1; }
     if (G.tokens < 0) G.tokens = 0;
     F.update(dt, rdt); HP.audio.update(rdt, a === 3 ? 1 : a === 2 ? .55 : a === 1 ? .25 : 0); { const tl = G.levels[p.level].at(p.x, p.y); HP.audio.ambience(!!(tl.outside || tl.void), rdt); }
   }

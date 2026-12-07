@@ -38,7 +38,7 @@
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const CH = [
     { id: 'ghost', name: 'Ghost', text: () => 'Never be spotted', ok: S => S.spotted === 0, stealth: 1 },
-    { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0, stealth: 1 },
+    { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0 && !S.fought, stealth: 1 },
     { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 240), ok: (S, m) => S.time < (m.par || 240) },
     { id: 'wick', name: 'Gun-fu', text: () => 'Three finishers', ok: S => S.finishers >= 3 },
     { id: 'cell', name: 'Inside Source', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
@@ -192,7 +192,7 @@
     // countdowns
     if (D.timer) { D.timer.t -= dt; if (D.timer.t <= 10 && Math.floor(D.timer.t) !== Math.floor(D.timer.t + dt)) HP.audio.play('ui', null, null, .8, 1.6); if (D.timer.t <= 0) { const why = D.timer.fail; D.timer = null; if (why) { F.flash = 1; F.addShake(30); HP.audio.play('explosion', null, null, 1); G.failWhy = why; HP.endMission(false); } } }
     if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms && G.alarm.on && !D.alWarn) { D.alWarn = 1; U.addFeed('ALARM  ten seconds before the call gets out. Cut the last live panel to stop it', '#ff5a40'); }
-    if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms && G.alarm.on && G.alarm.t > 10 && G.alarmLive()) { G.failWhy = m.alarmFail || 'The alarm went twice. The targets were evacuated.'; U.banner('TARGETS EVACUATED', 'Contract void', '#ff4a3a', 3); HP.endMission(false); }
+    if (m.maxAlarms != null && !D.cut && S.alarms > m.maxAlarms && G.alarm.on && G.alarm.t > 10 && G.alarmLive()) { G.failWhy = m.alarmFail || 'The alarm went twice. The targets were evacuated.'; if ((m.objectives || []).some(o => o.kind === 'kill')) U.banner('TARGETS EVACUATED', 'Contract void', '#ff4a3a', 3); else U.banner('CONTRACT VOID', 'Second alarm', '#ff4a3a', 3); HP.endMission(false); }
     // hacking a lock: stay on it, and it is not quiet
     if (D.hack) { const h = D.hack, o = h.o; if (p.level !== o.level || HP.dist(p.x, p.y, o.x, o.y) > 80 || p.state !== 'normal') { D.hack = null; F.text(o.x, o.y - 30, 'HACK LOST', '#ff9040', o.level); }
       else { const need = (HP.profile.cls === 'operator' ? 5 : 8) * HP.M.hack, t0 = h.t; h.t += dt; if (Math.floor(h.t / 1.4) !== Math.floor(t0 / 1.4)) { G.noise(o.x, o.y, o.level, 150, 'impact', p); F.ring(o.x, o.y, 40, '143,208,255', o.level, .4); F.text(o.x, o.y - 30, 'HACK ' + Math.round(h.t / need * 100) + '%', '#8fd0ff', o.level); HP.audio.play('ui', o.x, o.y, .5, 1.3); }

@@ -44,7 +44,14 @@
       return (.55 + 2.4 * (1 - d / R)) * (vis * 1.25 + .15) * (da > fov * .7 ? .55 : 1) * (n >= 4 ? 1 : n >= 2 ? .6 : .32);
     }
     perceive(dt, L) {
-      const p = G.player; const s = this.stag > 0 ? 0 : this.canSee(p, L); this.seen = s > 0;
+      const p = G.player; let s = this.stag > 0 ? 0 : this.canSee(p, L);
+      // A firefight does not end because the one man with long eyes died: a guard already fighting keeps a clear line to a player
+      // who is shooting, or who stands inside one and a half times his sight, even past the range at which he would first notice him.
+      if (!(s > 0) && this.state === 'combat' && this.stag <= 0 && this.type !== 'dog' && this.weapon && !(this.blind > 0) && !p.dead && !p.hidden && !(p.vanishT > 0) && p.level === this.level && p.state !== 'hang' && p.state !== 'rappel' && p.state !== 'climb') {
+        const d = HP.dist(this.x, this.y, p.x, p.y), shooting = G.time - (p.an.fireAt == null ? -9 : p.an.fireAt) < 4, R = this.def.vision * (G.alert >= 2 ? 1.12 : 1);
+        if (d < (shooting ? 1100 : R * 1.5) && (shooting || p.vis > .2) && Math.abs(HP.angDiff(this.aim, Math.atan2(p.y - this.y, p.x - this.x))) < this.def.fov * 1.5 && L.los(this.x, this.y, p.x, p.y, p.ducked() && d > 70) && !G.smokeBlocks(this.level, this.x, this.y, p.x, p.y)) s = .2;
+      }
+      this.seen = s > 0;
       if (this.def.smell && !p.dead && p.level === this.level) { const d = HP.dist(this.x, this.y, p.x, p.y); if (d < this.def.smell && L.los(this.x, this.y, p.x, p.y)) { this.sus += 1.3 * dt * (1 - d / this.def.smell + .3); this.smellAt = { x: p.x, y: p.y }; } }
       if (this.state === 'combat') { if (s > 0) { this.lostT = 0; G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time }; G.seenT = 0; } else this.lostT += dt; return; }
       if (s > 0) { this.sus += s * dt * (G.alert >= 2 ? 1.7 : 1) * (this.hostileT > 0 ? 2 : 1); this.susAt = { x: p.x, y: p.y }; }
@@ -373,7 +380,9 @@
       if (this.def.shield && this.shieldUp !== false && this.stag <= 0 && Math.abs(HP.angDiff(this.aim, b.a + Math.PI)) < this.def.shield && this.state === 'combat') { // shield stops it
         F.impact(hx, hy, b.a, this.level, 'stone'); HP.audio.play('hit_armor', hx, hy, .7); this.an.rec.v += 60; this.x += Math.cos(b.a) * 2; this.y += Math.sin(b.a) * 2; this.blockN = (this.blockN || 0) + 1; if (this.blockN > 14) { this.stagger(1.6, b.a); this.blockN = 0; F.text(this.x, this.y - 36, 'GUARD BROKEN', '#ffd070', this.level); } return;
       }
-      if (this.def.frontArmor && fromFront) { dmg *= b.w.ap ? Math.min(1, this.def.frontArmor + .38) : b.w.hollow ? this.def.frontArmor * .75 : this.def.frontArmor; head = head && Math.random() < .35; HP.audio.play('hit_armor', hx, hy, .5); F.sparks(hx, hy, b.a + Math.PI, this.level, 5); }
+      if (this.def.frontArmor && fromFront) { dmg *= b.w.ap ? Math.min(1, this.def.frontArmor + .38) : b.w.hollow ? this.def.frontArmor * .75 : this.def.frontArmor; head = head && Math.random() < .35; HP.audio.play('hit_armor', hx, hy, .5); F.sparks(hx, hy, b.a + Math.PI, this.level, 5);
+        // plate turns most of a frontal round, never all of it: say so, and keep sustained fire lethal
+        if (b.team === 0) { dmg = Math.max(dmg, 4); if (G.time - (this.armTxtT || -9) > 1.1) { this.armTxtT = G.time; F.text(this.x, this.y - 44, 'ARMOUR', '#9fb8d0', this.level, true); } } }
       if (head) { dmg *= 2.4; }
       this.hp -= dmg; if (b.team === 0) this.suppress(1.5); this.an.hurt = .09; this.an.flinch = .21; if (this.aimT > 0 && !this.def.boss) this.aimT = Math.min(this.def.aim || .42, this.aimT + .14); this.an.sq.x = .84; G.stats.hits++; HP.audio.play('hit', hx, hy, .7);
       F.blood(hx, hy, b.a, this.level, head ? 2 : 1); this.vx += Math.cos(b.a) * (b.w.knock || 70); this.vy += Math.sin(b.a) * (b.w.knock || 70);
@@ -401,7 +410,8 @@
       
       if (this.def.officer) { HP.ui.addFeed('OFFICER DOWN  squad shaken', '#ffcf70'); for (const e of G.enemies) if (!e.dead && e !== this && e.level === this.level && e.state === 'combat' && HP.dist(e.x, e.y, this.x, this.y) < 520) { e.stagger(.5, null); e.restT = 2.2; } }
       if (HP.M.killHeal && wasCombat && !p.dead) p.hp = Math.min(p.maxHp, p.hp + HP.M.killHeal); if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + HP.M.killFocus);
-      if (!o.takedown && !o.finisher) HP.addXP(this.def.xp * (o.head ? 1.5 : 1) * (wasCombat ? 1 : 1.5), o.head ? 'Headshot' : wasCombat ? 'Kill' : 'Silent kill');
+      if (!o.takedown && !o.finisher) { const quiet = !wasCombat && !G.alarm.on && G.alert < 3 && !o.loud && !(o.weaponKind && !o.silent);   // a silent kill is one nobody could have heard
+        HP.addXP(this.def.xp * (o.head ? 1.5 : 1) * (quiet ? 1.5 : 1), o.head ? 'Headshot' : quiet ? 'Silent kill' : 'Kill'); }
       if (!o.takedown) { HP.audio.play('bodyfall', this.x, this.y, .7); G.noise(this.x, this.y, this.level, o.silent ? 70 : 150, 'body', p); }
       if (this.type === 'dog' && !o.takedown) HP.audio.play('bark', this.x, this.y, .4, .6);
       // anyone who watches him drop knows which way the shot came from

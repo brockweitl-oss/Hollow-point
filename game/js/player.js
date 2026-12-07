@@ -625,7 +625,7 @@
         if (!e.dead) {
           let dmg = w.dmg * (w.pellets || 1) * (w.pellets ? 1.6 : 3) * HP.M.focusDmg; if (e.def.frontArmor || e.def.shield) dmg *= .6; if (e.state !== 'combat' && !(e.hostileT > 0)) dmg *= 1.5;
           F.blood(e.x, e.y, this.ang, this.level, 2); HP.ui.hitmarker(true, e.hp - dmg <= 0); e.hp -= dmg; e.an.hurt = .2;
-          if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260 }); HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
+          if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260, loud: !w.suppressed, shot: 1 }); HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
         }
         q.i++; q.t = Math.max(.07, .5 / Math.max(3, w.rof)); F.stop(.02);
       }
@@ -664,7 +664,7 @@
       return chosen && {kind, label: kind === 'loot' ? 'SEARCH' : 'DRAG', e: chosen};
     }
     context() {
-      const L = G.levels[this.level]; let c = null; this.ctxEnemy = null;
+      const L = G.levels[this.level]; let c = null, low = null; this.ctxEnemy = null;
       if (this.state === 'hang') c = { label: 'BREACH', kind: 'breach' };
       else if (this.state !== 'normal') c = null;
       else {
@@ -702,13 +702,15 @@
         }
         if (!c && this.stance !== 'prone') c = this.bodyAction('drag', 46);
         if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { const sm = this.weapons.some(x => x && p.data && x.id === p.data.id); c = { label: sm ? 'TAKE AMMO' : this.weapons[1] ? 'SWAP GUN' : 'TAKE GUN', kind: 'take', p }; break; }
+        // A light switch is the lowest-ranked ACT: it is held aside here and only shown (main.js, after every
+        // contract's own prompts have had their turn) when nothing but a vault competes for the button.
         if (!c && G.power.on) {
           const sw = G.roomSwitches?.find(q => q.level === this.level && HP.dist(q.x, q.y, this.x, this.y) < 42 && q.lamps.some(l => !l.broken));
-          if (sw) c = { kind: 'switch', label: sw.off ? 'LIGHTS ON' : 'LIGHTS OFF', sw };
+          if (sw) low = { kind: 'switch', label: sw.off ? 'LIGHTS ON' : 'LIGHTS OFF', sw };
         }
         if (!c && this.stance !== 'prone') { const v = this.findVault(I.move.mag > .3 ? Math.atan2(I.move.y, I.move.x) : this.ang); if (v) c = { label: v.climb ? 'CLIMB' : 'VAULT', kind: 'vault', v }; }
       }
-      this.ctx = c;
+      this.ctx = c; this.lowCtx = low;
       // melee target: nearest man in reach, roughly in front
       let be = null, bs = 1e9, bdist = 0; this.meleeCtx = null;
       if (this.state === 'normal') for (const e of G.enemies) { if (e.type === 'dog' || e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22 - (this.victim === e ? 5 : 0); if (sc < bs) { bs = sc; be = e; bdist = d; } }
@@ -721,7 +723,7 @@
       }
     }
     doAction() {
-      const c = this.ctx; if (!c) return;
+      const c = this.lowShown && this.lowCtx && (!this.ctx || this.ctx.kind === 'vault') ? this.lowCtx : this.ctx; if (!c) return;
       if (c.kind === 'switch') G.setRoomLight(c.sw, c.sw.off);
       else if (c.kind === 'power') { G.cutPower(this); this.an.sq.x = .9; }
       else if (c.kind === 'drop') this.dropDrag();

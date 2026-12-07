@@ -385,7 +385,7 @@
   const EXITS = [{ level: 0, ...c(6, 40), r: 2 * T, n: 'your car' }, { level: 0, ...c(56, 39.8), r: 1.7 * T, n: 'the service gate' }, { level: 0, ...c(3, 1.6), r: 1.6 * T, n: 'the north alley' }];
   // authored hiding places: [level, tx, ty] tile under a north wall
   const LOCKERS = [[0, 22, 4], [0, 26, 4], [0, 28, 11], [0, 46, 11], [0, 50, 14], [0, 38, 31], [0, 22, 31], [0, 14, 11], [1, 22, 4], [1, 32, 11], [1, 38, 31], [1, 35, 4]];
-  const VENTS = [[0, 41.5, 31.5, 39.5, 6.4], [0, 22.5, 35.5, 19.5, 6.5], [0, 52.5, 9.5, 52.5, 14.5], [0, 8.5, 9.5, 24.5, 5.5], [1, 24.5, 9.5, 19.5, 14.5], [1, 35.5, 7.6, 40.5, 35.5]];
+  const VENTS = [[0, 41.5, 31.5, 39.5, 6.4], [0, 19.5, 31.5, 19.5, 6.5], [0, 52.5, 9.5, 52.5, 14.5], [0, 8.5, 9.5, 24.5, 5.5], [1, 24.5, 9.5, 19.5, 14.5], [1, 35.5, 7.6, 40.5, 35.5]];
   const RADIOS = [[0, 15, 4], [0, 39, 11], [0, 44, 14], [0, 20, 11], [1, 26, 11], [1, 31, 31], [1, 38, 14]];
 
   const st0 = G.start; G.start = (m) => {
@@ -545,11 +545,14 @@
 
   // ---- per-frame: schedules, rigs, overheard lines, hints, exits, bonus goals ----
   const linkEnd = (i, level) => { const k = M.links[i]; return k.a.level === level ? [k.a, k.b] : [k.b, k.a]; };
+  const hallClash = (e, stop) => { if (e.tag !== 'hale' || !stop || stop.n !== 'floor') return false; const cv = G.gala.who.corvin, g = cv && !cv.dead && cv.gs; return !!(g && g.stop && g.stop.n === 'podium'); };
   function drive(e, list, dt, follow) {
     const S = G.gala, s = e.gs; if (e.dead) return;
     let stop;
     if (follow) { const m = follow.gs; stop = follow.dead ? null : (m.stop?.n === 'podium' && m.phase === 'dwell' && m.t >= 32 ? aislePost : m.stop?.bg) || null; if (!stop) return; }
-    else stop = S.lock || s.spooked ? list.safe : (s.lure || list.stops[s.i]);
+    else { stop = S.lock || s.spooked ? list.safe : (s.lure || list.stops[s.i]);
+      // Hale never shares the grand gallery with the director's lot: one sight line must not hold both names. He skips that round, or cuts it short.
+      if (hallClash(e, stop) && (s.phase === 'go' || s.t > 2)) { s.i = (s.i + 1) % list.stops.length; stop = list.stops[s.i]; } }
     if (s.stop !== stop) { s.stop = stop; s.phase = 'go'; s.goT = 0; s.t = 0; }
     const there = stop.level === e.level, ends = there ? null : linkEnd(list.via, e.level), wp = there ? stop : ends[0];
     e.patrol[0].x = wp.x; e.patrol[0].y = wp.y; e.pi = 0;
@@ -597,6 +600,8 @@
     if (!S.lock && G.stats.alarms >= 1) { S.lock = true; U.addFeed('LOCKDOWN  both names are being walked to the security office. One more alarm and they are gone', '#ff9040'); }
     if (cv) drive(cv, SCHED.corvin, dt); if (hl) drive(hl, SCHED.hale, dt); if (man && cv) { if (cv.dead) { if (!man.gs.freed) { man.gs.freed = 1; man.patrol = null; man.home = { x: man.x, y: man.y, ang: man.ang }; if (calm(man)) man.setState('idle'); } } else drive(man, SCHED.corvin, dt, cv); }
     auctionFloor(S, cv);
+    // a shot on the auction floor is seen as well as heard: the room runs, suppressor or not
+    { const n = G.stats.shots | 0; if (S.shots0 != null && n > S.shots0 && p.level === 0 && G.panic) { const tx = p.x / T, ty = p.y / T; if (tx >= 19 && tx < 41 && ty >= 14 && ty < 30) G.panic(p.x, p.y, 0, p.w && p.w.suppressed ? 340 : 640); } S.shots0 = n; }
     // objective markers follow the men
     for (const [k, e] of [['corvin', cv], ['hale', hl]]) if (e && !e.dead) { const o = G.obj[k].def; o.x = e.x; o.y = e.y; o.level = e.level; }
     // Hale at the breaker with his feet in the water

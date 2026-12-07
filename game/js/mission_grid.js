@@ -243,7 +243,7 @@
     objectives: [
       { id: 'inside', text: 'Get inside Halden Vault', level: 0, ...c(11, 24), kind: 'enter' },
       { id: 'token', text: 'Pull the access token from the Network Operations Room', level: 1, x: 40 * T, y: 22.7 * T, kind: 'pickup', label: 'ACCESS TOKEN', verb: 'PULL TOKEN', after: 'inside' },
-      { id: 'tap', text: 'Plant the tap on rack C-14 in the secure cage', level: 1, x: 34.7 * T, y: 11.5 * T, kind: 'pickup', label: 'TAP ON C-14', verb: 'PLANT TAP', after: 'token' },
+      { id: 'tap', text: 'Plant the tap on rack C-14 in the secure cage', level: 1, x: 34.7 * T, y: 11.1 * T, kind: 'pickup', label: 'TAP ON C-14', verb: 'PLANT TAP', after: 'token' },
       { id: 'exfil', text: 'Extract: the roof line, or the loading bay', level: 2, ...c(42, 26), kind: 'zone', r: 1.9 * T, after: 'tap', alt: [ALT] },
     ],
     bonus: [
@@ -259,7 +259,7 @@
     emergency: [[0, 12, 16.4, 2.4], [0, 30.5, 16.4, 2.4], [0, 43.5, 10.4, 2.4], [0, 30.5, 28, 2.6], [1, 12.5, 23, 2.4], [1, 43.5, 10.4, 2.4], [1, 28.5, 25.6, 2.4], [1, 33.5, 15, 2.2], [2, 15.5, 22.6, 2.2]],
     generator: { level: 0, x: 5.7 * T, y: 21 * T },
     cameras: [[0, 25.4, 23.4, .6, .5], [0, 44.6, 16.5, PI, .22], [0, 11.4, 9.4, .5, .5], [1, 33.6, 26.3, PI - .08, .3], [1, 38.4, 10.4, .9, .5], [1, 18.4, 15.4, 0, .16], [2, 39.6, 14.2, 2.5, .6]],
-    lasers: [[1, 24.5, 26, 24.5, 29, 4.6], [1, 33, 12.5, 35, 12.5, 5]],
+    lasers: [[1, 24.5, 26, 24.5, 29, 4.6], [1, 33, 13.3, 35, 13.3, 5]],   // cage wire sits just inside the gate, clear of the spot where the tap is planted
     alarms: [{ level: 0, x: 44.7 * T, y: 22.5 * T }, { level: 0, x: 25.7 * T, y: 9.5 * T }, { level: 1, x: 44.7 * T, y: 23.5 * T }],
     reinforce: { level: 1, ...c(42, 11), squad: ['rifle', 'striker', 'shield', 'officer'], banner: ['STAIR B', 'Response team is on the server floor'] },
     // crawlways under the raised floor (pairs, same level)
@@ -351,7 +351,7 @@
     if (!G.obj.inside.done) { const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T); if (p.level > 0 || (tx >= 11 && tx <= 44 && ty >= 9 && ty <= 28 && p.state === 'normal')) { G.obj.inside.done = true; U.banner('INSIDE', (G.objective() || {}).text || '', '#ffcf70', 2.2); HP.addXP(60, 'Objective'); } }
     // first alarm: the cage locks
     if (St.alarms > S.alarms) { S.alarms = St.alarms; if (St.alarms === 1) { S.lockT = m.gate.lock; S.told.lock = G.time + 2.6; } }
-    if (S.told.lock && G.time > S.told.lock) { S.told.lock = 0; U.banner('CAGE LOCKED DOWN', 'Ninety seconds. One more alarm voids the contract.', '#ff8040', 3); feed('CAGE LOCKED  the crawlway from the cooling plant still gets in', '#ffd060'); }
+    if (S.told.lock && G.time > S.told.lock) { S.told.lock = 0; U.banner('CAGE LOCKED DOWN', 'Ninety seconds. One more alarm voids the contract.', '#ff8040', 3); feed('CAGE LOCKED  the crawlway grate in the north-east corner of the cage is still the way in, and the way out', '#ffd060'); }
     if (S.lockT > 0) { S.lockT -= dt; if (S.lockT <= 0) { S.lockT = 0; feed('CAGE LOCKDOWN LIFTED', '#7fe0a0'); HP.audio.play('ui', null, null, .7); } }
     const L = G.levels[m.gate.level], want = !G.obj.token.done || S.lockT > 0 ? 'F' : 'D';
     if (L.get(GATE[0], GATE[1]) !== want) { const gc = c(GATE[0], GATE[1]); if (want === 'F' && p.level === L.idx && Math.abs(p.x - gc.x) < 30 && Math.abs(p.y - gc.y) < 30) { /* never close it on him */ } else { L.set(GATE[0], GATE[1], want); G.onTileChange(L, GATE[0], GATE[1]); if (G.time > 1) HP.audio.play('door', gc.x, gc.y, .8, want === 'D' ? 1.3 : .6); } }
@@ -362,7 +362,7 @@
         F.text(gc.x, gc.y - 26, S.lockT > 0 ? 'LOCKDOWN  ' + Math.ceil(S.lockT) + 's' : 'ACCESS TOKEN REQUIRED', '#ff9040', L.idx, true);
         if (p.y < gc.y && !S.told.insideGate) {
           S.told.insideGate = true;
-          feed('Gate locked. The grate in the north-east corner leads out to the cooling plant.', '#8fd0ff');
+          feed('Gate locked. The crawlway grate in the north-east corner of the cage is the way out: it comes up in the cooling plant.', '#8fd0ff');
         }
       }
     }

@@ -93,7 +93,7 @@
     if (!was && this.dead && R && R.on) {
       if (pending) HP.witnessEvent('interrupt', this.name + ' went down before the radio report', this, this);
       HP.witnessEvent('down', this.name + (td ? ' was knocked unconscious' : ' died'), this, this);
-      const target = this.tag || this.vip || this.def.boss; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
+      const target = this.tag || this.vip || this.def.boss; if (!td && o && (o.weaponKind || o.shot)) R.shot = (R.shot || 0) + 1; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
     return r;
   };
   const want = R => { const S = G.stats; if (G.alarm.on || R.fight > 3) return [3, G.alarm.on ? 'the alarm is up' : 'open firefight']; if (S.alarms > (R.alarm0 || 0)) return [2, 'the alarm was raised']; if (R.lethal > (R.le0 || 0)) return [2, 'a guard is dead']; if (R.ko > (R.ko0 || 0)) return [1, 'a guard was touched']; if (S.spotted > (R.sp0 || 0)) return [1, 'you were seen']; return [0, '']; };
@@ -184,6 +184,13 @@
     sub.after(el);
     if (!win) { addIntel(el,R,true); return r; }
     escalate(R);
+    // debrief truth: going quiet again recovers the approach in play, but the record of the whole run decides the tier that is paid
+    { const S = G.stats; let floor = 0, why = '';
+      if (S.alarms > 0) { floor = 2; why = 'An alarm was raised during the contract.'; }
+      else if (R.lethal > 0) { floor = 2; why = 'A guard was killed during the contract.'; }
+      else if (S.fought) { floor = 2; why = 'An open firefight broke out during the contract.'; }
+      else if (R.shot > 0 && R.tier === 1 && !R.ko) { floor = 2; why = 'A target was shot dead after Wraith was identified.'; }
+      if (floor > R.tier) { R.tier = floor; R.key = ORDER[floor]; R.reason = why; } }
     const D = DEF[R.key], P = HP.profile, id = G.mission.id;
     const pay = Math.round(D.pay * (1 + (G.tier || 0) * .15)); if (!R.paid) { P.gold = (P.gold || 0) + pay; R.paid = true; } P.routes = P.routes || {}; (P.routes[id] = P.routes[id] || {})[R.key] = 1;
     const mastered = ORDER.every(k => P.routes[id][k]);
@@ -195,7 +202,9 @@
     reason.textContent = R.reason || 'Approach held from the checkpoint.';
     const facts = document.createElement('div'), S = G.stats;
     const count = (n,label) => (n || 0) + ' ' + label + (n === 1 ? '' : 's');
-    facts.textContent = [count(S.shots,'shot'),count(S.spotted,'sighting'),count(S.alarms,'alarm'),count(R.ko,'guard knockout'),count(R.lethal,'guard death')].join(' · ');
+    // counted from the men themselves, so the line always agrees with what is lying on the floor
+    const men = G.enemies.filter(e => e.type !== 'dog' && !e.reinforce), isT = e => e.tag || e.vip || e.def.boss, gd = men.filter(e => !isT(e)), dn = gd.filter(e => e.dead), koN = dn.filter(e => e.gko).length, tk = men.filter(e => isT(e) && e.dead).length, extra = G.enemies.filter(e => e.reinforce && e.dead && e.type !== 'dog').length;
+    facts.textContent = [count(S.shots,'shot'),count(S.spotted,'sighting'),count(S.alarms,'alarm'),dn.length + ' of ' + gd.length + ' guards down',count(koN,'guard knockout'),count(dn.length - koN,'guard death')].concat(tk ? [count(tk,'target') + ' killed'] : [], extra ? [count(extra,'reinforcement') + ' down'] : []).join(' · ');
     el.append(grade,reason,facts); addIntel(el,R,true);
     return r;
   };

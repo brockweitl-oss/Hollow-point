@@ -84,6 +84,7 @@
   s.fill(7, 15, 8, 16, '=').h(9, 10, 20, '=').s(11, 15, '#').s(7, 27, '=');              // bed, desk, cabinet, boxes
   s.fill(35, 17, 36, 18, '=').h(31, 32, 25, '=').s(33, 20, '=').s(36, 27, '=');          // coal, crates
   s.fill(26, 6, 27, 8, '#').fill(30, 6, 31, 8, '#').h(28, 29, 11, '=').s(25, 12, '=').s(32, 12, '=').s(35, 12, '=').s(25, 6, '=');   // two boilers, pipes and crates
+  s.v(33, 10, 11, '#');   // coal bunker wall: the east alley door opens on the door man, not on a straight shot at Kell
   s.h(2, 3, 18, '=').s(5, 7, '=').h(40, 41, 15, '=').s(38, 20, '=').s(41, 7, '=').h(8, 9, 30, '=').fill(27, 31, 29, 32, '=').h(34, 35, 30, '=').s(14, 32, '=');
 
   const LV = [s.rows(), m.rows(), u.rows(), r.rows()];

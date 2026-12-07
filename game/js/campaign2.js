@@ -57,9 +57,14 @@
     return guestHear.apply(this, arguments);
   };
   const cs0 = EP.canSee; EP.canSee = function (p, L) { if (p === G.player && p.guest && this.state !== 'combat') return 0; return cs0.call(this, p, L); };
+  // the current objective (or one of its alternatives) is on another floor: every stair, ladder or passage on this floor that leads towards it wears the objective ring
+  const ways = (level) => { const o = G.mission && G.objective(), out = []; if (!o) return out; const goals = [o, ...(o.alt || [])].filter(q => q.level != null && q.level !== level).map(q => q.level); if (!goals.length || [o, ...(o.alt || [])].some(q => q.level === level && o.kind !== 'zone')) return out;
+    for (const k of G.mission.links || []) for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) if (from.level === level && to.level !== level && goals.some(g => Math.abs(to.level - g) < Math.abs(level - g))) out.push({ x: from.x, y: from.y, label: (to.level > level ? 'UP' : 'DOWN') + ' TO ' + (o.kind === 'zone' ? 'EXIT' : 'OBJECTIVE') });
+    return out; };
   const dh0 = G.drawHides; G.drawHides = (c, level, t) => {
     if (dh0) dh0(c, level, t); if (!G.mission) return; const pl = .5 + Math.sin(t * 3) * .5;
     for (const b of sides()) { if (b.x == null || b.level !== level || G.obj[b.id].done) continue; c.save(); c.translate(b.x, b.y); c.rotate(Math.PI / 4); c.strokeStyle = `rgba(143,208,255,${.4 + pl * .4})`; c.lineWidth = 2; c.strokeRect(-7 - pl * 2, -7 - pl * 2, 14 + pl * 4, 14 + pl * 4); c.fillStyle = 'rgba(143,208,255,.8)'; c.fillRect(-2.5, -2.5, 5, 5); c.restore(); }
+    for (const w of ways(level)) { c.strokeStyle = `rgba(255,200,100,${.3 + pl * .35})`; c.lineWidth = 2; c.setLineDash([5, 6]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(w.x, w.y, 22 + pl * 4, 0, 7); c.stroke(); c.setLineDash([]); }
     const o = G.objective(); if (o && o.alt) for (const a of o.alt) { if (a.level !== level) continue; c.strokeStyle = `rgba(255,200,100,${.35 + pl * .4})`; c.lineWidth = 2; c.setLineDash([8, 6]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(a.x, a.y, 26 + pl * 4, 0, 7); c.stroke(); c.setLineDash([]); c.fillStyle = '#ffcf70'; c.beginPath(); c.arc(a.x, a.y, 4, 0, 7); c.fill(); }
   };
   const drawSec = G.drawSecurity;
@@ -72,6 +77,7 @@
       c.strokeStyle = '#09131b'; c.fillStyle = '#a4daff';
       c.strokeText(b.label, b.x, b.y - 19); c.fillText(b.label, b.x, b.y - 19);
     }
+    for (const w of ways(p.level)) { if (!onScreen(w.x, w.y)) continue; c.strokeStyle = '#151006'; c.fillStyle = '#ffcf70'; c.strokeText(w.label, w.x, w.y - 30); c.fillText(w.label, w.x, w.y - 30); }
     for (const a of G.objective()?.alt || []) {
       if (a.level !== p.level || !onScreen(a.x, a.y)) continue;
       c.strokeStyle = '#151006'; c.fillStyle = '#ffcf70';
