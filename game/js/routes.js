@@ -129,7 +129,7 @@
   const d0 = U.draw; U.draw = function (c, W, H, rdt) {
     const r = d0.apply(U, arguments); const R = G.rt; if (U.screen !== 'play' || !R || !R.on) return r;
     const k = I.uiScale || 1, D = DEF[R.key], y = U.hudNext != null ? U.hudNext + 4 * k : (W < H ? 188 : 60) * k + (G.dir && G.dir.timer ? 24 * k : 0) + (G.alarm.on ? 13 * k : 0), q = R.near;
-    const str = D.name + (q ? '   ' + q.k + ' nearby: ' + q.t : '');
+    const str = D.name + (HP.secroom?.tag?.() || '') + (q ? '   ' + q.k + ' nearby: ' + q.t : '');
     c.save(); c.font = `600 ${9.5 * k}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'center'; const w = Math.min(W * .56, c.measureText(str).width + 16 * k);
     c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(W / 2 - w / 2, y - 10 * k, w, 14 * k); c.fillStyle = D.col; c.fillRect(W / 2 - w / 2, y - 10 * k, 2, 14 * k); c.fillText(str, W / 2 + 1, y, W * .55); c.restore();
     return r;
@@ -241,6 +241,7 @@
     let n = 0; c.font = '700 1.5px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const o of m.objectives || []) { n++; if (o.level !== lv) continue; const x = px(o.x), y = px(o.y), z = o.kind === 'zone'; c.fillStyle = z ? '#7fe0a0' : '#ffd060'; c.beginPath(); c.moveTo(x, y - 1.15); c.lineTo(x + 1.15, y); c.lineTo(x, y + 1.15); c.lineTo(x - 1.15, y); c.fill(); c.fillStyle = '#10151b'; c.fillText(z ? 'X' : String(n), x, y + .08); }
     if (m.start && m.start.level === lv) HP.cartography.glyph(c, 'player', px(m.start.x), px(m.start.y), Math.max(2, 14 / s), m.start.ang || 0);
+    HP.secroom?.intelMark?.(c, m, lv);
     // The floor plan carries the names. Place secondary labels around navigational marks and keep them inside the crop.
     const occupied = [];
     const reserve = (x, y, r = 1.4) => { if (Number.isFinite(x + y)) occupied.push([x - r, y - r, x + r, y + r]); };
@@ -278,7 +279,7 @@
   function intelHTML(m) {
     const nl = m.levels.length, names = m.levelNames || [], cnt = k => (m[k] || []).length, g = (m.enemies || []).filter(e => !(e[5] && (e[5].tag || e[5].vip || e[5].boss))).length;
     let h = '<div class="rt-h">INTEL</div>' + portraits(m); if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button aria-pressed="${i === intelLv}" data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
-    h += '<canvas id="rt-map" aria-label="Floor plan and contract intel"></canvas><div class="rt-key"><canvas data-map-symbol="player"></canvas>insertion <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <canvas data-map-symbol="up"></canvas>stairs up <canvas data-map-symbol="down"></canvas>stairs down' + ((m.links || []).some(link => link.passage) ? ' <canvas data-map-symbol="passage"></canvas>passage' : '') + ' <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
+    h += '<canvas id="rt-map" aria-label="Floor plan and contract intel"></canvas><div class="rt-key"><canvas data-map-symbol="player"></canvas>insertion <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <canvas data-map-symbol="up"></canvas>stairs up <canvas data-map-symbol="down"></canvas>stairs down' + ((m.links || []).some(link => link.passage) ? ' <canvas data-map-symbol="passage"></canvas>passage' : '') + (m.secroom ? ' <i style="background:#0d1a24;border:2px solid #8fd0ff"></i>security room' : '') + ' <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
     h += '<div class="rt-rule">' + g + ' guards on site, ' + cnt('cameras') + ' cameras, ' + cnt('lasers') + ' tripwires, ' + cnt('alarms') + ' alarm panels (all must be cut to silence the alarm), ' + (m.generator ? 'breaker with a backup generator' : 'breaker, no backup') + (m.reinforce ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
     return h;
   }

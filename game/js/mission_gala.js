@@ -207,6 +207,8 @@
     power: [{ level: 0, x: 38.5 * T, y: 4.14 * T, sx: 38.5 * T, sy: 5.3 * T, fix: 1 }, { level: 1, x: 39.5 * T, y: 4.14 * T, sx: 39.5 * T, sy: 5.3 * T }],
     emergency: [[0, 30, 29.4, 3], [0, 12, 13.6, 2.6], [0, 30, 11.5, 3], [0, 47, 13.6, 2.6], [0, 30, 36.4, 3], [0, 38, 9.4, 2.2], [1, 30, 11.5, 3], [1, 26, 32, 2.6], [1, 44, 5, 2.4], [1, 20, 22, 2.4]],
     generator: { level: 1, x: 49.6 * T, y: 13.6 * T },
+    // the security room (secroom.js): the operator's console on the monitor wall, his chair, the corridor door and the man on it
+    secroom: { level: 0, console: [48, 4], post: [48, 5], door: [49, 10], guard: [50, 11] },
     cameras: [[0, 7.4, 12.6, -.25, .3], [0, 30.5, 11.1, PI / 2, .95], [0, 52.6, 11.3, PI - .1, .3], [0, 42.4, 14.4, .55, .45], [0, 33.6, 9.6, -2.55, .4],
       [1, 19.4, 12.6, -.2, .35], [1, 24.4, 4.5, .75, .4], [1, 27.7, 31.4, PI / 2 + .25, .5], [1, 46, 4.4, 2.3, .4]],
     lasers: [[0, 42.7, 14, 42.7, 19, 3.8], [1, 27, 8.6, 30, 8.6, 4.6]],
@@ -246,13 +248,14 @@
       [0, 'officer', 29.5, 14.5, null, { name: 'ANSEL CORVIN', tag: 'corvin', hp: .6, face: PI / 2 }],
       [0, 'officer', 49.5, 5.4, null, { name: 'VIKTOR HALE', tag: 'hale', hp: 1.5, face: -PI / 2 }],
       [0, 'striker', 33, 14.6, null, { name: 'CORVIN\'S MAN', face: PI / 2 }],
+      [0, 'guard', 50, 11, null, { face: PI }],                                                       // the man on the security room door
     ],
     // ---- sandbox briefing data ----
     intel: {
       rooms: [
         { name: 'ENTRANCE HALL', level: 0, x: 30, y: 33.5 }, { name: 'CLOAKROOM', level: 0, x: 20, y: 34.5 }, { name: 'TOILETS', level: 0, x: 39, y: 34 }, { name: 'CAFE', level: 0, x: 11.5, y: 34 }, { name: 'PRINT ROOM', level: 0, x: 47.5, y: 34 },
         { name: 'GRAND GALLERY', level: 0, x: 30, y: 22 }, { name: 'WEST GALLERY', level: 0, x: 12, y: 24 }, { name: 'EAST GALLERY', level: 0, x: 47, y: 25 }, { name: 'RECEIVING BAY', level: 0, x: 47, y: 16 },
-        { name: 'KITCHEN', level: 0, x: 12, y: 7 }, { name: 'STAFF STAIRS', level: 0, x: 20.5, y: 7 }, { name: 'RESTORATION', level: 0, x: 28.5, y: 7.5 }, { name: 'PLANT ROOM', level: 0, x: 37.5, y: 7 }, { name: 'ROOF STAIR', level: 0, x: 43.5, y: 7 }, { name: 'SECURITY', level: 0, x: 49.5, y: 7 },
+        { name: 'KITCHEN', level: 0, x: 12, y: 7 }, { name: 'STAFF STAIRS', level: 0, x: 20.5, y: 7 }, { name: 'RESTORATION', level: 0, x: 28.5, y: 7.5 }, { name: 'PLANT ROOM', level: 0, x: 37.5, y: 7 }, { name: 'ROOF STAIR', level: 0, x: 43.5, y: 7 }, { name: 'SECURITY ROOM', level: 0, x: 49.5, y: 8 },
         { name: 'SERVICE CORRIDOR', level: 0, x: 30, y: 11.5 }, { name: 'LOADING YARD', level: 0, x: 56, y: 24 }, { name: 'WEST ALLEY', level: 0, x: 3, y: 20 },
         { name: 'DIRECTOR\'S OFFICE', level: 1, x: 28.5, y: 7 }, { name: 'LIGHTING BOOTH', level: 1, x: 37.5, y: 7 }, { name: 'MEZZANINE', level: 1, x: 30, y: 15 }, { name: 'MEMBERS\' LOUNGE', level: 1, x: 32.5, y: 34 },
         { name: 'SCULPTURE TERRACE', level: 1, x: 12, y: 15 }, { name: 'EAST ROOF', level: 1, x: 47, y: 16 },
@@ -264,12 +267,14 @@
         'Hale: security office, a walk across the gala floor, the crate in the receiving bay, then the east roof to check the skylight sensor. He goes alone.',
         'Raise the alarm and both are walked to the security office and stay there. Raise it twice and they are driven away.',
         'Four alarm panels: security office, service corridor, entrance hall, upper corridor. Mains breaker in the plant room, a second switch in the lighting booth, backup generator on the east roof.',
+        'The security room is manned: an operator watches all nine cameras and sends the men. Camera sightings and site-wide radio calls go through him.',
         'A bottle of restoration solvent is on the shelf in the workshop. It does not taste of anything.',
       ],
     },
     options: [
       ['WAY IN', ['the cloakroom porter’s pass admits you to restoration, the service corridor and receiving while you walk', 'the front doors as a guest: nobody is searched', 'the kitchen door in the west alley', 'the fire escape in the west alley, up to the sculpture terrace', 'the toilets vent into the plant room', 'cut the restoration workshop window from the north alley', 'the loading yard and the dock doors']],
       ['THE ALARM', ['cut all four panels: no alarm, no kill squad, no lockdown', 'leave them and never be seen', 'one alarm sends both names to the security office: finish it there']],
+      ['THE SECURITY ROOM', ['one operator at the monitor wall, one man on the corridor door, a check-in every two minutes', 'knock the operator out or kill him: cameras, tripwires, drones and radios go dead until someone finds him', 'KILL FEEDS at his console and nobody can bring them back', 'rope down to the office window from the east roof and come in behind the door man', 'with the room down a guard who sees you can only shout: nobody across the building hears it']],
       ['THE LIGHTS', ['breaker in the plant room: Hale comes to reset it himself', 'the switch in the lighting booth upstairs', 'kill the backup generator on the east roof first and the cameras stay dead', 'shoot out the rostrum spot and the picture lights one at a time']],
       ['THE GUARDS', ['stay a guest: they only watch the staff doors', 'a guard\'s jacket gets you through the back of house', 'radios in the corridor and the receiving bay pull the nearest men away', 'lockers in the staff room, restoration, the corridor and the bay', 'suppressed shots in the back rooms, never on the floor', 'if it goes loud, fight in the service corridor: the kill squad comes up the front steps into the entrance hall, and a second alarm voids the contract']],
       ['ANSEL CORVIN', ['the bronze mobile over the rostrum: loosen its winch on the mezzanine', 'restoration workshop: switch off the fume extractor before he leans over the bench', 'director\'s office: solvent in his decanter', 'sculpture terrace: he smokes at the north ledge, where there is no rail', 'page him from the workshop intercom and he comes down alone', 'a quiet shot from the mezzanine dark']],

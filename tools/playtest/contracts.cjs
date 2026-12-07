@@ -2,8 +2,8 @@
 // From Deploy through debrief, the driver uses the same touchscreen as training.
 const approaches = ['ghost', 'ko', 'hunter', 'loud'];
 const galaRoute = [
-  [20,34,'TAKE PASS'], [22,14], [32,7,'KILL EXTRACTOR'], [29,9,'PAGE DIRECTOR'],
-  [47,11], [47,14], [52,17,'SLIP HOIST BRAKE'], [47,14], [47,11], [37,11],
+  [20,34,'TAKE PASS'], [22,14], [25,9,'TAKE LOCKOUT KEY'], [32,7,'KILL EXTRACTOR'], [29,9,'PAGE DIRECTOR'],
+  [47,11], [47,14], [51,16,'PULL SAFETY PIN'], [52,17,'SLIP HOIST BRAKE'], [47,14], [47,11], [37,11],
   [37,14], [30,28], [30,38],
 ];
 // Wait for the final appointment within a short run of the west car.

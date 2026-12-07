@@ -17,8 +17,9 @@
     handler: { n: 'DOG HANDLER', col: '#d9a441', g: 'paw', how: 'The hound smells you through the dark. Drop the handler and the dog loses its lead.' },
     dog: { n: 'HOUND', col: '#d9a441', g: null, how: 'Cannot be killed and smells you in the dark. Stay away, throw a coin, or deal with the handler.' },
     boss: { n: 'TARGET', col: '#ff4040', g: 'skull', how: 'Heavy health. DEAD EYE him from cover, flash him, and work his blind side.' },
+    operator: { n: 'SECURITY OPERATOR', col: '#8fd0ff', g: 'screen', post: 1, how: 'Watches every camera and sends the men. Drop him at his desk or KILL FEEDS on the console: cameras, tripwires, drones and radios die.' },
   };
-  const key = e => e.def.boss || e.tag ? 'boss' : TY[e.type] ? e.type : e.def.frontArmor ? 'heavy' : e.def.shield ? 'shield' : 'guard';
+  const key = e => e.secOp ? 'operator' : e.def.boss || e.tag ? 'boss' : TY[e.type] ? e.type : e.def.frontArmor ? 'heavy' : e.def.shield ? 'shield' : 'guard';
   HP.gtypeOf = key;
   function glyph(c, g, r) {
     c.beginPath();
@@ -33,6 +34,7 @@
     else if (g === 'eye') { c.moveTo(-r * .85, 0); c.quadraticCurveTo(0, -r * .85, r * .85, 0); c.quadraticCurveTo(0, r * .85, -r * .85, 0); c.moveTo(r * .3, 0); c.arc(0, 0, r * .3, 0, 7, true); }
     else if (g === 'diam') { c.moveTo(0, -r * .85); c.lineTo(r * .7, 0); c.lineTo(0, r * .85); c.lineTo(-r * .7, 0); c.closePath(); }
     else if (g === 'paw') { c.arc(0, r * .25, r * .42, 0, 7); for (const [x, y] of [[-.55, -.25], [-.2, -.6], [.2, -.6], [.55, -.25]]) { c.moveTo(x * r + r * .2, y * r); c.arc(x * r, y * r, r * .2, 0, 7); } }
+    else if (g === 'screen') { c.rect(-r * .85, -r * .75, r * 1.7, r * 1.1); c.rect(-r * .14, r * .35, r * .28, r * .3); c.rect(-r * .5, r * .62, r, r * .2); }
     else if (g === 'skull') { c.arc(0, -r * .15, r * .65, 0, 7); c.rect(-r * .35, r * .3, r * .7, r * .45); }
     c.fill(g === 'cross' || g === 'eye' ? 'evenodd' : 'nonzero');
   }
@@ -50,5 +52,6 @@
   };
   // briefing rows: who is on site and how each is beaten
   HP.gtypeBrief = m => { const n = {}; for (const e of m.enemies || []) { const o = e[5] || {}, d = HP.ENEMY[e[1]] || {}; const k = o.tag || o.boss || d.boss ? 'boss' : TY[e[1]] ? e[1] : 'guard'; n[k] = (n[k] || 0) + 1; }
+    if (m.secroom) { n.operator = 1; if (n.guard > 1) n.guard--; }
     const ks = Object.keys(TY).filter(k => n[k]); if (!ks.length) return ''; return '<div class="rt-h">OPPOSITION</div>' + ks.map(k => `<p class="rt-p"><b style="color:${TY[k].col}">${n[k]} × ${TY[k].n}</b>${TY[k].how}</p>`).join(''); };
 })();

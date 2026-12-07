@@ -95,7 +95,8 @@
   G.panelAt = (a) => { let best = null, bd = 90; for (const p of G.panels) { const d = HP.dist(p.x, p.y, a.x, a.y); if (d < bd) { bd = d; best = p; } } return best; };
   // send the nearest men who are not already busy
   function dispatch(pos, level, n, hostile, line) {
-    const list = G.enemies.filter(e => !e.dead && e.level === level && e.weapon && !e.def.hold && !e.def.boss && e.state !== 'combat' && e.state !== 'alarmrun' && e.state !== 'fixpower').sort((a, b) => HP.dist(a.x, a.y, pos.x, pos.y) - HP.dist(b.x, b.y, pos.x, pos.y));
+    if (HP.secroom?.down?.()) return 0;   // nobody is on the desk to send them
+    const list = G.enemies.filter(e => !e.dead && e.level === level && e.weapon && !e.def.hold && !e.def.boss && e.state !== 'combat' && e.state !== 'alarmrun' && e.state !== 'fixpower' && !(G.sr && (e.tag || e.vip || e.gs))).sort((a, b) => HP.dist(a.x, a.y, pos.x, pos.y) - HP.dist(b.x, b.y, pos.x, pos.y));   // an operator sends guards, never the principals
     list.slice(0, n).forEach((e, i) => { e.alertTo({ x: pos.x, y: pos.y, level }, hostile); e.radioT = 1.2; if (!i && line) F.text(e.x, e.y - 40, line, '#c9d2dc', level); });
     return list.length;
   }
@@ -106,11 +107,12 @@
     if (!L.los(c.x, c.y, p.x, p.y, p.ducked() && d > 70) || G.smokeBlocks(c.level, c.x, c.y, p.x, p.y)) return 0;
     return (.7 + 2 * (1 - d / R)) * (v * 1.1 + .25) * (p.stance === 'prone' ? .6 : 1);
   }
-  function camTrigger(c, p) {
+  function camTrigger(c, p, viaOp) {
+    if (!viaOp && HP.secroom?.route?.('cam', c, p, at => camTrigger(c, at || p, 1))) { c.det = 0; return; }   // a manned security room: the operator sees it first
     HP.witnessEvent?.('camera', 'A security camera recognized Wraith', c);
     c.det = 0; G.sec.strikes++; G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time }; HP.audio.play('alert', c.x, c.y, .9); F.ring(c.x, c.y, 80, '255,90,80', c.level, .5);
     if (G.sec.strikes === 1 && !G.alarm.on && G.alert < 3) {
-      HP.ui.banner('ON CAMERA', 'Security is sending a man to look. Next time it is the alarm.', '#ffd060', 3); dispatch(p, p.level, 2, false, 'Checking the feed.'); G.cautionT = Math.max(G.cautionT || 0, 20);
+      HP.ui.banner('ON CAMERA', 'Security is sending a man to look. Next time it is the alarm.', '#ffd060', 3); dispatch(p, p.level, viaOp ? 1 : 2, false, 'Checking the feed.'); G.cautionT = Math.max(G.cautionT || 0, 20);
     } else if (!G.alarm.on && G.alarmLive()) { if (G.alert < 3) G.stats.spotted++; G.raiseAlarm(); }
     else { HP.ui.banner('CAMERA HAS YOU', G.alarm.on ? 'They know where you are' : 'The alarm line is dead. Guards are coming anyway.', '#ff8040', 2.4); dispatch(p, p.level, 4, true); }
   }
@@ -133,25 +135,25 @@
     // nothing in the building mends itself. the backup generator runs only once a man has walked to it and started it by hand
     if (!PW.on && !PW.backup && PW.gen && !PW.gen.dead) { const g = PW.gen; if (PW.genFixer && (PW.genFixer.dead || PW.genFixer.state !== 'fixpower' || PW.genFixer.fixBox !== g)) { PW.genFixer = null; PW.bt = -6; }
       if (!PW.genFixer) { PW.bt += dt; if (PW.bt >= 7) { PW.bt = 0; const e = G.sendHand(g, g.level, PW.fixer); if (e) { PW.genFixer = e; g.gen = true; e.radioT = 1.2; F.text(e.x, e.y - 40, 'Starting the generator.', '#c9d2dc', e.level); } } } }
-    const power = G.secPower();
+    const power = G.secPower(), feeds = power && !HP.secroom?.down?.();   // feeds: cameras and tripwires also need the security room
     if (G.alarm.on && !G.enemies.some(e => !e.dead)) { G.alarm.on = false; HP.ui.banner('ALL QUIET', 'Nobody left to answer the alarm', '#7fe0a0', 2.2); }
     // ---- cameras ----
     for (const c of G.cams) {
       const L = G.levels[c.level];
-      if (c.dead) { if (c.checkT > 0 && power) { c.checkT -= dt; if (c.checkT <= 0) dispatch(c, c.level, 1, false, 'Camera ' + c.n + ' is down. Checking.'); } continue; }
+      if (c.dead) { if (c.checkT > 0 && feeds) { c.checkT -= dt; if (c.checkT <= 0) dispatch(c, c.level, 1, false, 'Camera ' + c.n + ' is down. Checking.'); } continue; }
       if (c.loop > 0) c.loop -= dt;
-      const live = power && c.loop <= 0; c.live = live; if (!live) { c.det = Math.max(0, c.det - dt); c.sees = false; continue; }
+      const live = feeds && c.loop <= 0; c.live = live; if (!live) { c.det = Math.max(0, c.det - dt); c.sees = false; continue; }
       c.t += dt; const s = camSees(c, p, L); c.sees = s > 0;
       if (s > 0) { c.det += s * dt * HP.M.camK; c.ang = HP.turnTo(c.ang, Math.atan2(p.y - c.y, p.x - c.x), 1.5 * dt); if (c.det >= 1) camTrigger(c, p); }
       else { c.det = Math.max(0, c.det - dt * .45); c.ang = HP.turnTo(c.ang, c.base + Math.sin(c.t * .55) * c.sweep, .9 * dt); }
       // a body left in frame gets noticed
-      c.bodyT -= dt; if (c.bodyT <= 0) { c.bodyT = .5; for (const b of G.bodies) { if (b.found || b.level !== c.level) continue; const d = HP.dist(c.x, c.y, b.x, b.y); if (!b.tuck && d < CAM_R * .9 && Math.abs(HP.angDiff(c.ang, Math.atan2(b.y - c.y, b.x - c.x))) < CAM_FOV && L.los(c.x, c.y, b.x, b.y) && G.lightAt(c.level, b.x, b.y) > .3 && (b.cT = (b.cT || 0) + 1) >= 3) { b.found = true; HP.ui.banner('BODY ON CAMERA', 'Guards are moving to it', '#ff9040', 2.4); HP.audio.play('alert', c.x, c.y, .8); dispatch(b, b.level, 2, true, 'Man down on the feed!'); G.cautionT = 40; break; } } }
+      c.bodyT -= dt; if (c.bodyT <= 0) { c.bodyT = .5; for (const b of G.bodies) { if (b.found || b.level !== c.level) continue; const d = HP.dist(c.x, c.y, b.x, b.y); if (!b.tuck && d < CAM_R * .9 && Math.abs(HP.angDiff(c.ang, Math.atan2(b.y - c.y, b.x - c.x))) < CAM_FOV && L.los(c.x, c.y, b.x, b.y) && G.lightAt(c.level, b.x, b.y) > .3 && (b.cT = (b.cT || 0) + 1) >= 3) { const go = () => { if (b.found) return; b.found = true; HP.ui.banner('BODY ON CAMERA', 'Guards are moving to it', '#ff9040', 2.4); HP.audio.play('alert', c.x, c.y, .8); dispatch(b, b.level, 2, true, 'Man down on the feed!'); G.cautionT = 40; }; if (!HP.secroom?.route?.('body', c, b, go)) go(); break; } } }
     }
     // rounds that pass through a camera housing destroy it
     for (const b of G.bullets) { if (b.team !== 0) continue; for (const c of G.cams) if (!c.dead && c.level === b.level && segDist(b.px, b.py, b.x, b.y, c.x, c.y) < 13) { G.killCam(c, b.owner); b.dist = 1e9; break; } }
     // ---- laser tripwires: crawl under, slide under, wait out the cycle, or kill the power ----
     for (const l of G.lasers) {
-      l.on = power && (!l.cyc || ((G.time + l.ph) % l.cyc) < l.cyc * .62); l.cool -= dt; l.hit = Math.max(0, l.hit - dt);
+      l.on = feeds && (!l.cyc || ((G.time + l.ph) % l.cyc) < l.cyc * .62); l.cool -= dt; l.hit = Math.max(0, l.hit - dt);
       if (!l.on || l.cool > 0 || p.dead || p.level !== l.level) continue;
       if (p.stance === 'prone' || p.state === 'dive' || p.state === 'slide' || p.vanishT > 0) continue;
       if (segDist(l.x0, l.y0, l.x1, l.y1, p.x, p.y) < 11) {

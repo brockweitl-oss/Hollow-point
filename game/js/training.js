@@ -190,7 +190,7 @@
   // ===== 8 GUARD TYPES: one arena each =====
   {
     const types = HP.GTYPE;
-    const kinds = Object.keys(types);
+    const kinds = Object.keys(types).filter(k => !types[k].post);   // a post (the security operator) is a job, not a type to drill against
     // Each booth is its own floor. Reaching the next booth resets only the drill equipment.
     const arenas = kinds.map((kind, n) => {
       const b = room(23, 13).h(6, 8, 4, '=').h(6, 8, 8, '=');

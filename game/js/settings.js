@@ -168,6 +168,7 @@
       c.strokeStyle = '#ffd276'; c.lineWidth = 1.3; c.beginPath(); c.arc(mx, my, 9, 0, HP.TAU); c.stroke();
       mark(current.kind === 'zone' ? 'exit' : 'objective', current, 16);
     }
+    HP.secroom?.mapMark?.(c, mapLv, k, width, L);
     if (p.level === mapLv) mark('player', p, 18, p.ang);
     if (lv.scrollWidth > lv.clientWidth) lv.querySelector('.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
