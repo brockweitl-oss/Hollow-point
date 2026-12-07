@@ -56,7 +56,7 @@
     stock: { pad: { name: 'Recoil Stock', cost: 250, desc: 'Recoil builds 40% slower', fn: w => { w.bloomK = .6; } }, trigger: { name: 'Light Trigger', cost: 250, desc: '+12% fire rate, 10% wider spread', fn: w => { w.rof *= 1.12; w.spread *= 1.1; } } },
     optic: { dot: { name: 'Red Dot', cost: 200, desc: '+6% headshot chance', fn: w => { w.crit += .06; } }, scope: { name: 'Marksman Scope', cost: 350, desc: '+25% range, 15% tighter, -8% fire rate', fn: w => { w.range *= 1.25; w.spread *= .85; w.rof *= .92; } } },
   };
-  const UPCOST = [120, 300, 650, 1300], SELL = [10, 25, 60, 140, 300, 600], STASH_MAX = 24;
+  const UPCOST = [1500, 4000, 8000, 14000], SELL = [15, 40, 90, 180, 350, 600], STASH_MAX = 24;
   // ---- profile ----
   const P = HP.profile; if (!P.cls) P.cls = 'ghost'; if (!P.skills) P.skills = {}; if (!P.stash || !P.stash.length) { P.stash = [{ id: 'pistol', rar: 0, affix: null }]; P.equip = [0, -1]; } if (!P.equip) P.equip = [0, -1]; if (!P.granted) P.granted = {}; if (!P.gear) P.gear = { armor: 'suit', eyes: 'nvg', melee: 'fists', kit: [] }; if (!P.owned) P.owned = { suit: 1, nvg: 1, fists: 1 }; if (!P.gearGift) { P.gearGift = 1; P.gold += 1500; }
   function grant(c) { if (P.granted[c]) return; P.granted[c] = 1; if (P.stash.length < STASH_MAX) { P.stash.push({ id: HP.CLASSES[c].starter, rar: 0, affix: null }); if (P.equip[1] < 0) P.equip[1] = P.stash.length - 1; } }
@@ -95,7 +95,7 @@
   HP.extract = (win) => { const got = []; if (!win || !G.player) return got; for (const w of G.player.weapons) { if (!w || w.stash || P.stash.length >= STASH_MAX) continue; w.stash = true; const s = { id: w.id, rar: w.rar, affix: w.affix || null }; if (w.uniq) s.uniq = w.uniq; P.stash.push(s); got.push(s); } return got; };
   // ---- safehouse ----
   let tab = 'class', sel = -1;
-  const wcard = (s, i) => { const w = build(s), r = HP.RARITY[s.rar], slot = P.equip.indexOf(i), ms = Object.keys(HP.WMODS).map(sl => (HP.WMODS[sl][(s.mods || {})[sl]] || {}).name).filter(Boolean); return `<div class="sf-card${slot >= 0 ? ' on' : ''}${sel === i ? ' sel' : ''}" data-sf="wsel:${i}"><b style="color:${r.c}">${w.name}${slot >= 0 ? `<span class="tagk">SLOT ${slot + 1}</span>` : ''}</b><em>${r.n}${w.affix ? ' · ' + w.affix : ''}</em>DMG ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ROF ${w.rof.toFixed(1)} · MAG ${w.mag}<br>${w.suppressed ? 'Suppressed' : 'Loud'} · range ${Math.round(w.range)}${ms.length ? '<br><span style="color:#8fd0ff">' + ms.join(' · ') + '</span>' : ''}</div>`; };
+  const wcard = (s, i) => { const w = build(s), r = HP.RARITY[s.rar], slot = P.equip.indexOf(i), ms = Object.keys(HP.WMODS).map(sl => (HP.WMODS[sl][(s.mods || {})[sl]] || {}).name).filter(Boolean); return `<div class="sf-card${slot >= 0 ? ' on' : ''}${sel === i ? ' sel' : ''}" data-sf="wsel:${i}"><b style="color:${r.c}">${w.name}${slot >= 0 ? `<span class="tagk">SLOT ${slot + 1}</span>` : ''}</b><em>${r.n}${w.affix ? ' · ' + w.affix : ''}</em>DMG ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ROF ${w.rof.toFixed(1)} · MAG ${w.mag}<br>${w.suppressed ? 'Suppressed' : 'Loud'} · range ${Math.round(w.range)}${ms.length ? '<br><span style="color:#8fd0ff">' + ms.join(' · ') + '</span>' : ''}${HP.handlingLine ? HP.handlingLine(w) : ''}</div>`; };
   const groups = {
     Operator: ['class', 'skills', 'builds', 'wardrobe'],
     Equipment: ['armory', 'gear', 'market', 'fence'],

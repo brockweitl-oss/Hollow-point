@@ -55,6 +55,16 @@
       { id: 'exfil', text: 'Exfil at the water', level: 0, ...c(4, 33), kind: 'zone', r: 2 * T, after: 'kessler' },
     ],
     bonus: [{ id: 'ghost', text: 'Never be spotted' }, { id: 'nokill', text: 'No alarms raised' }],
+    // night shift: a stevedore stacking in the lit south-east corner of the bay, a truck driver waiting on the apron
+    civs: [[0, 46.5 * T, 22.5 * T, 'idle', Math.PI / 2], [0, 38.5 * T, 28.5 * T, 'idle', -Math.PI / 2]],
+    civExit: [{ level: 0, ...c(51.5, 30) }],
+    intel: {
+      rooms: [
+        { name: 'NORTH QUAY', level: 0, x: 30, y: 4 }, { name: 'CONTAINER YARD', level: 0, x: 8, y: 14 }, { name: 'FUEL STORE', level: 0, x: 17, y: 18 }, { name: 'WATERFRONT', level: 0, x: 8, y: 33.5 },
+        { name: 'STORAGE AISLES', level: 0, x: 31, y: 10.5 }, { name: 'WASHROOM', level: 0, x: 43.5, y: 6.2 }, { name: 'DISPATCH OFFICE', level: 0, x: 46.5, y: 11 }, { name: 'LOADING BAY', level: 0, x: 34, y: 19.5 },
+        { name: 'TRUCK APRON', level: 0, x: 40, y: 27.1 }, { name: 'YARD GATE', level: 0, x: 49, y: 31.5 },
+      ],
+    },
     power: [{ level: 0, x: 30.5 * T, y: 7.14 * T, sx: 30.5 * T, sy: 8.3 * T, fix: 1 }, { level: 0, x: 10.5 * T, y: 3.14 * T, sx: 10.5 * T, sy: 4.3 * T }],
     emergency: [[0, 34.5, 25.3, 3], [0, 23.4, 12, 2.6], [0, 40, 7.4, 2.6], [0, 45, 14.4, 2.6], [0, 30, 16, 3]],
     generator: { level: 0, x: 24.5 * T, y: 5.4 * T },
@@ -91,7 +101,7 @@
     intro: 'Pier 9 warehouse. Doors locked. They are coming.',
     start: { level: 0, ...c(36, 21), ang: Math.PI },
     objectives: [{ id: 'waves', text: 'Survive the lockdown', level: 0, ...c(36, 20), kind: 'raid' }, { id: 'exfil', text: 'Exfil at the water', level: 0, ...c(4, 33), kind: 'zone', r: 2 * T, after: 'waves' }],
-    bonus: [], alarms: [], cameras: [], lasers: [], generator: null, enemies: [], bossAdds: [c(40, 7.6), c(23.6, 21)],
+    bonus: [], alarms: [], cameras: [], lasers: [], generator: null, enemies: [], civs: [], bossAdds: [c(40, 7.6), c(23.6, 21)],
     reinforce: { level: 0, ...c(51.5, 30), squad: ['guard', 'rifle', 'striker', 'shield', 'heavy', 'officer', 'boss'] },
     pickups: [['medkit', 0, 48, 15], ['ammo', 0, 29, 25], ['util', 0, 44, 8, 'flash'], ['util', 0, 48, 25, 'frag'], ['ammo', 0, 36, 7.4], ['weapon', 0, 33, 20, ['smg', 1]]],
     raid: { gap: 9, supply: c(36, 20), spawns: [c(20, 12), c(20, 21), c(34.5, 28.5), c(40, 4)],

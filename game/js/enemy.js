@@ -426,6 +426,7 @@
     draw(c) {
       const A = HP.anim, an = this.an, t = this.type, tm = G.time, CH = this.spr; let x = this.x + (this.shakeX || 0), y = this.y, a = this.ang;
       const al = this.shownA * (this.exA == null ? 1 : this.exA); if (al < .03) return; const so = this.shOff || [5, 7];
+      if (G.player.drag === this && A.get(CH, 'carried') && A.get('hero', 'carry_e')) return;   // on the hero's shoulder: player.js draws him there
       const sp = an.travelSpeed, sh = [so[0], so[1], this.noSh ? 0 : .4 * al], o = { sq: an.sq.x * this.sq, flash: an.hurt > 0 ? .55 : 0, alpha: al, sc: this.def.big || 1 };
       const put = (k, f, ang, px, py) => {
         const layer = k.startsWith('l_') ? 'legFacing' : 'bodyFacing';

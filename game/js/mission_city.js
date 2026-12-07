@@ -104,7 +104,8 @@
     b.v(8, 6, 19, 'h').h(4, 6, 23, 'h').h(16, 23, 31, 'h').v(10, 27, 34, 'h').h(39, 51, 26, 'h').v(44, 29, 34, 'h').h(18, 24, 5, 'h').h(31, 38, 5, 'h').v(48, 4, 8, 'h').v(12, 26, 27, 'h').h(4, 5, 12, 'h');   // hedges
     b.fill(27, 26, 28, 27, '=');                                                         // fountain
     b.h(25, 26, 19, '=').h(29, 30, 19, '=').v(23, 21, 22, '=');                          // living room sofas
-    b.h(17, 18, 18, '=').h(17, 18, 21, '=');                                             // kitchen island, table
+    b.h(17, 18, 18, '=').h(18, 19, 21, '=');                                             // kitchen island, table
+    b.h(15, 17, 20, '#').v(17, 21, 23, '#').s(17, 22, 'D').s(16, 24, '#').s(15, 21, '=');  // cloakroom WC by the side door
     b.h(36, 37, 21, '=').v(39, 16, 17, '=');                                             // bed, dresser
     b.h(17, 19, 11, '=');                                                                // study desk
     b.h(26, 27, 10, '=').h(29, 30, 12, '=');                                             // gallery plinths
@@ -123,7 +124,7 @@
         [0, 27.5, 26.4, 5, '#ffd9a0', .7, 1], [0, 47.5, 16, 6.5, '#40d0e0', .6, 0], [0, 33.5, 32.6, 3.5, '#ffe6c0', .85, 1], [0, 27.5, 35, 4.5, '#ffa040', .6, 1], [0, 12, 21, 3.5, '#ffa040', .45, 1], [0, 43, 9, 3.5, '#ffa040', .45, 1], [0, 6, 30, 3.5, '#ffa040', .4, 1], [0, 49, 30, 3.5, '#ffa040', .4, 1], [0, 27, 5, 3.5, '#ffa040', .4, 1],
       ],
       props: [
-        [0, 'vsofa', 25, 19, 2, 1, 0], [0, 'vsofa', 29, 19, 2, 1, 0], [0, 'armchair', 23, 21, 1, 2, 0], [0, 'dtable', 17, 21, 2, 1, 0], [0, 'winerack', 17, 18, 2, 1, 0], [0, 'fourposter', 36, 21, 2, 1, 0], [0, 'bookshelf', 39, 16, 1, 2, 0],
+        [0, 'vsofa', 25, 19, 2, 1, 0], [0, 'vsofa', 29, 19, 2, 1, 0], [0, 'armchair', 23, 21, 1, 2, 0], [0, 'dtable', 18, 21, 2, 1, 0], [0, 'cabinet', 15, 21, 1, 1, 0], [0, 'winerack', 17, 18, 2, 1, 0], [0, 'fourposter', 36, 21, 2, 1, 0], [0, 'bookshelf', 39, 16, 1, 2, 0],
         [0, 'desk', 17, 11, 3, 1, 0], [0, 'statue', 26, 10, 2, 1, 0], [0, 'gpiano', 29, 12, 2, 1, 0], [0, 'container_b', 35, 10, 2, 2, 0], [0, 'toolbox', 39, 12, 1, 1, 0], [0, 'desk', 33, 34, 2, 1, 0],
         [0, 'bonsai', 12, 30, 2, 1, 0], [0, 'bonsai', 18, 34, 2, 1, 0], [0, 'bonsai', 40, 30, 2, 1, 0], [0, 'bonsai', 5, 8, 2, 1, 0], [0, 'statue', 20, 27, 2, 1, 0], [0, 'statue', 34, 27, 2, 1, 0], [0, 'fountain', 27, 26, 2, 2, 0],
       ],
@@ -135,6 +136,16 @@
         { id: 'exfil', text: 'Leave by the cliff path', level: 0, ...c(4, 4), kind: 'zone', r: 2 * T, after: 'broker' },
       ],
       bonus: [],
+      // the night cook, at the range in the far corner of the kitchen
+      civs: [[0, 16.5 * T, 16.5 * T, 'idle', -PI / 2]],
+      civExit: [{ level: 0, ...c(27.5, 36) }],
+      intel: {
+        rooms: [
+          { name: 'STUDY', level: 0, x: 18.5, y: 12.2 }, { name: 'GALLERY', level: 0, x: 27.5, y: 8.9 }, { name: 'GARAGE + PLANT', level: 0, x: 36.5, y: 8.9 }, { name: 'KITCHEN', level: 0, x: 17.5, y: 16.2 }, { name: 'WC', level: 0, x: 15.5, y: 22 },
+          { name: 'LIVING ROOM', level: 0, x: 27.5, y: 16 }, { name: 'BEDROOM', level: 0, x: 37.5, y: 19.3 }, { name: 'POOL', level: 0, x: 47.5, y: 16 }, { name: 'FORECOURT', level: 0, x: 27.5, y: 28.2 }, { name: 'GATEHOUSE', level: 0, x: 33.5, y: 31.6 },
+          { name: 'MAIN GATE', level: 0, x: 27.5, y: 35.3 }, { name: 'NORTH LAWN', level: 0, x: 27, y: 6.6 }, { name: 'WEST GARDEN', level: 0, x: 5, y: 20 }, { name: 'CLIFF PATH', level: 0, x: 4.5, y: 4.4 },
+        ],
+      },
       events: [
         { on: 'obj:line', banner: ['LINE CUT', 'Nobody outside can hear the house now'], cutAlarms: true },
         { on: 'alert', flee: 'broker', to: c(27.5, 36), banner: ['THE BROKER IS RUNNING', 'He is going for the gate'], fail: 'The Broker made it through the gate.' },

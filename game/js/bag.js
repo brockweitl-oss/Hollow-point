@@ -7,7 +7,7 @@
   fen();
   const rng = seed => { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
   const dayN = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-  const WSELL = [10, 25, 60, 140, 300, 600], STASH_MAX = 24;
+  const WSELL = [15, 40, 90, 180, 350, 600], STASH_MAX = 24;
 
   // ---------- icons: tiny vector drawings in a unit box ----------
   const r = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x * c.W, y * c.H, w * c.W, h * c.H); };

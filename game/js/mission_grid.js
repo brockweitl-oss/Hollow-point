@@ -264,6 +264,8 @@
     reinforce: { level: 1, ...c(42, 11), squad: ['rifle', 'striker', 'shield', 'officer'], banner: ['STAIR B', 'Response team is on the server floor'] },
     // crawlways under the raised floor (pairs, same level)
     crawl: [[2, 14, 13, 35, 22], [1, 11, 9, 36, 9], [1, 18, 24, 38, 24], [0, 11, 28, 35, 21]],
+    // single-use room control (setpieces.js reads this field): the plant's fan purge, heard in the hall
+    roomControl: { room: 'Cooling plant', action: 'PURGE FANS', level: 1, ...c(15, 16), tx: 24.5 * T, ty: 15.5 * T, effect: 'machinery', description: 'The fan purge roars under the hall floor for nine seconds: it covers your steps in the aisles and walks the cage post off his gate to the cross aisle.' },
     sweep: { level: 1, groups: SWEEP, every: SWEEP_T }, flood: { level: 2, groups: FLOOD, every: FLOOD_T }, gate: { level: 1, tile: GATE, lock: 90 },
     pickups: [['medkit', 0, 39, 12.6], ['ammo', 0, 22.5, 26.5], ['util', 0, 29, 10.6, 'smoke'], ['ammo', 0, 12.5, 12.5], ['util', 1, 12.4, 19.5, 'flash'], ['ammo', 1, 42.5, 14.5], ['medkit', 1, 24.5, 24.4], ['util', 1, 19, 9.6, 'smoke'], ['medkit', 2, 37.6, 22.5], ['ammo', 2, 21.5, 15.5]],
     enemies: [
@@ -303,17 +305,18 @@
         'Tripwire across the south corridor (it cycles) and one inside the cage between the gate and C-14 (it cycles; the crawlway comes up behind it).',
         'Five rope points on the roof: both skylights, the north and west ledges, and one that hangs you outside the operations room windows.',
         'Wiping the camera archive in Security Control blinds every camera for the rest of the night.',
+        'A purge panel on the east side of the cooling plant runs the hall fans flat out for nine seconds, once. Nobody hears a footstep in the aisles while it runs, and the cage post goes to the cross aisle to see why.',
       ],
     },
     options: [
-      ['WAY IN', ['the yard gate, the ladder up the west face and the plant door on the ledge', 'the fire escape on the east face to the fire door on the east landing', 'the loading bay while the dock man smokes with his back to you', 'the lobby and the mantrap, past the desk and a camera', 'the badge office door beside the mantrap, into the switch room']],
+      ['WAY IN', ['the yard gate, the ladder up the west face and the plant door on the ledge', 'the fire escape on the east face to the fire door on the east landing', 'the loading bay doors behind the dock man: he watches the apron, not the wall at his back', 'the lobby and the mantrap, past the desk and a camera', 'the badge office door beside the mantrap, into the switch room']],
       ['THE ALARM', ['cut all three panels: Security Control, the loading bay, the operations room', 'pull the mains with the yard generator dead: the alarm line dies with it', 'never be seen: one alarm costs ninety seconds and four men, two ends it']],
       ['THE LIGHTS', ['sabotage the generator in the yard, then pull the mains in the switch room', 'the sub-panel in the cooling plant does the same job from upstairs', 'walk the hall with the aisle timer: move in the six dark seconds', 'shoot out the cage lamp and the corridor lamps one at a time', 'stay in aisle B: the hot aisle is never lit']],
-      ['THE GUARDS', ['wait out the rover: he is gone for two minutes at a time', 'the aisle walker follows the same path every lap: take the aisle he just left', 'takedown the cage post from the cross aisle, hide him in aisle B', 'the shift lead leaves the operations room on his round: go in behind him', 'response team comes up stair B: hold the east landing door from the hall']],
+      ['THE GUARDS', ['wait out the rover: he is gone for two minutes at a time', 'the aisle walker follows the same path every lap: take the aisle he just left', 'takedown the cage post from the cross aisle, hide him in aisle B', 'the shift lead leaves the operations room on his round: go in behind him', 'run the fan purge from the panel in the cooling plant: nine seconds of roar covers your steps in the aisles and walks the cage post off his gate', 'response team comes up stair B: hold the east landing door from the hall']],
       ['THE ACCESS TOKEN (NETWORK OPERATIONS ROOM)', ['hall door, while the shift lead is on his round and the operator watches the wall', 'the crawlway from the hall corner to the back of the room', 'south corridor door, timing the tripwire', 'rope off the east parapet and breach the window (loud)', 'kill the lights first: the room is glass on two sides']],
       ['THE TAP (SECURE CAGE, RACK C-14)', ['the gate with the token, behind the cage post\'s back', 'the crawlway from the cooling plant, straight in behind the tripwire', 'drop the post in the dark, then the gate', 'after an alarm: wait ninety seconds, or use the crawlway']],
-      ['THE CAMERA ARCHIVE (SECURITY CONTROL, OPTIONAL)', ['corridor door behind the operator while he watches the wall', 'the riser closet side door', 'takedown at the console, then the cabinet', 'through the lobby door if the desk man is down']],
-      ['WAY OUT', ['roof stair from the west landing, then the roof-edge ledge round to the line at the south-east corner', 'down the west ladder, out the yard\'s north gate to the dock apron', 'the fire escape, then round the north side to the apron', 'back up a rope you left hanging']],
+      ['THE CAMERA ARCHIVE (SECURITY CONTROL, OPTIONAL)', ['the crawlway from the UPS room comes up in the riser closet: its side door opens at the operator\'s shoulder', 'the lobby door behind the desk man: the operator faces his console and the cabinet is on the south wall behind him', 'takedown at the console, then the cabinet', 'cut the alarm panel on the east wall while you are in there', 'put him down through the hatch window from the lobby, if quiet no longer matters']],
+      ['WAY OUT', ['roof stair from the west landing, then across the roof between the flood sweeps to the line at the south-east corner', 'down the west ladder, out the yard\'s north gate to the dock apron', 'the fire escape, then round the north side to the apron', 'back up a rope you left hanging']],
     ],
     story: {
       radio: [

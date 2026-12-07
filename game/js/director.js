@@ -45,7 +45,7 @@
     { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 && !G.stats.checkpointDeath },
   ];
   HP.challenges = m => CH.filter(q => !(m.raid && q.stealth));
-  const REWARD = 150;
+  const REWARD = 500;
   // ---------------- director ----------------
   const spawn = (types, at, to, hostile) => { const squad = at && at === G.mission.reinforce; if (squad) at = G.squadEntry(at) || at; for (const t of types) { const pos = G.arrivalPoint(at, squad ? 8 * HP.T : undefined); if (!pos) break; const e = new HP.Enemy(t, at.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); } };
   const st0 = G.start; G.start = (m) => { st0(m); G.cp = null; G.tier = Math.max(0, HP.CAMPAIGN.indexOf(m.id)); for (const e of G.enemies) { if (!e.def.boss) e.maxHp = e.hp = Math.round(e.hp * (1 + G.tier * .03)); if (G.tier >= 6 && e.nadeN) e.nadeN = 2; if (G.tier < 3) e.nadeN = 0; } G.enemies.forEach((e, i) => { e.idx = i; }); G.dir = { n0: G.enemies.length, reserve: m.raid ? 0 : (m.reserve == null ? 6 : m.reserve), t: 0, seen: {}, fired: {}, timer: null, unlocked: {}, hack: null, resp: null, kills: 0, killAt: -9, prevAlert: 0, ok: false, cpT: 0 }; };

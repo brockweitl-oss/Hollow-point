@@ -121,6 +121,110 @@ async function controls(page) {
       await wait(65);
     }
   }
+  // Stealth walk: plans around what guards and cameras can see right now (the game's own
+  // path search with a sight cost), holds in cover while the next tiles are watched, and
+  // moves again when the watcher turns away. Reads state only; movement is the touch stick.
+  async function sneak(x, y, opts = {}) {
+    const { limit = 9000, act = null, mode = 'sneak', patience = 9 } = opts;
+    await posture(mode);
+    const started = Date.now(),
+      level = (await state()).tier;
+    let held = false;
+    try {
+      while (Date.now() - started < limit) {
+        const v = await page.evaluate(
+          ({ x, y, level, act, patience }) => {
+            const G = HP.game,
+              p = G.player,
+              L = G.levels[p.level],
+              now = performance.now();
+            if (
+              G.done ||
+              p.level !== level ||
+              (act && p.ctx?.label?.includes(act) && Math.hypot(p.x / 48 - x - 0.5, p.y / 48 - y - 0.5) < 1.8)
+            )
+              return { stop: true };
+            const dest = { x: (x + 0.5) * 48, y: (y + 0.5) * 48 };
+            if (Math.hypot(p.x - dest.x, p.y - dest.y) < 15) return { stop: true };
+            const mul = (p.stance === 'prone' ? 0.3 : p.stance === 'crouch' ? 0.58 : 1) * (HP.M?.vis ?? 1);
+            const watchers = G.enemies.filter((e) => !e.dead && e.level === p.level && !(e.blind > 0) && !e.gko);
+            const cams = (G.cams || []).filter((c) => !c.dead && !c.off && c.level === p.level);
+            const hot = G.alert >= 2 || watchers.some((e) => e.state === 'combat');
+            const diff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+            const danger = (qx, qy) => {
+              let worst = 0;
+              const vis = Math.max(0.04, Math.min(1, G.lightAt(p.level, qx, qy) * 1.05 * mul));
+              for (const e of watchers) {
+                const d = Math.hypot(qx - e.x, qy - e.y),
+                  R = e.def.vision * (0.2 + 0.8 * Math.max(e.def.scope || 0, vis)) * 1.1;
+                if (d > R) continue;
+                const da = diff(e.aim ?? e.ang, Math.atan2(qy - e.y, qx - e.x));
+                if (da > e.def.fov * 1.25 + 0.12 && d > 64) continue;
+                if (!L.los(e.x, e.y, qx, qy)) continue;
+                worst = Math.max(worst, (0.55 + 2.4 * (1 - d / R)) * (vis * 1.25 + 0.15));
+              }
+              for (const c of cams) {
+                const d = Math.hypot(qx - c.x, qy - c.y);
+                if (d > 430 || diff(c.ang, Math.atan2(qy - c.y, qx - c.x)) > 0.6 || !L.los(c.x, c.y, qx, qy)) continue;
+                worst = Math.max(worst, 2);
+              }
+              return worst;
+            };
+            const S = (window.__sneak ||= {});
+            if (S.key !== x + ',' + y + ',' + level) Object.assign(S, { key: x + ',' + y + ',' + level, path: null, at: 0, hold: 0, push: 0, tick: now });
+            const dt = Math.min(0.3, (now - S.tick) / 1000);
+            S.tick = now;
+            if (!S.path || now - S.at > 320) {
+              const memo = new Map();
+              const avoid = (tx, ty) => {
+                const k = ty * 512 + tx;
+                let c = memo.get(k);
+                if (c == null) {
+                  const s = danger((tx + 0.5) * 48, (ty + 0.5) * 48);
+                  c = s > 0 ? 5 + s * 14 : 0;
+                  memo.set(k, c);
+                }
+                return c;
+              };
+              S.path = L.path(p.x, p.y, dest.x, dest.y, { avoid }) || L.path(p.x, p.y, dest.x, dest.y, null);
+              S.at = now;
+            }
+            const ahead = (S.path || []).filter((q, i) => i < S.path.length - 1 && Math.hypot(q.x - p.x, q.y - p.y) > 12);
+            // drop waypoints already passed
+            while (ahead.length > 1 && Math.hypot(ahead[1].x - p.x, ahead[1].y - p.y) < Math.hypot(ahead[1].x - ahead[0].x, ahead[1].y - ahead[0].y)) ahead.shift();
+            const next = ahead[0] || dest,
+              far = ahead[1] || next;
+            const here = danger(p.x, p.y),
+              front = Math.max(danger(next.x, next.y), danger(far.x, far.y));
+            if (S.push > 0) S.push -= dt;
+            const limitS = hot || S.push > 0 ? 9 : 0.1;
+            if (front > limitS && here <= limitS) {
+              S.hold += dt;
+              if (S.hold > patience) { S.hold = 0; S.push = 2.5; }
+              return { hold: true };
+            }
+            if (front <= limitS) S.hold = Math.max(0, S.hold - dt * 0.5);
+            return { a: Math.atan2(next.y - p.y, next.x - p.x), fast: here > 0.1 && !hot };
+          },
+          { x, y, level, act, patience },
+        );
+        if (v.stop) return;
+        if (v.hold) {
+          if (!held) await release();
+          held = true;
+          await wait(90);
+          continue;
+        }
+        held = false;
+        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.78 : 0.64;
+        await steer(Math.cos(v.a) * m, Math.sin(v.a) * m);
+        await wait(55);
+      }
+    } finally {
+      await release();
+      await wait(65);
+    }
+  }
   async function tag(index = 0, count = 1) {
     let s = await state();
     if (!s.focus) await press('focus');
@@ -150,6 +254,6 @@ async function controls(page) {
     await touch(2, null);
     await wait(1300);
   }
-  return { wait, press, state, walk, tag, flashAt, nudge };
+  return { wait, press, state, walk, sneak, tag, flashAt, nudge };
 }
 module.exports = { controls, wait };

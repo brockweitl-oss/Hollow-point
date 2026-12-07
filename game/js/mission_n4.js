@@ -43,7 +43,7 @@
   // ================= level 0: lower deck =================
   const l = mk(W, H, '~');
   plan(l, [[9, 45, 9, 18], [47, 50, 10, 17], [51, 52, 11, 16], [53, 54, 12, 15]], '#');
-  l.fill(9, 9, 19, 18, 'e').s(10, 11, 'S');                                                        // engine room
+  l.fill(9, 9, 19, 18, 'e').s(15, 9, 'S');                                                         // engine room; its ladder stands directly under the main-deck hatch
   l.fill(21, 9, 27, 18, '.').s(20, 14, 'D');                                                       // crew mess
   l.fill(29, 13, 45, 14, 'r').s(28, 13, 'D');                                                      // cabin corridor
   for (const x of [29, 34, 39]) { l.fill(x, 9, x + 3, 11, 'w').fill(x, 16, x + 3, 18, 'w').s(x + 2, 12, 'D').s(x + 2, 15, 'D'); }
@@ -63,12 +63,21 @@
     rain: 0, ambient: [0.13, 0.17, 0.25], outMul: [.9, 1.3, 1.45], visAdd: [.03, .05, .06], base: ['#06080b', '#0b1220', '#0c1424'], levelNames: ['LOWER DECK', 'MAIN DECK', 'UPPER DECK'], grade: 'rgba(30,80,150,.2)',
     levels: [l.rows(), m.rows(), u.rows()], start: { level: 1, ...c(5, 13.5), ang: 0 }, floors: { 0: ['metal', 'concrete', 'carpet', 'wood'], 1: ['teak', 'wood', 'carpet', 'tile', 'marble'], 2: ['teak', 'carpet', 'roof'] },
     links: [
-      { type: 'stairs', a: { level: 1, x: 15.5 * T, y: 8.5 * T }, b: { level: 0, x: 10.5 * T, y: 11.5 * T } },
+      { type: 'stairs', a: { level: 1, x: 15.5 * T, y: 8.5 * T }, b: { level: 0, x: 15.5 * T, y: 9.5 * T } },
       { type: 'stairs', a: { level: 1, x: 39.5 * T, y: 14.5 * T }, b: { level: 0, x: 45 * T, y: 9.5 * T } },
       { type: 'stairs', a: { level: 1, x: 43.5 * T, y: 14.5 * T }, b: { level: 2, x: 42.5 * T, y: 10.5 * T } },
       { type: 'stairs', a: { level: 1, x: 15.5 * T, y: 19.5 * T }, b: { level: 2, x: 17.5 * T, y: 18.5 * T } },
     ],
     anchors: [],
+    // crew on watch: the steward at the dining-room sideboard, an off-watch deckhand at the mess table
+    civs: [[1, 32.5 * T, 11.5 * T, 'idle', -PI / 2], [0, 26.5 * T, 17.5 * T, 'idle', PI]],
+    intel: {
+      rooms: [
+        { name: 'ENGINE ROOM', level: 0, x: 14, y: 13.2 }, { name: 'CREW MESS', level: 0, x: 24, y: 13.2 }, { name: 'GUEST CABINS', level: 0, x: 36, y: 13.1 }, { name: 'FORWARD STAIR', level: 0, x: 44.5, y: 10.6 }, { name: 'LINEN STORE', level: 0, x: 44.5, y: 16.3 }, { name: "CHAIRMAN'S CABIN", level: 0, x: 50, y: 15.6 },
+        { name: 'SWIM DECK', level: 1, x: 5.5, y: 15.3 }, { name: 'AFT DECK', level: 1, x: 12, y: 16.2 }, { name: 'MAIN SALON', level: 1, x: 23.5, y: 10 }, { name: 'DINING ROOM', level: 1, x: 33.5, y: 16.2 }, { name: 'GALLEY', level: 1, x: 40.5, y: 12 }, { name: 'FORWARD LOBBY', level: 1, x: 40.5, y: 16 }, { name: 'FOREDECK', level: 1, x: 51, y: 13.2 },
+        { name: 'SUN DECK', level: 2, x: 22, y: 13.2 }, { name: 'BRIDGE', level: 2, x: 37.5, y: 13.2 }, { name: 'HELIPAD', level: 2, x: 48, y: 9 },
+      ],
+    },
     ventPairs: [[0, 14, 9, 44, 17], [1, 18, 17, 42, 12], [2, 21, 10, 35, 17]],
     bossType: 'vane', bossAt: { level: 2, x: 52.5 * T, y: 13.5 * T, face: PI }, bossName: 'CASSIUS VANE', bossObj: 'vane', bossFallback: { type: 'officer', hp: 3.6, face: PI },
     bossAdds: [c(44.5, 9), c(44.5, 18)],
@@ -114,7 +123,7 @@
         d.strokeStyle = 'rgba(240,235,215,.25)'; d.lineWidth = 3; for (let i = 0; i < 3; i++) { d.beginPath(); d.moveTo((7.3 + i * .25) * T, 9.2 * T); d.lineTo((7.3 + i * .25) * T, 18.8 * T); d.stroke(); }
         d.strokeStyle = 'rgba(210,170,80,.3)'; d.lineWidth = 3; d.strokeRect(20 * T + 6, 12 * T + 6, 8 * T - 12, 4 * T - 12); }
       if (lv === 2) { d.fillText('MAIN DECK', 17.5 * T, 17.9 * T); d.fillText('DOWN', 41.6 * T, 11.6 * T); d.fillStyle = 'rgba(240,235,215,.3)'; for (let x = 44.2; x < 52; x += .8) { d.fillRect(x * T, 8.9 * T, 14, 4); d.fillRect(x * T, 19 * T, 14, 4); } }
-      if (lv === 0) { d.fillText('MAIN DECK', 10.5 * T, 12.7 * T); d.fillText('UP', 45 * T, 10.9 * T);
+      if (lv === 0) { d.fillText('MAIN DECK', 16.6 * T, 9.7 * T); d.fillText('UP', 45 * T, 10.9 * T);
         d.save(); d.beginPath(); d.rect(14 * T, 12 * T, 5 * T, 3 * T); d.clip(); d.strokeStyle = 'rgba(225,185,60,.3)'; d.lineWidth = 6; for (let i = -4; i < 14; i++) { d.beginPath(); d.moveTo(14 * T + i * 22, 15 * T); d.lineTo(14 * T + i * 22 + 3 * T, 12 * T); d.stroke(); } d.restore();
         d.fillStyle = 'rgba(6,6,8,.45)'; d.beginPath(); d.ellipse(13.4 * T, 13.4 * T, 70, 30, .3, 0, 7); d.fill();
         d.strokeStyle = 'rgba(210,170,80,.35)'; d.lineWidth = 3; d.strokeRect(47 * T + 8, 12 * T + 8, 4 * T - 16, 4 * T - 16); }

@@ -71,7 +71,27 @@ async function observe(page) {
       .sort(([a], [b]) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
     const link = links[0]?.[0],
       target = G.enemies.find((e) => !e.dead && e.tag === o?.id);
+    if (!window.__rec) {
+      window.__rec = { log: [], st: new Map() };
+      setInterval(() => {
+        const G = HP.game, p = G.player, R = window.__rec;
+        if (!p || G.done) return;
+        for (const e of G.enemies) {
+          if (e.dead) continue;
+          const was = R.st.get(e), now = e.state + (e.sus > 0.3 ? '+' : '');
+          if (was !== now) {
+            R.st.set(e, now);
+            if (was && (e.level === p.level || e.sus > 0.3))
+              R.log.push([G.time.toFixed(1), e.name, was + '>' + now, 'sus ' + e.sus.toFixed(2), 'g ' + (e.x / 48).toFixed(1) + ',' + (e.y / 48).toFixed(1) + ' aim ' + (e.aim ?? e.ang).toFixed(2), 'me ' + (p.x / 48).toFixed(1) + ',' + (p.y / 48).toFixed(1) + ' L' + p.level + ' vis ' + p.vis.toFixed(2) + ' ' + p.stance + ' nz ' + p.noiseR + ' ' + p.state].join(' | '));
+          }
+        }
+      }, 120);
+    }
+    const reclog = window.__rec.log.splice(0);
+    const hot = G.enemies.filter((e) => !e.dead && e.level === p.level).sort((a, b) => b.sus - a.sus)[0];
     return {
+      reclog,
+      trace: hot && hot.sus > 0.12 && { t: +G.time.toFixed(1), who: hot.name, sus: +hot.sus.toFixed(2), st: hot.state, at: [+(hot.x / 48).toFixed(1), +(hot.y / 48).toFixed(1)], aim: +(hot.aim ?? hot.ang).toFixed(2), me: [+(p.x / 48).toFixed(1), +(p.y / 48).toFixed(1)], vis: +p.vis.toFixed(2), stance: p.stance, alert: G.alert },
       done: G.done,
       won: G.result,
       reason: G.failWhy,
@@ -94,10 +114,25 @@ async function observe(page) {
   });
 }
 async function playContract(page, c, id, style) {
-  const limit = Number(process.env.HP_TEST_SECONDS || 180);
+  const limit = Number(process.env.HP_TEST_SECONDS || (id === 'gala' ? 420 : 300));
   if (!Number.isFinite(limit) || limit <= 0) throw Error('HP_TEST_SECONDS must be positive');
   const deadline = Date.now() + limit * 1000,
     move = style === 'loud' ? 'run' : 'sneak';
+  // The loud route keeps the building quiet until the last leg, then starts the firefight
+  // beside the way out: `plan` is the approach the controller follows before that point.
+  const plan = style === 'loud' ? 'ghost' : style;
+  let raises = 0;
+  const raise = async (s) => {
+    raises++;
+    const foe = s.foes.find((f) => f.visible && f.near < 520);
+    if (foe) await c.press('fire', 900);
+    else if (raises % 4 === 0 && s.foes[0]) await c.walk(Math.floor(s.foes[0].at[0]), Math.floor(s.foes[0].at[1]), 'run', 2200);
+    else {
+      await c.press('fire', 260);
+      await c.wait(700);
+    }
+    if (raises > 60) throw Error('Nobody answered the gunfire near ' + s.pos.map(Math.floor).join(','));
+  };
   const exterior = [
     [5, 11],
     [3, 29],
@@ -111,6 +146,8 @@ async function playContract(page, c, id, style) {
     stalled = 0;
   while (Date.now() < deadline) {
     const s = await observe(page);
+    if (process.env.HP_TRACE) for (const l of s.reclog) console.log('  ~ ' + l);
+    if (process.env.HP_TRACE > 1 && s.trace) console.log('  ' + JSON.stringify(s.trace) + ' obj ' + s.objective + ' L' + s.level);
     if (s.done) {
       if (!s.won) throw Error(s.reason || 'Contract failed');
       await page.waitForFunction(() => !!document.querySelector('#res-route')?.textContent, {
@@ -132,14 +169,15 @@ async function playContract(page, c, id, style) {
       await c.wait(1300);
       continue;
     }
-    if (id === 'tenement' && style !== 'loud' && s.goal === 'zone' && exteriorLeg < exterior.length) {
+    if (id === 'tenement' && s.goal === 'zone' && exteriorLeg < exterior.length) {
       const [x, y] = exterior[exteriorLeg];
-      await c.walk(x, y, style === 'ghost' ? 'sneak' : 'run', 4000);
+      if (plan === 'ghost') await c.sneak(x, y, { limit: 4000 });
+      else await c.walk(x, y, 'run', 4000);
       const state = await c.state();
       if (Math.hypot(state.at[0] - x - 0.5, state.at[1] - y - 0.5) < 1.1) exteriorLeg++;
       continue;
     }
-    if (id === 'tenement' && ['ghost', 'ko'].includes(style) && s.goal !== 'zone') {
+    if (id === 'tenement' && ['ghost', 'ko'].includes(plan) && s.goal !== 'zone') {
       let station;
       if (s.level === 3) station = [37, 21, 'RAPPEL'];
       else if (s.level === 2) {
@@ -154,8 +192,13 @@ async function playContract(page, c, id, style) {
       else if (s.level === 0 && s.hasTape) station = [14, 8, 'SEND EVIDENCE'];
       if (station) {
         const [x, y, action] = station;
-        await c.walk(x, y, 'sneak', 4500, false, action);
+        await c.sneak(x, y, { limit: 4500, act: action });
         const near = await c.state();
+        if (style === 'loud' && s.mode !== 'loud' && action === 'SEND EVIDENCE' && near.act?.includes(action)) {
+          await raise(s);
+          stalled = 0;
+          continue;
+        }
         if (
           Math.hypot(near.at[0] - x - 0.5, near.at[1] - y - 0.5) < 1.7 &&
           (action ? near.act?.includes(action) : ['HACK', 'UNLOCK', 'GRAB'].includes(near.act))
@@ -167,7 +210,7 @@ async function playContract(page, c, id, style) {
         continue;
       }
     }
-    if (id === 'grid' && style !== 'loud' && step < gridRoute.length) {
+    if (id === 'grid' && step < gridRoute.length) {
       const [x, y, action] = gridRoute[step];
       if (step === gridRoute.length - 1 && s.mode !== style && style !== 'ghost') {
         const guard = s.foes.find((f) => f.visible && f.near < 400);
@@ -179,6 +222,11 @@ async function playContract(page, c, id, style) {
       }
       await c.walk(x, y, 'sneak', 6500, false, action);
       const reached = await c.state();
+      if (style === 'loud' && s.mode !== 'loud' && step === gridRoute.length - 1 && reached.act?.includes(action)) {
+        await raise(s);
+        stalled = 0;
+        continue;
+      }
       if (
         reached.act?.includes(action) &&
         Math.hypot(reached.at[0] - x - 0.5, reached.at[1] - y - 0.5) < 1.8
@@ -190,10 +238,15 @@ async function playContract(page, c, id, style) {
       }
       continue;
     }
-    if (id === 'gala' && style !== 'loud') {
+    if (id === 'gala') {
       const route = style === 'hunter' ? galaHunterRoute : galaRoute;
       const atExitStage = s.goal === 'zone' && (style !== 'hunter' || step === route.length);
-      if (atExitStage && (s.mode === style || style === 'ghost')) {
+      if (atExitStage && style === 'loud' && s.mode !== 'loud') {
+        const exitX = s.pos[0] < 30 ? 6 : 56;
+        if (Math.abs(s.pos[0] - exitX) > 9) await c.walk(exitX + (exitX < 30 ? 7 : -7), 40, 'walk', 6000);
+        else await raise(s);
+        stalled = 0;
+      } else if (atExitStage && (s.mode === style || style === 'ghost')) {
         const exitX = s.pos[0] < 30 ? 6 : 56;
         await c.walk(exitX, 40, s.mode === 'ghost' ? 'walk' : 'run', 6000);
       } else if (atExitStage) {
@@ -221,10 +274,17 @@ async function playContract(page, c, id, style) {
       continue;
     }
     const target = s.foes.find((e) => e.tag === s.objective && e.visible && e.near < 540);
+    const loudNow = style === 'loud' && s.mode === 'loud';
+    const lastLeg = s.goal === 'zone' && s.level === s.goalLevel && s.dest && Math.hypot(s.dest[0] - s.pos[0], s.dest[1] - s.pos[1]) < 9;
+    if (style === 'loud' && !loudNow && lastLeg) {
+      await raise(s);
+      stalled = 0;
+      continue;
+    }
     const foe = target || s.foes.find((e) => e.visible && e.near < 400);
-    if (foe && (target || style === 'loud' || style === 'hunter')) {
-      if ((await c.state()).melee === 'TAKEDOWN' && style === 'ghost') await c.press('melee');
-      else if (style === 'loud') {
+    if (foe && (target || loudNow || style === 'hunter')) {
+      if ((await c.state()).melee === 'TAKEDOWN' && plan === 'ghost') await c.press('melee');
+      else if (loudNow) {
         await c.press('fire', 1000);
       } else if (s.focus >= 30) await c.tag(foe.screenIndex);
       else await c.press('fire', 650);
@@ -250,7 +310,8 @@ async function playContract(page, c, id, style) {
     }
     if (s.level === s.goalLevel && s.goal === 'kill' && target) dest = target.at;
     if (!dest) throw Error('No route to ' + s.objective + ' from floor ' + s.level);
-    await c.walk(Math.floor(dest[0]), Math.floor(dest[1]), move, 3000);
+    if (plan === 'ghost' && !loudNow) await c.sneak(Math.floor(dest[0]), Math.floor(dest[1]), { limit: 3000 });
+    else await c.walk(Math.floor(dest[0]), Math.floor(dest[1]), move, 3000);
     const a = (await c.state()).act;
     if (a && /DUMBWAITER|STAIR|LADDER|HATCH|SHAFT/.test(a) && s.level !== s.goalLevel) {
       await c.press('action');

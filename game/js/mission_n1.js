@@ -140,6 +140,14 @@
       { id: 'case', text: 'Take the case from the front car', level: 0, x: 44 * T, y: 13.5 * T, kind: 'pickup', label: 'THE CASE', lock: 1, after: 'signal' },
       { id: 'exfil', text: 'Walk out through the west tunnel', level: 0, ...c(4, 18), kind: 'zone', r: 2 * T, after: 'case' },
     ],
+    intel: {
+      rooms: [
+        { name: 'STAIRS', level: 0, x: 12, y: 4.8 }, { name: 'CREW ROOM', level: 0, x: 19.5, y: 3.6 }, { name: 'RELAY + GENERATOR', level: 0, x: 29, y: 6 }, { name: 'STORE', level: 0, x: 38.5, y: 3.6 }, { name: 'SIGNAL ROOM', level: 0, x: 49.5, y: 5.6 },
+        { name: 'PLATFORM A', level: 0, x: 30, y: 9.2 }, { name: 'PLATFORM B', level: 0, x: 30, y: 22.6 }, { name: 'WEST TUNNEL', level: 0, x: 6, y: 16.2 }, { name: 'EAST TUNNEL', level: 0, x: 54, y: 17.2 },
+        { name: 'PUMP ROOM', level: 0, x: 18.5, y: 26.6 }, { name: 'OLD CONCOURSE', level: 0, x: 32, y: 27.3 }, { name: 'LEFT LUGGAGE', level: 0, x: 41.5, y: 27.1 }, { name: 'MAINTENANCE STAIRS', level: 0, x: 51, y: 27.3 },
+        { name: 'TICKET HALL', level: 1, x: 20, y: 13.4 }, { name: 'TICKET BOOTH', level: 1, x: 10.5, y: 14.2 }, { name: 'STATION OFFICE', level: 1, x: 30.5, y: 8.4 }, { name: 'MAINTENANCE HUT', level: 1, x: 33, y: 16.2 }, { name: 'FORECOURT', level: 1, x: 20, y: 21 },
+      ],
+    },
     bonus: [{ id: 'deaddrop', text: 'Empty the dead-drop locker on the old concourse', level: 0, x: 42 * T, y: 27.6 * T, label: 'DEAD DROP', verb: 'LOOT LOCKER', reward: { gold: 250 } }],
     events: [
       { on: 'obj:signal', banner: ['SIGNAL RED', 'The train is held. His escort is closing in around him.'], rally: 'courier' },

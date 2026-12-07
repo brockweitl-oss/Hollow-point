@@ -845,6 +845,12 @@
       else { uk = 'low'; uf = A.frame(CH, pre + 'low', tm); }
       if (this.drag) {
         const grip = Math.atan2(this.drag.y - this.y, this.drag.x - this.x);
+        // over the shoulder: the hero's empty carry walk with the guard's own 'carried' clip on top (tools/b3d/char.py renders both from one pose)
+        const cs = this.drag.spr; if (A.get(cs, 'carried') && A.get(CH, 'carry_e')) {
+          if (an.carryOf !== this.drag) { an.carryOf = this.drag; an.carryAng = a; } if (moving) an.carryAng = this.moveAng;
+          const cf = moving ? Math.floor(((((an.gait || 0) % 1) + 1) % 1) * 8) : 0, ca = an.carryAng, body = put('carry_e', cf, ca, x, y), facing = an.bodyFacing;
+          A.draw(c, cs, 'carried', cf, ca, x, y, { facing, shadow: sh, shadowOnly: true }); body(); A.draw(c, cs, 'carried', cf, ca, x, y, { facing }); return;
+        }
         const legs = A.legs(grip, this.moveAng, an.gait || 0, 8);
         const lower = put(lk, moving ? legs.f : 0, moving ? legs.ang : grip, x, y);
         const upper = put('u_hold', 0, grip, x + Math.cos(grip)*3, y + Math.sin(grip)*3);

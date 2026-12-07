@@ -23,7 +23,9 @@
   b.v(10, 15, 20, '=').v(7, 15, 20, '=').h(8, 9, 24, '=').h(8, 9, 26, '=').h(8, 9, 28, '=').s(13, 22, '#');
   // slot banks, pillars, tables
   for (const y of [15, 18, 23, 26]) b.h(15, 20, y, '=');
-  b.h(8, 13, 30, '=').h(29, 34, 30, '=');
+  b.h(8, 13, 30, '=').h(29, 32, 30, '=');
+  // public toilets in the south-east corner of the floor, backing onto the staff corridor
+  b.fill(35, 28, 37, 30, 't').h(34, 37, 27, '#').v(34, 28, 30, '#').s(34, 29, 'D').s(36, 30, '#').s(37, 28, '=');
   for (const [x, y] of [[22, 17], [22, 25], [35, 17], [35, 25]]) b.s(x, y, '#');
   b.fill(24, 14, 26, 15, '=').fill(30, 14, 32, 15, '=').fill(27, 27, 29, 28, '=');                 // roulette
   for (const [x, y] of [[24, 19], [28, 19], [32, 19], [24, 23], [28, 23], [32, 23]]) b.h(x, x + 1, y, '=');   // cards
@@ -94,7 +96,7 @@
     ],
     props: [
       [1, 'bar', 10, 15, 1, 3, 0], [1, 'bar', 10, 18, 1, 3, 0], [1, 'shelf', 7, 15, 1, 2, 0], [1, 'shelf', 7, 17, 1, 2, 0], [1, 'shelf', 7, 19, 1, 2, 0], [1, 'sofa', 8, 24, 2, 1, 0], [1, 'coffee', 8, 26, 2, 1, 0], [1, 'sofa', 8, 28, 2, 1, PI],
-      ...[15, 18, 23, 26].flatMap(y => [15, 17, 19].map(x => [1, 'slots', x, y, 2, 1, 0])), ...[8, 10, 12, 29, 31, 33].map(x => [1, 'slots', x, 30, 2, 1, PI]),
+      ...[15, 18, 23, 26].flatMap(y => [15, 17, 19].map(x => [1, 'slots', x, y, 2, 1, 0])), ...[8, 10, 12, 29, 31].map(x => [1, 'slots', x, 30, 2, 1, PI]), [1, 'cabinet', 37, 28, 1, 1, 0],
       [1, 'roulette', 24, 14, 3, 2, 0], [1, 'roulette', 30, 14, 3, 2, PI], [1, 'roulette', 27, 27, 3, 2, 0],
       ...[[24, 19], [28, 19], [32, 19], [24, 23], [28, 23], [32, 23]].map(([x, y]) => [1, 'cardtable', x, y, 2, 1, 0]),
       [1, 'desk', 18, 11, 2, 1, 0], [1, 'desk', 20, 11, 2, 1, 0], [1, 'desk', 23, 11, 2, 1, 0], [1, 'desk', 25, 11, 2, 1, 0], [1, 'cash', 19, 8, 2, 1, 0], [1, 'cash', 24, 8, 2, 1, 0], [1, 'cabinet', 17, 7, 1, 1, 0], [1, 'cabinet', 27, 7, 1, 1, 0],
@@ -152,6 +154,13 @@
     alarms: [{ level: 1, ...c(36.4, 13.2) }, { level: 1, ...c(48.6, 7.2) }, { level: 1, ...c(39, 22) }, { level: 0, ...c(24, 4.2) }],
     reinforce: { level: 1, ...c(21.5, 33), squad: ['rifle', 'shield', 'striker', 'striker', 'heavy', 'officer'], banner: ['FRONT DOORS', 'Kill squad has arrived'] },
     civs, civExit: [{ level: 1, ...c(21.5, 35) }, { level: 1, ...c(4, 9) }],
+    intel: {
+      rooms: [
+        { name: 'KITCHEN', level: 1, x: 11, y: 9.7 }, { name: 'CASHIER CAGE', level: 1, x: 22, y: 9.4 }, { name: 'HIGH LIMIT', level: 1, x: 33, y: 8.1 }, { name: 'BAR', level: 1, x: 8.5, y: 21.5 }, { name: 'GAMING FLOOR', level: 1, x: 28, y: 21.2 }, { name: 'TOILETS', level: 1, x: 36, y: 28.6 },
+        { name: 'SECURITY', level: 1, x: 45.5, y: 8.4 }, { name: 'PIT BOSS', level: 1, x: 45.5, y: 14.6 }, { name: 'BREAK ROOM', level: 1, x: 45.5, y: 21 }, { name: 'STAIR LOBBY', level: 1, x: 45.5, y: 28 }, { name: 'LOADING DOCK', level: 1, x: 53.5, y: 28 }, { name: 'VALET', level: 1, x: 21.5, y: 34.3 },
+        { name: 'SERVICE STAIR', level: 0, x: 6, y: 6.3 }, { name: 'COUNT ROOM', level: 0, x: 15.5, y: 6 }, { name: 'CHECKPOINT', level: 0, x: 25.5, y: 6.6 }, { name: 'PLANT ROOM', level: 0, x: 33, y: 7 }, { name: 'DEAD FILES', level: 0, x: 7, y: 16 }, { name: 'VAULT', level: 0, x: 20, y: 15.6 }, { name: 'STAIR LOBBY', level: 0, x: 33, y: 17 },
+      ],
+    },
     pickups: [['medkit', 1, 9, 10.6], ['ammo', 1, 14, 10.5], ['util', 1, 36.5, 10.4, 'smoke'], ['ammo', 1, 44, 11], ['util', 1, 48.5, 15, 'flash'], ['medkit', 1, 48.5, 22.5], ['weapon', 1, 43, 17.5, ['stiletto', 3]], ['ammo', 1, 47, 29.5], ['util', 1, 55.5, 6, 'frag'], ['medkit', 1, 9, 22], ['ammo', 1, 4, 20],
       ['medkit', 0, 5, 7.5], ['ammo', 0, 19.5, 8], ['util', 0, 27.5, 7.5, 'flash'], ['weapon', 0, 9.5, 14, ['rifle', 2]], ['ammo', 0, 31, 14.5], ['medkit', 0, 35.5, 18.5], ['util', 0, 31, 8, 'smoke']],
     enemies: [

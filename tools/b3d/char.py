@@ -344,13 +344,18 @@ class Char:
                 s.add(capsule('cb_leg%d' % sx, .088, .056, .8, suit, fold=.014), 'B2', 'U', T(sx * .088, 0, 0) @ FL); s.add(box('cb_boot%d' % sx, .1, .25, .1, boot, at=(sx * .088, .05, -.88)), 'B2', 'U')
 
     # ---------------- pose
+        if CHAR != 'hero' and not sp.get('civ'):
+            # the 'carried' clip is drawn over the hero's carry_e clip: holdout stand-ins for his head and left arm cut the body where he covers it
+            hm = bpy.data.materials.new('holdout'); hm.use_nodes = True; nt = hm.node_tree; nt.nodes.clear(); hn = nt.nodes.new('ShaderNodeHoldout'); on = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(hn.outputs[0], on.inputs[0])
+            s.add(ball('ho_head', .1, .118, .135, hm, at=(0, .012, .115)), 'HH', 'U'); s.add(capsule('ho_ua', .07, .058, HS.ua, hm), 'HUA', 'U'); s.add(capsule('ho_fa', .058, .047, HS.fa, hm), 'HFA', 'U'); s.add(ball('ho_hand', .05, .05, .05, hm), 'HHD', 'U')
+
     def apply(s, p, layer, root):
         S = s.S; F = {}
         def frame_of(tag): return F.get(tag, M.Identity(4))
         def pt(spec, default_frame=None):
             if isinstance(spec[0], str): return frame_of(spec[0]) @ V(spec[1:4])
             return V(spec[:3])
-        pe = p['pel']; P = T(*pe[:3]) @ rot(*pe[3:6]); F['P'] = P
+        pe = p['pel']; P = p['Pm'] if 'Pm' in p else T(*pe[:3]) @ rot(*pe[3:6]); F['P'] = P
         C = P @ T(0, 0, S.spine) @ rot(*p['chest']); F['C'] = C
         F['H'] = C @ T(0, .01, S.neck) @ rot(*p['head'])
         W = None
@@ -389,7 +394,7 @@ class Char:
         for ob, fr, ly, local, tag in s.parts:
             vis = layer == 'F' or ly == layer
             if tag and tag.startswith('wpn:'): vis = vis and W is not None and tag[4:] == wk
-            if fr not in F: vis = False
+            if fr not in F or fr in p.get('hide', ()): vis = False
             if tag == 'skirt': vis = vis and not p.get('noskirt')
             ob.matrix_world = (root @ F[fr] @ local) if vis else ZERO
         if s.skirt and (layer in ('F', 'L')) and not p.get('noskirt'):
@@ -785,6 +790,22 @@ def carry(S, i, n):
     p['pel'][2] -= .05 + .02 * b; p['pel'][4] = .12; p['pel'][5] = .05 + .03 * sin(ph); p['chest'] = [-.5 * p['pel'][3], .2, .08]; p['head'] = [.12, .06, .14]
     p['xf'] = {'B0': ('C', T(-.2, 0, .34)), 'B1': ('C', T(-.2, -.1, .33) @ rot(0, .6 + .09 * sin(2 * ph - 1.0), .07 * sin(ph - .8))), 'B2': ('C', T(-.2, .13, .3) @ rot(0, -.55 + .07 * sin(2 * ph - 1.4), .06 * sin(ph - 1.2)))}
     p['hL'] = ('B2', 0, .1, -.3); p['eL'] = (-.6, .3, -.8); p['hR'] = (.27 * S.w, .1 - .45 * p['fR'][1], .98 + .03 * b); p['spread'] = p.get('spread', 0) + .04; return p
+HS = Dim()   # the hero's proportions: carried bodies are posed on his shoulder
+def carried(S, i, n):
+    # a guard folded over the hero's left shoulder (drawn over hero carry_e): hips on the shoulder, torso, head and arms hang down his back, legs down his front, all swinging a beat behind his steps
+    hp = carry(HS, i, n); ph = 2 * pi * i / n; pe = hp['pel']; Ph = T(*pe[:3]) @ rot(*pe[3:6]); Ch = Ph @ T(0, 0, HS.spine) @ rot(*hp['chest']); Hh = Ch @ T(0, .01, HS.neck) @ rot(*hp['head'])
+    s1 = .09 * sin(2 * ph - 1.0); r1 = .07 * sin(ph - .8); s2 = .07 * sin(2 * ph - 1.4); r2 = .06 * sin(ph - 1.2)
+    p = base(S); p['noskirt'] = True
+    Pg = Ch @ T(-.2, -.03, .385 + .02 * (S.w - 1)) @ rot(0, .62 + s1, r1) @ Ry(pi); p['Pm'] = Pg; p['chest'] = [.05 * sin(ph - 1.5), .2 + .5 * s1, .06 + r1]; p['head'] = [.3 + .12 * sin(ph - 2.0), .3 + .8 * s2, .12]
+    Cg = Pg @ T(0, 0, S.spine) @ rot(*p['chest']); B2 = Ch @ T(-.2, .12, .34) @ rot(0, -.6 + s2, r2); L = S.th + S.sh
+    for sd, sx in (('R', 1), ('L', -1)):
+        ft = B2 @ V((-sx * .085 * S.w, .02 * sx, -L * (.97 if sx > 0 else .93))); p['f' + sd] = [ft.x, ft.y, ft.z, pi + .15 * sx, 1.2 + s2]
+        sh = Cg @ V((sx * S.shw, 0, S.shz)); sw = sin(2 * ph - 1.9 + .7 * sx)
+        p['h' + sd] = (sh.x - sx * (.07 + .02 * sw), sh.y - .1 + .07 * sw, sh.z - (S.ua + S.fa) * (.95 if sx > 0 else .9))
+    # where the hero's head and left arm are (same pose as carry): holdouts
+    B2h = Ch @ T(-.2, .13, .3) @ rot(0, -.55 + s2, r2); sh = Ch @ V((-HS.shw, 0, HS.shz)); pole = Ch.to_3x3() @ V((-.6, .3, -.8)); el, wr = ik(sh, B2h @ V((0, .1, -.3)), HS.ua, HS.fa, pole)
+    p['xf'] = {'HH': ('ROOT', Hh), 'HUA': ('ROOT', align(sh, el, V((0, 0, 1)))), 'HFA': ('ROOT', align(el, wr, pole)), 'HHD': ('ROOT', T(*wr))}
+    return p
 
 def kneel_legs(p, S):
     p['fR'] = [.14 * S.w, -.44 * S.k, .08, 0, 1.4]; p['fL'] = [-.14 * S.w, -.44 * S.k, .08, 0, 1.4]; p['kR'] = (.25, 1, 0); p['kL'] = (-.25, 1, 0)
@@ -908,6 +929,7 @@ def anims(ch):
         add('hang', 'F', 6, lambda i: hang_ledge(S, i, 6), 5); add('shimmy', 'F', 6, lambda i: shimmy(S, i, 6), 8); add('climbup', 'F', 6, lambda i: climbup(S, i, 6), 9, False); add('perch', 'F', 4, lambda i: perch(S, i, 4), 3)
         add('dropkill', 'F', 6, lambda i: dropkill(S, i, 6), 10, False); add('breach', 'F', 6, lambda i: breach(S, i, 6), 12, False); add('cutglass', 'F', 6, lambda i: cutglass(S, i, 6), 8)
         add('ropeclimb', 'F', 6, lambda i: ropeclimb(S, i, 6), 8); add('carry', 'F', 8, lambda i: carry(S, i, 8), 10)
+        add('carry_e', 'F', 8, lambda i: dict(carry(S, i, 8), hide=('B0', 'B1', 'B2')), 10)   # the same walk with nobody on the shoulder: a guard's own 'carried' clip is drawn over it
     elif sp.get('civ'):
         add('u_idle', 'U', 3, lambda i: civ_idle(S, i, 3), 2); add('u_dance', 'U', 6, lambda i: civ_dance(S, i, 6), 9); add('u_panic', 'U', 4, lambda i: civ_panic(S, i, 4), 10)
         add('l_dance', 'L', 6, lambda i: civ_dlegs(S, i, 6), 9); add('f_cower', 'F', 2, lambda i: civ_cower(S, i, 2), 3)
@@ -927,6 +949,7 @@ def anims(ch):
         # surrender / alert set: handsup + pulled are whole-body, radio + callout are upper-body (they play over the walking legs)
         add('handsup', 'F', 4, lambda i: handsup(S, wc, i, 4), 3); add('handsup_in', 'F', 4, lambda i: handsup_in(S, wc, i, 4), 8, False)
         add('callout', 'U', 6, lambda i: callout(S, wc, i, 6, sh), 8, False); add('radio', 'U', 4, lambda i: radio2(S, wc, i, 4, sh), 3); add('pulled', 'F', 5, lambda i: pulled(S, wc, i, 5), 9, False)
+        add('carried', 'F', 8, lambda i: carried(S, i, 8), 10)
     add('l_stand', 'L', 1, lambda i: legs(S, 'stand', i, 1), 1); add('l_walk', 'L', 8, lambda i: legs(S, 'walk', i, 8), 12)
     add('l_cstand', 'L', 1, lambda i: legs(S, 'stand', i, 1, True), 1); add('l_run', 'L', 8, lambda i: legs(S, 'run', i, 8), 14)
     if CHAR == 'hero': add('l_cwalk', 'L', 8, lambda i: legs(S, 'walk', i, 8, True), 10)

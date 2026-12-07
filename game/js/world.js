@@ -211,7 +211,7 @@
     e.loot = { ammo: Math.random() < .8, util: u < .34 ? (e.type === 'shield' ? 'flash' : e.type === 'heavy' ? 'frag' : HP.pick(['frag', 'flash', 'smoke'])) : null, med: Math.random() < (e.type === 'heavy' ? .5 : .16), coins: e.vip ? 120 : Math.random() < .7 ? HP.randi(4, 14) : 0 }; e.looted = false;
     if (e.nadeN > 0 && !e.loot.util && Math.random() < .5) e.loot.util = e.type === 'shield' ? 'flash' : 'frag';
     const r = e.vip || e.def.weapon !== 'pistol' ? 0 : Math.random() * 1.2;
-    if (e.weapon && r < .55) { let rar = 0; const q = Math.random(); if (q < .04) rar = 4; else if (q < .12) rar = 3; else if (q < .3) rar = 2; else if (q < .6) rar = 1; if (e.vip) rar = Math.max(rar, 3); if (e.def.boss) rar = 4; if (G.raid) rar = Math.min(4, rar + (G.raid.wave >= 4 ? 1 : 0)); const p = { kind: 'weapon', level: e.level, x: e.x, y: e.y, data: HP.makeWeapon(HP.pick(HP.VARIANT[e.def.weapon] || [e.def.weapon]), rar), t: 0, bob: 0, vx: HP.rand(-60, 60), vy: HP.rand(-60, 60) }; G.pickups.push(p); }
+    if (e.weapon && r < .55) { let rar = 0; const q = Math.random(); if (q < .04) rar = 4; else if (q < .12) rar = 3; else if (q < .3) rar = 2; else if (q < .6) rar = 1; if (HP.dropRarCap) rar = Math.min(rar, HP.dropRarCap(e)); if (e.vip) rar = Math.max(rar, 3); if (e.def.boss) rar = 4; if (G.raid) rar = Math.min(4, rar + (G.raid.wave >= 4 ? 1 : 0)); const p = { kind: 'weapon', level: e.level, x: e.x, y: e.y, data: HP.makeWeapon(HP.pick(HP.VARIANT[e.def.weapon] || [e.def.weapon]), rar), t: 0, bob: 0, vx: HP.rand(-60, 60), vy: HP.rand(-60, 60) }; G.pickups.push(p); }
   };
   // ---------- alarm ----------
   G.raiseAlarm = () => {

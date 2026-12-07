@@ -38,10 +38,16 @@
     b.h(15, 18, 16, '=').h(15, 18, 20, '=').h(16, 17, 18, '=');       // sofas + coffee table
     b.s(28, 23, '=').s(29, 23, '=');                                  // piano
     b.h(6, 8, 15, '=');                                               // office desk
-    b.fill(6, 22, 8, 23, '=');                                        // dining table
+    b.fill(5, 22, 7, 23, '=');                                        // dining table (clear of the dining-room walk line)
     b.fill(33, 20, 34, 22, '=');                                      // bed
     b.h(30, 33, 5, '=');                                              // security console
-    b.s(23, 6, '=').s(24, 6, '=');                                    // crates in corridor
+    b.s(22, 6, '=').s(23, 6, '=');                                    // delivery crates by the lift wall
+    // guest WC off the lift lobby: the old open alcove, closed with a door
+    b.fill(11, 4, 12, 7, 't').s(11, 8, '#').s(12, 8, 'D').s(11, 4, '=');
+    // service pantry: counter run on the north wall beside the lift core
+    b.h(24, 26, 4, '=');
+    // en suite at the north end of the bedroom
+    b.fill(32, 12, 35, 13, 't').h(32, 35, 14, '#').s(33, 14, 'D').s(35, 12, '=');
     // terrace planters
     b.h(6, 7, 29, '=').h(16, 17, 28, '=').h(27, 28, 29, '=').v(40, 14, 15, '=').v(39, 22, 23, '=');
 
@@ -54,6 +60,7 @@
     r.fill(17, 17, 21, 21, 'X');                                                     // helipad
     r.s(8, 12, '=').s(9, 12, '=').s(28, 20, '=').s(15, 24, '=').s(33, 12, '=');      // crates / vents
     r.s(22, 5, '=').s(7, 20, '=');
+    r.h(16, 18, 4, '#');                                                             // lift overrun, directly above the lift shaft
     return [g0.map(a => a.join('')), g1.map(a => a.join(''))];
   }
   const [L0, L1] = build();
@@ -91,8 +98,8 @@
     props: [
       // level, key, tx, ty, w, h (tiles), rot
       [0, 'bar', 13, 12, 7, 1, 0], [0, 'sofa', 15, 16, 4, 1, 0], [0, 'sofa', 15, 20, 4, 1, Math.PI], [0, 'coffee', 16, 18, 2, 1, 0],
-      [0, 'piano', 28, 23, 2, 1, 0], [0, 'desk', 6, 15, 3, 1, Math.PI], [0, 'dining', 6, 22, 3, 2, 0], [0, 'bed', 33, 20, 2, 3, 0],
-      [0, 'panel', 30, 5, 4, 1, 0], [0, 'crates', 23, 6, 2, 1, 0], [0, 'bonsai', 6, 29, 2, 1, 0], [0, 'bonsai', 16, 28, 2, 1, 0],
+      [0, 'piano', 28, 23, 2, 1, 0], [0, 'desk', 6, 15, 3, 1, Math.PI], [0, 'dining', 5, 22, 3, 2, 0], [0, 'bed', 33, 20, 2, 3, 0],
+      [0, 'panel', 30, 5, 4, 1, 0], [0, 'crates', 22, 6, 2, 1, 0], [0, 'cabinet', 24, 4, 3, 1, 0], [0, 'cabinet', 11, 4, 1, 1, 0], [0, 'cabinet', 35, 12, 1, 1, 0], [0, 'bonsai', 6, 29, 2, 1, 0], [0, 'bonsai', 16, 28, 2, 1, 0],
       [0, 'bonsai', 27, 29, 2, 1, 0], [0, 'bonsai', 40, 14, 1, 2, 0], [0, 'bonsai', 39, 22, 1, 2, 0],
       [1, 'hvac', 12, 8, 3, 2, 0], [1, 'hvac', 24, 13, 3, 2, Math.PI / 2], [1, 'tank', 30, 6, 2, 2, 0], [1, 'crates', 8, 12, 2, 1, 0],
       [1, 'vent', 28, 20, 1, 1, 0], [1, 'vent', 15, 24, 1, 1, 0], [1, 'boxes', 33, 12, 1, 1, 0], [1, 'generator', 22, 5, 1, 1, 0], [1, 'toolbox', 7, 20, 1, 1, 0],
@@ -107,6 +114,17 @@
     bonus: [
       { id: 'ghost', text: 'Never be spotted' }, { id: 'nokill', text: 'No alarms raised' }, { id: 'voss', text: 'Eliminate Marek Voss' },
     ],
+    // night staff: the housekeeper in the service pantry, the barman closing down the bar
+    civs: [[0, 25.5 * T, 5.5 * T, 'idle', -Math.PI / 2], [0, 17.5 * T, 11.5 * T, 'idle', Math.PI / 2]],
+    civExit: [{ level: 0, ...c(17, 5) }],
+    intel: {
+      rooms: [
+        { name: 'STAIR CORE', level: 0, x: 6, y: 6.5 }, { name: 'WC', level: 0, x: 11.5, y: 5.5 }, { name: 'LIFT LOBBY', level: 0, x: 17, y: 6 }, { name: 'SERVICE PANTRY', level: 0, x: 24, y: 7 }, { name: 'SECURITY', level: 0, x: 31.5, y: 7 },
+        { name: 'SERVICE CORRIDOR', level: 0, x: 17, y: 9.3 }, { name: 'OFFICE', level: 0, x: 7, y: 13 }, { name: 'DINING ROOM', level: 0, x: 7, y: 20.5 }, { name: 'BAR', level: 0, x: 16, y: 13.5 }, { name: 'LIVING ROOM', level: 0, x: 20, y: 22.5 },
+        { name: 'LOUNGE', level: 0, x: 27, y: 21.5 }, { name: 'BEDROOM', level: 0, x: 33.5, y: 17 }, { name: 'EN SUITE', level: 0, x: 33.5, y: 12.3 }, { name: 'SOUTH TERRACE', level: 0, x: 20, y: 29.3 }, { name: 'EAST TERRACE', level: 0, x: 39.5, y: 17 },
+        { name: 'ROOF HATCH', level: 1, x: 5.5, y: 6.5 }, { name: 'LIFT OVERRUN', level: 1, x: 17, y: 5.2 }, { name: 'ROOF PLANT', level: 1, x: 13, y: 10.3 }, { name: 'HELIPAD', level: 1, x: 19, y: 15.5 }, { name: 'WATER TANK', level: 1, x: 30.5, y: 8.3 },
+      ],
+    },
     // breaker boxes: x,y = the box on the wall, sx,sy = where a man stands to work it. fix: the one guards go to
     power: [{ level: 0, x: 9.5 * T, y: 4.14 * T, sx: 9.5 * T, sy: 5.3 * T, fix: 1 }, { level: 1, ...c(22.9, 5), sx: 24.2 * T, sy: 5.6 * T }],
     emergency: [[0, 17.5, 9.6, 3.2], [0, 6, 10.4, 2.6], [0, 30, 10.6, 2.6], [0, 22, 25.4, 3], [0, 33.5, 11.6, 2.4], [1, 5.6, 6.2, 2.4]],
@@ -127,7 +145,7 @@
       [0, 'guard', 8, 17, null, { face: 0, name: 'MAREK VOSS', vip: 1, hp: 1.6 }],
       [0, 'heavy', 31, 8, null, { face: Math.PI }],
       [0, 'shield', 17, 7, null, { face: Math.PI / 2 }],
-      [0, 'guard', 33.5, 14, [[33.5, 14], [33.5, 24]], {}],
+      [0, 'guard', 33.5, 15, [[33.5, 15], [33.5, 24]], {}],
       [0, 'guard', 24, 5.5, [[24, 5.5], [24, 9.5], [12, 9.5], [7, 6.5]], {}],
       [0, 'guard', 26, 9.5, [[26, 9.5], [11.5, 9.5]], {}],
       [0, 'rifle', 7, 23.5, null, { face: 0 }],
