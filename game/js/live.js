@@ -63,7 +63,7 @@
   { const us1 = G.updateSecurity; G.updateSecurity = (dt) => { us1(dt); if (!G.raid || !G.mission || G.mission.id !== 'endless') return; const k = 1 + Math.max(0, G.raid.wave - 6) * .07; for (const e of G.enemies) if (!e.endK) { e.endK = 1; if (k > 1 && !e.def.boss) e.maxHp = e.hp = Math.round(e.hp * k); } }; }
   // ---------- weapon mastery ----------
   const MAST = [25, 75, 150, 300, 500]; const mLv = k => { const n = P.mast[k] || 0; let l = 0; for (const t of MAST) if (n >= t) l++; return l; };
-  { const k0 = EP.kill; EP.kill = function (o) { const was = this.dead; k0.call(this, o); const p = G.player; if (was || !p || !p.w || (o && o.takedown)) return; const kd = p.w.kind, l0 = mLv(kd); P.mast[kd] = (P.mast[kd] || 0) + 1; if (mLv(kd) > l0) U.addFeed(kd.toUpperCase() + ' MASTERY ' + mLv(kd) + '  +2% damage', '#ffcf70'); };
+  { const k0 = EP.kill; EP.kill = function (o) { const was = this.dead; k0.call(this, o); const kd = o?.weaponKind; if (was || !this.dead || !kd || G.mission?.training) return; const l0 = mLv(kd); P.mast[kd] = (P.mast[kd] || 0) + 1; if (mLv(kd) > l0) U.addFeed(kd.toUpperCase() + ' MASTERY ' + mLv(kd) + '  +2% damage', '#ffcf70'); };
     const f0 = G.fire; G.fire = (owner, w, x, y, a, m) => f0(owner, w, x, y, a, owner === G.player ? (m || 1) * (1 + mLv(w.kind) * .02) : m); }
 
   // ---------- workbench charms (gear with rolled stats) ----------
@@ -94,7 +94,7 @@
   HP.ACH = [
     ['first', 'First Blood', 'Complete a contract.', () => C().wins >= 1, 100, 0], ['ten', 'Regular Work', 'Complete 10 contracts.', () => C().wins >= 10, 300, 10], ['fifty', 'Career Man', 'Complete 50 contracts.', () => C().wins >= 50, 1000, 40],
     ['ghost1', 'Never There', 'Finish a contract unseen.', () => C().ghost >= 1, 200, 5], ['ghost5', 'Rumour', 'Finish 5 contracts unseen.', () => C().ghost >= 5, 600, 20],
-    ['k100', 'Body Count', '100 kills.', () => C().kills >= 100, 200, 5], ['k500', 'One Man Army', '500 kills.', () => C().kills >= 500, 600, 25], ['k2000', 'Baba Yaga', '2,000 kills.', () => C().kills >= 2000, 2000, 80],
+    ['k100', 'Body Count', '100 kills.', () => C().kills >= 100, 200, 5], ['k500', 'One Man Army', '500 kills.', () => C().kills >= 500, 600, 25], ['k2000', 'Final Account', '2,000 kills.', () => C().kills >= 2000, 2000, 80],
     ['h50', 'Dead Centre', '50 headshots.', () => C().heads >= 50, 250, 8], ['h300', 'Surgeon\'s Hands', '300 headshots.', () => C().heads >= 300, 800, 30],
     ['td25', 'Hands On', '25 takedowns.', () => C().takedowns >= 25, 250, 8], ['td150', 'Quiet Trade', '150 takedowns.', () => C().takedowns >= 150, 800, 30],
     ['act1', 'Act I', 'Clear every Act I contract.', () => HP.CAMPAIGN.filter(id => HP.missions[id] && /ACT I$/.test(HP.missions[id].act || '')).every(id => (P.cleared || {})[id]), 400, 15],
@@ -120,7 +120,19 @@
       }
       if (raid) { const e = { wave: raid.wave || 0, kills: G.stats.kills, time: Math.round(G.stats.time || G.time), cls: P.cls, day: dayN(), diff: P.diff }; P.board.push(e); P.board.sort((a, b) => b.wave - a.wave || b.kills - a.kills); const pos = P.board.indexOf(e); P.board = P.board.slice(0, 10); if (pos < 10) add('Siege board', '#' + (pos + 1) + ' · wave ' + e.wave); const rep = 10 * e.wave; if (rep) { addRep(rep); add('Reputation', '+' + rep); } P.salv += e.wave * 2; }
       for (const a of checkAch()) add('ACHIEVEMENT · ' + a[1], (a[4] ? '+' + a[4] + ' gold ' : '') + (a[5] ? '+' + a[5] + ' salvage' : ''));
-      if (rows.length) $('res-stats').insertAdjacentHTML('beforeend', rows.map(r => `<div class="bonus"><span>${r[0]}</span><b>${r[1]}</b></div>`).join(''));
+      if (rows.length) {
+        const rewards = document.createElement('details');
+        rewards.style.gridColumn = '1/-1';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Contract rewards and milestones (' + rows.length + ')';
+        rewards.appendChild(summary);
+        for (const [label, amount] of rows) {
+          const row = document.createElement('div'), name = document.createElement('span'), value = document.createElement('b');
+          row.className = 'bonus'; name.textContent = label; value.textContent = amount;
+          row.append(name, value); rewards.appendChild(row);
+        }
+        $('res-stats').appendChild(rewards);
+      }
       HP.saveProfile();
     }; }
   // ---------- brief: difficulty and modifiers ----------
@@ -135,19 +147,19 @@
   HP.addSfTab('board', 'Board', { html: () => {
     const rk = HP.rank(), nx = HP.RANKS[rk + 1], of = offers();
     const oc = o => { const m = HP.missions[o.id], dn = doneKey(o.key); return card(dn ? ' lock' : ' can', dn ? '' : 'run:' + o.key, `<span style="color:${o.kind === 'weekly' ? '#b56bff' : o.kind === 'daily' ? '#ffcf70' : '#8fd0ff'}">${o.kind.toUpperCase()}</span> · ${m ? m.name : o.id}`, dn ? 'completed' : `+${o.gold} gold · +${o.salv} salvage · +${o.rep} rep`, o.mods.map(id => `<span style="color:${HP.MODS[id].good ? '#7fd0a0' : '#ff9a6a'}">${HP.MODS[id].name}</span> ${HP.MODS[id].desc}`).join('<br>')); };
-    const ms = ['pistol', 'smg', 'shotgun', 'rifle'].map(k => { const n = P.mast[k] || 0, l = mLv(k), nxt = MAST[l]; return card(l ? ' on' : '', '', k.toUpperCase() + ' · MASTERY ' + l, nxt ? n + ' / ' + nxt + ' kills' : 'mastered', '+' + l * 2 + '% damage with this class'); }).join('');
+    const ms = [...new Set(Object.values(HP.WEAPONS).map(w => w.kind).filter(Boolean))].map(k => { const n = P.mast[k] || 0, l = mLv(k), nxt = MAST[l]; return card(l ? ' on' : '', '', k.toUpperCase() + ' · MASTERY ' + l, nxt ? n + ' / ' + nxt + ' kills' : 'mastered', '+' + l * 2 + '% damage with this class'); }).join('');
     const ach = HP.ACH.map(a => card(P.ach[a[0]] ? ' on' : ' lock', '', a[1], P.ach[a[0]] ? 'earned' : (a[4] ? a[4] + ' gold ' : '') + (a[5] ? a[5] + ' salvage' : ''), a[2])).join('');
     const brd = P.board.length ? P.board.map((e, i) => `<div style="display:flex;gap:14px;font-size:12px;color:#c9d1db;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.07)"><b style="width:22px;color:#ffcf70">${i + 1}</b><span style="width:70px">WAVE ${e.wave}</span><span style="width:80px">${e.kills} kills</span><span style="width:60px">${Math.floor(e.time / 60)}:${String(e.time % 60).padStart(2, '0')}</span><span>${(HP.CLASSES[e.cls] || {}).name || ''}${e.diff ? ' · ' + HP.DIFF[e.diff].name : ''}</span></div>`).join('') : '<p style="font-size:11.5px;margin:0">No siege runs yet. The siege unlocks at the end of the campaign.</p>';
     return `<div class="sf-bar"><span><b style="color:#ffcf70">${HP.RANKS[rk][1].toUpperCase()}</b> · ${P.rep} reputation${nx ? ' · ' + (nx[0] - P.rep) + ' to ' + nx[1] : ''} &nbsp;·&nbsp; ${P.salv} salvage &nbsp;·&nbsp; difficulty <b style="color:${diff().col}">${diff().name}</b> (change it on the briefing screen)</span></div>
       <div class="sf-h" style="color:#8fd0ff">CONTRACTS ON OFFER</div><div class="sf-grid">${of.map(oc).join('')}</div><p style="max-width:none;font-size:11px;color:#7c8794">The daily changes at midnight, the weekly on Monday. Open contracts are replaced as you finish them.</p>
-      <div class="sf-h" style="margin-top:12px;color:#8fd0ff">WEAPON MASTERY</div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${ms}</div>
+      <div class="sf-h" style="margin-top:12px;color:#8fd0ff">WEAPON MASTERY · DAMAGE PER FAMILY</div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${ms}</div>
       <div class="sf-h" style="margin-top:12px;color:#8fd0ff">SIEGE BOARD · THIS DEVICE</div><div class="sf-bar"><button data-sf="endless"${(P.cleared || {}).docks && HP.missions.endless ? '' : ' disabled'}>Endless siege · NO WAY OUT</button><span>${(P.cleared || {}).docks ? 'Thirty waves, no exfil. Best wave is recorded.' : 'Clear DEAD FREIGHT to open the endless siege.'}</span></div>${brd}
-      <div class="sf-h" style="margin-top:12px;color:#8fd0ff">ACHIEVEMENTS · ${HP.ACH.filter(a => P.ach[a[0]]).length}/${HP.ACH.length}</div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${ach}</div>`; } });
+      <details><summary class="sf-h" style="margin-top:12px;color:#8fd0ff;cursor:pointer">ACHIEVEMENTS · ${HP.ACH.filter(a => P.ach[a[0]]).length}/${HP.ACH.length}</summary><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${ach}</div></details>`; } });
   HP.addSfTab('market', 'Market', { html: () => {
     const st = stock(), bt = bought(), full = P.stash.length >= 24;
     const sc = (o, i) => { const w = o.t === 'u' ? HP.makeUnique(o.uid) : HP.makeWeapon(o.id, o.rar, o.aff), r = HP.RARITY[w.rar], can = !bt[i] && !full && P.gold >= o.gold && P.salv >= o.salv; return `<div class="sf-card${bt[i] ? ' lock' : can ? ' can' : ''}" data-sf="buy:${i}"><b style="color:${r.c}">${w.name}</b><em>${bt[i] ? 'sold' : o.gold + ' gold' + (o.salv ? ' + ' + o.salv + ' salvage' : '')}</em>${r.n}${w.affix ? ' · ' + w.affix : ''}<br>DMG ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ROF ${w.rof.toFixed(1)} · MAG ${w.mag}${o.t === 'u' ? '<br><span style="color:#ff6a4a">' + HP.UNIQUES[o.uid].desc + '</span>' : HP.WEAPONS[w.id].note ? '<br><span style="color:#8fd0ff">' + HP.WEAPONS[w.id].note + '</span>' : ''}</div>`; };
     const ch = P.charms.map((c, i) => `<div class="sf-card${P.charm === i ? ' on' : ''}" data-sf="charm:${i}"><b style="color:${HP.RARITY[c.rar].c}">${c.name}</b><em>${P.charm === i ? 'carried' : 'tap to carry'}</em>${charmTxt(c)}<div class="row" style="margin-top:5px"><button data-sf="scrap:${i}">Scrap · +10</button></div></div>`).join('');
-    return `<div class="sf-bar"><span>${P.gold} gold · <b style="color:#8fd0ff">${P.salv} salvage</b> · reputation ${HP.RANKS[HP.rank()][1]}</span><button data-sf="reroll"${P.gold < 150 ? ' disabled' : ''}>New stock · 150 gold</button></div>
+    return `<div class="sf-bar"><span>${P.gold} gold · <b style="color:#8fd0ff">${P.salv} salvage</b> · ${HP.RANKS[HP.rank()][1]} stock</span><button data-sf="reroll"${P.gold < 150 ? ' disabled' : ''}>New stock · 150 gold</button></div>
       <div class="sf-h" style="color:#ffcf70">BLACK MARKET · TODAY</div><div class="sf-arm">${st.map(sc).join('')}</div><p style="max-width:none;font-size:11px;color:#7c8794">Stock changes every day and improves with reputation. Selling a weapon in the Armory also returns salvage.${full ? ' <b style="color:#ff9a6a">Your stash is full.</b>' : ''}</p>
       <div class="sf-h" style="margin-top:12px;color:#ffcf70">WORKBENCH</div><div class="sf-bar"><button data-sf="craft"${P.salv < 30 || P.charms.length >= 8 ? ' disabled' : ''}>Craft a charm · 30 salvage</button><span>A charm rolls one or two properties. You carry one. ${P.charms.length}/8 kept.</span></div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${ch}</div>`; } });
   { const a0 = HP.sfAct; HP.sfAct = (a, k, v) => {

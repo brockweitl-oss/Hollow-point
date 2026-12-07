@@ -78,25 +78,25 @@ async function controls(page) {
     if ((mode === 'sneak' && s.posture === 'stand') || (mode !== 'sneak' && s.posture !== 'stand'))
       await press('stance');
   }
-  async function walk(x, y, mode = 'walk', limit = 10000, stalk = false, act = null) {
+  async function walk(x, y, mode = 'walk', limit = 10000, stalk = false, act = null, stalkId = 0) {
     await posture(mode);
     const started = Date.now(),
       level = (await state()).tier;
     try {
       while (Date.now() - started < limit) {
         const v = await page.evaluate(
-          ({ x, y, stalk, level, act }) => {
+          ({ x, y, stalk, level, act, stalkId }) => {
             const G = HP.game,
               p = G.player,
               L = G.levels[p.level],
-              e = G.enemies[0];
+              e = G.enemies[stalkId];
             if (
               G.done ||
               p.level !== level ||
               (act &&
                 p.ctx?.label?.includes(act) &&
                 Math.hypot(p.x / 48 - x - 0.5, p.y / 48 - y - 0.5) < 1.8) ||
-              (stalk && p.meleeCtx?.kind === 'takedown')
+              (stalk && (!e || e.dead || (p.meleeCtx?.kind === 'takedown' && p.meleeCtx.e === e)))
             )
               return { stop: true };
             const dest = stalk
@@ -109,7 +109,7 @@ async function controls(page) {
               dest;
             return { a: Math.atan2(next.y - p.y, next.x - p.x) };
           },
-          { x, y, stalk, level, act },
+          { x, y, stalk, level, act, stalkId },
         );
         if (v.stop) return;
         const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.78 : 0.64;
@@ -121,12 +121,12 @@ async function controls(page) {
       await wait(65);
     }
   }
-  async function tag(index = 0) {
+  async function tag(index = 0, count = 1) {
     let s = await state();
     if (!s.focus) await press('focus');
     s = await state();
     const pos = s.targets[index]?.pos;
-    if (pos && pos.x >= 0 && pos.y >= 0 && pos.x < 844 && pos.y < 390) await tap(pos);
+    if (pos && pos.x >= 0 && pos.y >= 0 && pos.x < 844 && pos.y < 390) for (let i = 0; i < count; i++) await tap(pos);
     await press('fire');
     await wait(350);
   }

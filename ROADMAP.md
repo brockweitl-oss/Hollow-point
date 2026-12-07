@@ -1,5 +1,14 @@
 # Hollow Point roadmap
 
+## Prototype build 0.30
+
+- Wraith's gait follows distance traveled. Paired moves account for victim size, nearby walls and the available landing. The movement fixture exercises guard, officer and heavy contacts in eight directions. Thumb ownership, retained aim, manual fire and competing ACT prompts have dedicated checks.
+- Guards and civilians record recognition, shouts, reports and recipients. Pause shows the current witnesses. The debrief explains the awarded approach alongside factual outcomes. Retry restores witness knowledge and concealed bodies.
+- Provenance runs a public bidding cycle. Guests raise paddles, a porter carries the catalogue, and the target's appointment changes the bodyguard's post. A lockdown interrupts the auction. Cold Row marks the cage return and stairs. Whiteout identifies its landings and routes to the street.
+- Recorded footsteps respond to surface and room acoustics. Doors have a latch sound, radio traffic has a separate click, and restored power has its own cue. Intact glass has paired safety marks. Stair and exit fittings remain readable in a blackout.
+- Take All first uses immediate supplies and existing stacks, then considers value per slot. Fence surplus sales reserve goods for open orders. Weapon mastery follows the weapon that fired a lethal round. Additional contract rewards and achievements sit behind expandable summaries.
+- The renderer builds static floor art when a floor first appears, including through scout openings and during transitions. The optional device recorder runs through the normal game and exports from Pause. The twelve build fixtures passed, including the four touch-played lessons and 72 rendered contact pairings. Physical-handset timing and listening tests remain open. See README.md for the procedure.
+
 ## Prototype build 0.29
 
 ### Missions and movement

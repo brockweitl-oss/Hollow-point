@@ -1,6 +1,11 @@
 // A campaign fixture selects a contract in an isolated profile before deployment.
 // From Deploy through debrief, the driver uses the same touchscreen as training.
 const approaches = ['ghost', 'ko', 'hunter', 'loud'];
+const galaRoute = [
+  [20,34,'TAKE PASS'], [22,14], [32,7,'KILL EXTRACTOR'], [29,9,'PAGE DIRECTOR'],
+  [47,11], [47,14], [52,17,'SLIP HOIST BRAKE'], [47,14], [47,11], [37,11],
+  [37,14], [30,28], [30,38],
+];
 const gridRoute = [
   [9, 16, 'STAIRS'],
   [18, 24, 'VENT'],
@@ -90,7 +95,6 @@ async function playContract(page, c, id, style) {
   if (!Number.isFinite(limit) || limit <= 0) throw Error('HP_TEST_SECONDS must be positive');
   const deadline = Date.now() + limit * 1000,
     move = style === 'loud' ? 'run' : 'sneak';
-  const rigs = new Set();
   const exterior = [
     [5, 11],
     [3, 29],
@@ -183,20 +187,28 @@ async function playContract(page, c, id, style) {
       }
       continue;
     }
-    if (
-      id === 'gala' &&
-      s.goal === 'kill' &&
-      (style === 'ghost' || style === 'ko') &&
-      s.level === s.goalLevel
-    ) {
-      const first = s.objective === 'corvin',
-        use = first ? 'KILL EXTRACTOR' : 'SLIP HOIST BRAKE';
-      const [x, y] = rigs.has(use) ? (first ? [30, 14] : [42, 23]) : first ? [32, 7] : [52, 17];
-      await c.walk(x, y, 'sneak', 4000, false, rigs.has(use) ? null : use);
-      if ((await c.state()).act === use) {
-        await c.press('action');
-        rigs.add(use);
-      } else if (rigs.has(use)) await c.wait(900);
+    if (id === 'gala' && style !== 'loud') {
+      if (s.goal === 'zone' && (s.mode === style || style === 'ghost')) {
+        const exitX = s.pos[0] < 30 ? 6 : 56;
+        await c.walk(exitX, 40, s.mode === 'ghost' ? 'walk' : 'run', 6000);
+      } else if (s.goal === 'zone') {
+        const foe = s.foes.find(e => e.visible && !e.tag && e.near < 410);
+        if (!foe) await c.walk(29, 38, 'walk', 3500);
+        else if (style === 'ko') {
+          await c.walk(...foe.at, 'sneak', 3000, true, null, foe.id);
+          if ((await c.state()).melee === 'TAKEDOWN') { await c.press('melee'); await c.wait(1100); }
+        } else await c.tag(foe.screenIndex, 3);
+      } else if (step < galaRoute.length) {
+        const [x, y, act] = galaRoute[step];
+        await c.walk(x, y, 'walk', 5000, false, act);
+        const near = await c.state();
+        if (act && near.act === act) { await c.press('action'); step++; }
+        else if (!act && Math.hypot(near.at[0]-x-.5, near.at[1]-y-.5) < .8) step++;
+      } else {
+        // Both targets have real appointments; waiting at the curb is progress.
+        await c.wait(1200);
+        stalled = 0;
+      }
       continue;
     }
     const target = s.foes.find((e) => e.tag === s.objective && e.visible && e.near < 540);

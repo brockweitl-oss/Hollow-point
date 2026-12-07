@@ -4,12 +4,25 @@ async function tr1(c) {
   await c.wait(1400);
   await c.walk(0, 0, 'sneak', 12000, true);
   await c.press('melee');
-  await c.wait(1100);
-  let s = await c.state();
-  if (s.posture === 'stand') await c.press('stance');
-  await c.press('action');
-  s = await c.state();
-  if (!s.dragging) throw Error('ACT did not pick up the body');
+  // Slow motion and animation finish on game time; a fixed wall-clock sleep misses ACT under load.
+  const deadline = Date.now() + 12000;
+  let state = await c.state();
+  while (state.mode !== 'normal' || state.phase < 3) {
+    if (Date.now() >= deadline) throw Error('Rear takedown did not finish');
+    await c.wait(100); state = await c.state();
+  }
+  if (state.posture === 'stand') await c.press('stance');
+  while (!state.dragging) {
+    if (Date.now() >= deadline) throw Error('Body pickup timed out at ' + state.posture + ' / ' + state.act);
+    state = await c.state();
+    if (state.act === 'DRAG' && !state.dragging) await c.press('action');
+    else await c.wait(120);
+    state = await c.state();
+  }
+  while (!state.act || state.act === 'DRAG') {
+    if (Date.now() >= deadline) throw Error('Body has no drop destination');
+    await c.wait(80); state = await c.state();
+  }
   await c.press('action');
 }
 async function tr4(c) {

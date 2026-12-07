@@ -12,11 +12,63 @@
     const locals = (witnesses[m.id] || []).filter(([lv,x,y]) => G.levels[lv].walkable(x,y))
       .map(([lv,x,y]) => [lv,(x+.5)*HP.T,(y+.5)*HP.T,'stand']);
     for (const q of (m.civs || []).concat(locals)) G.civs.push({ x: q[1], y: q[2], hx: q[1], hy: q[2], level: q[0], mode: q[3] || 'dance', state: 'calm', ch: ['civa', 'civb', 'civc'][i++ % 3], ang: q[4] != null ? q[4] : HP.rand(0, 6.28), ph: HP.rand(0, 9), sp: HP.rand(.85, 1.15), t: 0, r: 12, vx: 0, vy: 0, a: 0, path: null, pk: 0, delay: 0 });
+    G.civs.forEach((v,i) => { v.witnessId = i; });
     for (const ch of ['civa', 'civb', 'civc']) if (G.civs.length) A.preload(ch);
   };
+  // Authored appointments share the normal civilian movement, collision and panic handling.
+  G.sendCivilian = (v, x, y, face) => {
+    if (!v || v.state !== 'calm') return;
+    const path = G.levels[v.level].path(v.x, v.y, x, y, null);
+    if (path) v.appointment = { path, index: 0, face };
+  };
+  function walkToAppointment(v, L, dt) {
+    const a = v.appointment;
+    while (a.path[a.index] && HP.dist(v.x, v.y, a.path[a.index].x, a.path[a.index].y) < 6) a.index++;
+    const point = a.path[a.index];
+    if (!point) {
+      v.vx = v.vy = 0;
+      v.ang = a.face;
+      v.appointment = null;
+      return;
+    }
+    const angle = Math.atan2(point.y - v.y, point.x - v.x);
+    const speed = Math.min(61, HP.dist(v.x, v.y, point.x, point.y) / Math.max(dt, .001));
+    v.ang = HP.turnTo(v.ang, angle, dt * 8);
+    v.vx = Math.cos(angle) * speed;
+    v.vy = Math.sin(angle) * speed;
+    const tx = Math.floor((v.x + Math.cos(angle) * 20) / T), ty = Math.floor((v.y + Math.sin(angle) * 20) / T);
+    const door = L.doors.get(ty * L.w + tx);
+    if (door) door.hold = .8;
+    v.walk = (v.walk || 0) + speed * dt;
+  }
+  function reportToGuard(v,L) {
+    if (!v.observation || v.reported) return;
+    const guard = G.enemies.find(e => !e.dead && !e.gdSurr && e.weapon && e.level === v.level &&
+      HP.dist(e.x,e.y,v.x,v.y) < 100 && L.los(v.x,v.y,e.x,e.y));
+    if (!guard) return;
+    v.reported = true; const at = v.observation;
+    guard.alertTo(at, true);
+    if (at.identified) { HP.contactMemory(guard,'civilian report',v,at,at.outfit); }
+    const message = 'A civilian told ' + guard.name + (at.identified ? ' where Wraith fired' : ' about a body');
+    HP.witnessEvent?.('civilian',message,at,v,[guard]); U.addFeed(message,'#ffcd80');
+  }
+  HP.pendingWitnesses = () => (G.civs || []).filter(v => v.observation?.identified && !v.reported && (v.state === 'scared' || v.state === 'flee')).length;
   const panic = (v, delay) => { if (v.state !== 'calm') return; v.state = 'scared'; v.delay = delay || 0; };
-  G.panic = (x, y, level, r) => { let n = 0; for (const v of G.civs || []) if (v.state === 'calm' && v.level === level) { const d = HP.dist(x, y, v.x, v.y); if (d < r) { panic(v, d / 900 + Math.random() * .25); n++; } } if (n && !G.panicAt) { G.panicAt = { x, y, level, t: G.time }; U.banner('PANIC', 'The crowd is running. Every guard in the building knows something is wrong.', '#ffcf70'); for (const e of G.enemies) if (!e.dead && e.level === level && (e.state === 'idle' || e.state === 'patrol')) { e.sus = Math.max(e.sus, .6); e.susAt = { x, y }; e.setState('suspicious'); } } };
-  const nz0 = G.noise; G.noise = (x, y, level, radius, kind, src) => { if (G.civs && G.civs.length && (kind === 'shot' || kind === 'blast') && radius > 150) G.panic(x, y, level, Math.min(radius, 640)); return nz0(x, y, level, radius, kind, src); };
+  G.panic = (x, y, level, r) => { let n = 0; for (const v of G.civs || []) if (v.state === 'calm' && v.level === level) { const d = HP.dist(x, y, v.x, v.y); if (d < r) { panic(v, d / 900 + Math.random() * .25); n++; } } if (n && !G.panicAt) { G.panicAt = { x, y, level, t: G.time }; U.banner('PANIC', 'The crowd is running. Local guards are investigating.', '#ffcf70'); for (const e of G.enemies) if (!e.dead && e.level === level && (e.state === 'idle' || e.state === 'patrol')) { e.sus = Math.max(e.sus, .6); e.susAt = { x, y }; e.setState('suspicious'); } } };
+  const nz0 = G.noise; G.noise = (x, y, level, radius, kind, src) => { if (G.civs && G.civs.length && (kind === 'shot' || kind === 'blast') && radius > 150) {
+      if (kind === 'shot' && src === G.player) {
+        const witnesses = [];
+        for (const v of G.civs) if (v.state === 'calm' && v.level === level && HP.dist(v.x,v.y,x,y) < 260 && G.levels[level].los(v.x,v.y,x,y)) {
+          v.observation = {x,y,level,identified:true,outfit:src.disguised ? (src.disguiseRank || 'guard') + ' uniform' : 'field clothes'};
+          witnesses.push(v);
+        }
+        if (witnesses.length) {
+          G.stats.spotted++;
+          HP.witnessEvent?.('civilian-sight', witnesses.length === 1 ? 'A civilian saw Wraith fire' : witnesses.length + ' civilians saw Wraith fire', src);
+        }
+      }
+      G.panic(x, y, level, Math.min(radius, 640));
+    } return nz0(x, y, level, radius, kind, src); };
   const down = (v, b) => { v.state = 'dead'; v.t = 0; v.ang = (b ? b.a : v.ang) + Math.PI; F.blood(v.x, v.y, b ? b.a : 0, v.level, 1.2); HP.audio.play('bodyfall', v.x, v.y, .6); if (b && b.team === 0) { G.stats.civ++; F.text(v.x, v.y - 40, 'CIVILIAN DOWN', '#ff6a5a', v.level); U.banner('CIVILIAN DOWN', 'That comes out of your fee.', '#ff6a5a'); } G.panic(v.x, v.y, v.level, 420); };
   const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
     us0(dt); const cs = G.civs; if (!cs || !cs.length) return; const p = G.player, M = G.mission, ex = M.civExit || [];
@@ -27,12 +79,14 @@
       if (v.state === 'dead') continue;
       for (const b of G.bullets) { if (b.level !== v.level || b.dist < 30) continue; const dx = b.x - b.px, dy = b.y - b.py, l2 = dx * dx + dy * dy || 1, k = HP.clamp(((v.x - b.px) * dx + (v.y - b.py) * dy) / l2, 0, 1); if (HP.dist(b.px + dx * k, b.py + dy * k, v.x, v.y) < 11) { b.dist = 1e9; down(v, b); break; } }
       if (v.state === 'dead') continue;
+      if (v.state !== 'calm') reportToGuard(v,L);
       const dp = v.level === p.level ? HP.dist(p.x, p.y, v.x, v.y) : 9999;
       if (v.state === 'calm') {
         if (dp < 95) near++;
-        if (v.mode === 'dance') { v.ang += Math.sin(v.t * 1.3 * v.sp + v.ph) * dt * .9; const tx = v.hx + Math.cos(v.t * .5 * v.sp + v.ph) * 9, ty = v.hy + Math.sin(v.t * .4 * v.sp + v.ph * 2) * 9; v.vx = (tx - v.x) * 2; v.vy = (ty - v.y) * 2; } else { v.vx *= .8; v.vy *= .8; }
+        if (v.appointment) walkToAppointment(v, L, dt);
+        else if (v.mode === 'dance') { v.ang += Math.sin(v.t * 1.3 * v.sp + v.ph) * dt * .9; const tx = v.hx + Math.cos(v.t * .5 * v.sp + v.ph) * 9, ty = v.hy + Math.sin(v.t * .4 * v.sp + v.ph * 2) * 9; v.vx = (tx - v.x) * 2; v.vy = (ty - v.y) * 2; } else { v.vx *= .8; v.vy *= .8; }
         if (dp < 24 && dp > .1) { const k = (24 - dp) / dp * 6; v.vx += (v.x - p.x) * k; v.vy += (v.y - p.y) * k; }   // they make room for you
-        for (const e of G.enemies) if (e.dead && e.level === v.level && !e.hidden && HP.dist(e.x, e.y, v.x, v.y) < 130 && L.los(v.x, v.y, e.x, e.y)) { panic(v, .3); break; }
+        for (const e of G.enemies) if (e.dead && e.level === v.level && !e.hidden && !e.gdStash && !G.bodies.some(b => b.e === e && b.tuck) && HP.dist(e.x, e.y, v.x, v.y) < 130 && L.los(v.x, v.y, e.x, e.y)) { v.observation = {x:e.x,y:e.y,level:e.level}; panic(v, .3); break; }
         v.x += v.vx * dt; v.y += v.vy * dt; L.collide(v);
       } else if (v.state === 'scared') {
         v.delay -= dt; if (v.delay > 0) continue;
@@ -59,6 +113,12 @@
       if (v.state === 'dead') { A.draw(c, v.ch, 'f_death', Math.min(4, Math.floor(v.t * 9)), v.ang, v.x, v.y, { alpha: v.a }); continue; }
       if (v.state === 'cower') { A.draw(c, v.ch, 'f_cower', Math.floor(tm * 3) % 2, v.ang, v.x, v.y, o); continue; }
       if (v.state === 'flee') { A.draw(c, v.ch, 'l_run', Math.floor((v.walk || 0) / 56 * 8) % 8, Math.atan2(v.vy, v.vx), v.x, v.y, o); A.draw(c, v.ch, 'u_panic', Math.floor(tm * 10) % 4, v.ang, v.x, v.y, { alpha: v.a }); continue; }
+      if (v.appointment && v.state === 'calm') {
+        const frame = A.frame(v.ch, 'l_walk', (v.walk || 0) / 72);
+        A.draw(c, v.ch, 'l_walk', frame, v.ang, v.x, v.y, o);
+        A.draw(c, v.ch, 'u_idle', Math.floor(tm * 2) % 3, v.ang, v.x, v.y, { alpha: v.a });
+        continue;
+      }
       if (v.mode === 'dance' && v.state === 'calm') { const f = Math.floor(tm * 9) % 6; A.draw(c, v.ch, 'l_dance', f, v.ang, v.x, v.y, o); A.draw(c, v.ch, 'u_dance', f, v.ang, v.x, v.y, { alpha: v.a }); continue; }
       A.draw(c, v.ch, 'l_stand', 0, v.ang, v.x, v.y, o); A.draw(c, v.ch, 'u_idle', Math.floor(tm * 2) % 3, v.ang, v.x, v.y, { alpha: v.a });
     }

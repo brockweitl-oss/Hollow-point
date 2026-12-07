@@ -32,7 +32,7 @@
         b.rr = gap * .42; b.x = I.lefty ? edge : w - edge;
         b.y = h - gap * (.8 + row);
       }
-      if (I.mode === 'twin' && b.id === 'fire') { b.hidden = true; } else b.hidden = false;
+      b.hidden = false;
     }
   };
   const touches = new Map(); // id -> {kind, btn, stick}
@@ -64,20 +64,31 @@
     if (st.kind === 'aim') I.aim.active = m > .35;
   }
   I.onTouchStart = e => {
+    I.mouse.used = false;
     if (HP.ui && HP.ui.onTap && HP.ui.blocking()) { for (const t of e.changedTouches) HP.ui.onTap(t.clientX, t.clientY); e.preventDefault(); return; }
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY;
       // dead eye: a man standing under a button can still be tagged. The first tap on him tags, the next one is the button
       { const fp = HP.game && HP.game.player; if (fp && fp.focusOn && !fp.execSeq && HP.ui && HP.ui.enemyAt) { const be = HP.ui.enemyAt(x, y); if (be && !fp.tags.some(q => q.e === be)) { fp.tagEnemy(be); continue; } } }
       const b = btnAt(x, y);
-      if (b) { touches.set(t.identifier, { kind: 'btn', btn: b.id, x0: x, y0: y }); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue; }
+      if (b) {
+        const contact = { kind: 'btn', btn: b.id, x0: x, y0: y };
+        if (b.id === 'fire' && I.mode === 'twin' && !I.sticks.some(st => st.kind === 'aim')) {
+          contact.st = { kind: 'aim', ox: x, oy: y, x, y };
+          I.sticks.push(contact.st);
+        }
+        touches.set(t.identifier, contact); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue;
+      }
       I.hudContact = t.identifier;
       const tappedHud = HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y); I.hudContact = null;
       if (tappedHud) continue;
       const W = innerWidth;
       if (I.lefty ? x > W * .55 : x < W * .45) {
+        if (I.sticks.some(st => st.kind === 'move')) continue;
         const st = { kind: 'move', ox: x, oy: y, x, y }; I.sticks.push(st); touches.set(t.identifier, { kind: 'stick', st });
       } else if (I.mode === 'twin' && !(y < innerHeight * .4 && (I.lefty ? x > W * .2 : x < W * .8))) {
+        if (I.sticks.some(st => st.kind === 'aim')) continue;
+        HP.ui?.hintOnUse?.('twinAim');
         const st = { kind: 'aim', ox: x, oy: y, x, y }; I.sticks.push(st); touches.set(t.identifier, { kind: 'stick', st });
       } else { touches.set(t.identifier, { kind: 'pan', x, y }); I.pan.n++; I.pan.idle = 0; }   // free screen: drag the camera
     }
@@ -86,28 +97,31 @@
   I.onTouchMove = e => {
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
-      if (o.kind === 'stick') stickUpdate(o.st, t.clientX, t.clientY);
+      if (o.st) stickUpdate(o.st, t.clientX, t.clientY);
       else if (o.kind === 'pan') {
         const others = []; for (const q of touches.values()) if (q.kind === 'pan' && q !== o) others.push(q);
         if (others.length) { const q = others[0], d0 = Math.hypot(o.x - q.x, o.y - q.y), d1 = Math.hypot(t.clientX - q.x, t.clientY - q.y); if (d0 > 10) I.zoom = HP.clamp(I.zoom * d1 / d0, .5, 1.7); }
         else { I.pan.x -= t.clientX - o.x; I.pan.y -= t.clientY - o.y; }
         o.x = t.clientX; o.y = t.clientY; I.pan.idle = 0;
       } else if (o.btn === 'util') { I.drag.util = { x: t.clientX - o.x0, y: t.clientY - o.y0 };   // hold THROW and drag: the button is the aiming stick
-      } else { // slide between buttons (thumb rolls)
-        const b = btnAt(t.clientX, t.clientY);
-        if (b && b.id !== o.btn && b.id !== 'fire' && o.btn !== 'fire') { release(o.btn); o.btn = b.id; press(b.id); }
-      }
+      } // Buttons keep their finger until release; crossing a neighbour cannot trigger it.
     }
     e.preventDefault();
   };
   I.onTouchEnd = e => {
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
-      if (o.kind === 'stick') {
+      if (o.st) {
         const tgt = o.st.kind === 'move' ? I.move : I.aim; tgt.x = tgt.y = tgt.mag = 0;
         if (o.st.kind === 'aim') I.aim.active = false;
         I.sticks.splice(I.sticks.indexOf(o.st), 1);
-      } else if (o.kind === 'pan') { I.pan.n = Math.max(0, I.pan.n - 1); I.pan.idle = 0; HP.save('zoom', I.zoom); } else release(o.btn);
+      }
+      if (o.kind === 'stick') { touches.delete(t.identifier); continue; }
+      if (o.kind === 'pan') { I.pan.n = Math.max(0, I.pan.n - 1); I.pan.idle = 0; HP.save('zoom', I.zoom); } else if (e.type === 'touchcancel') {
+        I.held[o.btn] = Math.max(0, (I.held[o.btn] || 1) - 1);
+        if (!I.held[o.btn]) { delete I.pressed[o.btn]; delete I.released[o.btn]; }
+        if (o.btn === 'util' && HP.game?.player) HP.game.player.aimUtil = null;
+      } else release(o.btn);
       touches.delete(t.identifier);
     }
     if (e.cancelable) e.preventDefault();

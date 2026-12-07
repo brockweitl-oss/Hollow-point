@@ -7,7 +7,7 @@
   const G = HP.game, F = HP.fx, U = HP.ui, I = HP.input, EP = HP.Enemy.prototype, dist = HP.dist;
   const ORDER = ['ghost', 'ko', 'hunter', 'loud'];
   const DEF = {
-    ghost: { name: 'GHOST', col: '#7fd0a0', pay: 600, rule: 'nobody touched but the target, never seen' },
+    ghost: { name: 'GHOST', col: '#7fd0a0', pay: 600, rule: 'stay unseen, or clear every witness and conceal exposed bodies to recover Ghost' },
     ko: { name: 'KNOCKOUT', col: '#8fd0ff', pay: 480, rule: 'hands only: takedowns and fists knock out, bullets and finishers kill' },
     hunter: { name: 'HUNTER', col: '#ffd060', pay: 380, rule: 'guards die quietly, one at a time, no alarm' },
     loud: { name: 'RAMPAGE', col: '#ff6a5a', pay: 300, rule: 'alarm up or open firefight: finish it standing' },
@@ -85,23 +85,43 @@
 
   const st0 = G.start; G.start = m => {
     st0(m); const on = active(m);
-    G.rt = { on, tier: on && m.raid ? 3 : 0, key: on ? (m.raid ? 'loud' : 'ghost') : null, steps: [], i: 0, ko: 0, lethal: 0, fight: 0, t: 0, opps: on ? opps(m) : [], near: null, guards: on ? guardsOf() : [] };
+    G.rt = { on, mission: m.id, history: [], reason: m.raid ? 'This was a siege.' : 'Wraith entered undetected.', tier: on && m.raid ? 3 : 0, key: on ? (m.raid ? 'loud' : 'ghost') : null, steps: [], i: 0, ko: 0, lethal: 0, fight: 0, t: 0, opps: on ? opps(m) : [], near: null, guards: on ? guardsOf() : [] };
     if (on && !m.raid) U.addFeed('You go in a GHOST. Touch a guard: KNOCKOUT. Kill one: HUNTER. Alarm: RAMPAGE. Leave no witness and no body in the light to go quiet again', DEF.ghost.col);
   };
   const k0 = EP.kill; EP.kill = function (o) {
-    const was = this.dead, R = G.rt, td = !!(o && (o.takedown || o.ko)); const r = k0.call(this, o);
-    if (!was && R && R.on) { const target = this.tag || this.vip || this.def.boss; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
+    const was = this.dead, pending = this.callT > 0 && this.gdCall0 > 0, R = G.rt, td = !!(o && (o.takedown || o.ko)); const r = k0.call(this, o);
+    if (!was && this.dead && R && R.on) {
+      if (pending) HP.witnessEvent('interrupt', this.name + ' went down before the radio report', this, this);
+      HP.witnessEvent('down', this.name + (td ? ' was knocked unconscious' : ' died'), this, this);
+      const target = this.tag || this.vip || this.def.boss; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
     return r;
   };
   const want = R => { const S = G.stats; if (G.alarm.on || R.fight > 3) return [3, G.alarm.on ? 'the alarm is up' : 'open firefight']; if (S.alarms > (R.alarm0 || 0)) return [2, 'the alarm was raised']; if (R.lethal > (R.le0 || 0)) return [2, 'a guard is dead']; if (R.ko > (R.ko0 || 0)) return [1, 'a guard was touched']; if (S.spotted > (R.sp0 || 0)) return [1, 'you were seen']; return [0, '']; };
+  function escalate(R) {
+    const [tier, reason] = want(R);
+    if (tier <= R.tier) return;
+    const from = DEF[R.key]; R.tier = tier; R.key = ORDER[tier]; R.reason = { 'the alarm is up':'A live alarm raised the approach to Rampage.',
+      'open firefight':'A sustained firefight raised the approach to Rampage.',
+      'the alarm was raised':'An earlier alarm remained on record.',
+      'a guard is dead':'A guard died during this phase of the contract.',
+      'a guard was touched':'A guard was knocked unconscious during this phase.',
+      'you were seen':'Wraith was identified during this phase.' }[reason];
+    const label = DEF[R.key].name;
+    HP.witnessEvent('approach', label + ' after ' + reason, G.player);
+    U.addFeed(from.name + ' > ' + label + '  ' + reason, DEF[R.key].col);
+    HP.audio.approachCue(R.key);
+  }
   const us0 = G.updateSecurity; G.updateSecurity = dt => {
     us0(dt); const R = G.rt; if (!R || !R.on || G.done) return; if (G.alert === 3 && G.time - (G.player.an.fireAt ?? -99) < 3.5) R.fight += dt; else if (G.alert === 0) R.fight = 0;
     R.t -= dt; if (R.t > 0) return; R.t = .25;
     // going quiet again: nobody alive who knows, nothing left lying in the light, and the building has settled
-    if (R.tier > 0 && !G.mission.raid) { const floor = 0, quiet = G.alert === 0 && !G.alarm.on && !(G.cautionT > 0) && HP.guardsKnow() === 0 && !G.bodies.some(b => b.e && !b.stash && !b.tuck && (b.found || G.lightAt(b.level, b.x, b.y) > .3));
+    if (R.tier > 0 && !G.mission.raid) { const floor = 0, quiet = G.alert === 0 && !G.alarm.on && !(G.cautionT > 0) && HP.guardsKnow() === 0 && !HP.pendingWitnesses() && !G.bodies.some(b => b.e && !b.stash && !b.tuck && (b.found || G.lightAt(b.level, b.x, b.y) > .3));
       R.calm = quiet && R.tier > floor ? (R.calm || 0) + .25 : 0;
-      if (R.calm >= 12) { R.calm = 0; const from = DEF[R.key]; R.tier = floor; R.key = ORDER[floor]; R.alarm0 = G.stats.alarms; R.ko0 = R.ko; R.le0 = R.lethal; R.sp0 = G.stats.spotted; R.fight = 0; HP.guardsCalm(); const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  nobody left who knows, nothing left to find', D.col); HP.audio.approachCue(R.key); } }
-    const w = want(R); if (w[0] > R.tier) { const from = DEF[R.key]; R.tier = w[0]; R.key = ORDER[R.tier]; const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  ' + w[1], D.col); HP.audio.approachCue(R.key); }
+      if (R.calm >= 12) { R.calm = 0;
+        R.reason = 'The search settled, no active guard retained contact, and no exposed body remained.';
+        HP.witnessEvent('recovery', 'Ghost recovered after the search settled', G.player);
+         const from = DEF[R.key]; R.tier = floor; R.key = ORDER[floor]; R.alarm0 = G.stats.alarms; R.ko0 = R.ko; R.le0 = R.lethal; R.sp0 = G.stats.spotted; R.fight = 0; HP.guardsCalm(); const D = DEF[R.key]; U.addFeed(from.name + ' > ' + D.name + '  nobody left who knows, nothing left to find', D.col); HP.audio.approachCue(R.key); } }
+    escalate(R);
     const p = G.player; let b = null, bd = 300; for (const q of R.opps) { if (q.at.level != null && q.at.level !== p.level) continue; if ((q.min || 0) > R.tier) continue; let dn = false; try { dn = q.done(); } catch (e) { } if (dn) continue; const d = dist(q.at.x, q.at.y, p.x, p.y); if (d < bd) { bd = d; b = q; } } R.near = b;
   };
 
@@ -127,17 +147,56 @@
     c.save(); c.strokeStyle = col; c.globalAlpha = .5 + pl * .3; c.lineWidth = 2; c.beginPath(); c.moveTo(a.x, y - 6); c.lineTo(a.x + 5, y); c.lineTo(a.x, y + 6); c.lineTo(a.x - 5, y); c.closePath(); c.stroke(); c.restore();
   };
 
+  function addIntel(host, R, detailed) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = detailed ? 'Contact history' : 'Witnesses and recent events';
+    details.appendChild(summary);
+    details.style.cssText = 'max-width:34em;margin:5px auto;text-align:left;font-size:12px;color:#cbd2d8';
+    if (!detailed) {
+      const list = G.enemies.filter(e => e.gknow && !e.dead && !e.gdSurr && e.weapon);
+      const seen = document.createElement('p');
+      seen.textContent = list.length ? list.map(e => {
+        const c = e.contact;
+        return e.name + (c ? ' · ' + (c.channel === 'sight' ? 'saw Wraith' : 'heard from ' + c.source) + ' near ' + HP.witnessPlace(c) : ' · ' + (e.witnessVia || 'contact'));
+      }).join(' / ') : 'No active guard has a confirmed identification.';
+      if (HP.pendingWitnesses()) seen.textContent += ' Civilians still carrying a sighting: ' + HP.pendingWitnesses() + '.';
+      details.appendChild(seen);
+    }
+    const entries = R.history.slice(detailed ? -5 : -8);
+    if (!entries.length && detailed) return;
+    for (const entry of entries) {
+      const line = document.createElement('div');
+      const clock = Math.floor(entry.time / 60) + ':' + String(entry.time % 60).padStart(2,'0');
+      line.textContent = clock + '  ' + entry.message + ' · ' + entry.place;
+      details.appendChild(line);
+    }
+    host.appendChild(details);
+  }
+
   // results: the tier you finished on
   const res0 = U.results; U.results = function (win) {
     const r = res0.apply(this, arguments); const R = G.rt; let el = document.getElementById('res-route'); if (el) el.remove();
-    if (!win || !R || !R.on) return r; const D = DEF[R.key], P = HP.profile, id = G.mission.id, gs = R.guards, dead = gs.filter(e => e.dead).length;
-    const pay = Math.round(D.pay * (1 + (G.tier || 0) * .15)); P.gold = (P.gold || 0) + pay; P.routes = P.routes || {}; (P.routes[id] = P.routes[id] || {})[R.key] = 1;
+    if (!R?.on) return r;
+    const sub = document.getElementById('res-hint') || document.getElementById('res-sub');
+    el = document.createElement('div'); el.id = 'res-route';
+    el.style.cssText = 'margin:6px auto;font-size:12.5px;max-width:38em;text-align:center';
+    sub.after(el);
+    if (!win) { addIntel(el,R,true); return r; }
+    escalate(R);
+    const D = DEF[R.key], P = HP.profile, id = G.mission.id;
+    const pay = Math.round(D.pay * (1 + (G.tier || 0) * .15)); if (!R.paid) { P.gold = (P.gold || 0) + pay; R.paid = true; } P.routes = P.routes || {}; (P.routes[id] = P.routes[id] || {})[R.key] = 1;
     const mastered = ORDER.every(k => P.routes[id][k]);
     if (mastered && P.cos) P.cos.owned.midnightMerit = 1;
     HP.saveProfile();
-    el = document.createElement('p'); el.id = 'res-route'; el.style.cssText = 'margin:6px 0 0;font-size:12.5px;letter-spacing:.04em;color:' + D.col;
-    el.textContent = (mastered ? 'CONTRACT MASTERED  ·  ' : '') + 'FINISHED AS ' + D.name + '  +' + pay + ' gold   ' + R.ko + ' knocked out, ' + dead + ' of ' + gs.length + ' guards down';
-    const sub = document.getElementById('res-hint') || document.getElementById('res-sub'); if (sub && sub.parentNode) sub.parentNode.insertBefore(el, sub.nextSibling);
+    const grade = document.createElement('strong');
+    grade.style.color = D.col; grade.textContent = (mastered ? 'CONTRACT MASTERED  ·  ' : '') + 'FINISHED AS ' + D.name + '  +' + pay + ' gold';
+    const reason = document.createElement('div');
+    reason.textContent = R.reason || 'Approach held from the checkpoint.';
+    const facts = document.createElement('div'), S = G.stats;
+    const count = (n,label) => (n || 0) + ' ' + label + (n === 1 ? '' : 's');
+    facts.textContent = [count(S.shots,'shot'),count(S.spotted,'sighting'),count(S.alarms,'alarm'),count(R.ko,'guard knockout'),count(R.lethal,'guard death')].join(' · ');
+    el.append(grade,reason,facts); addIntel(el,R,true);
     return r;
   };
 
@@ -199,7 +258,7 @@
     const box = document.getElementById('br-obj'), m = HP.mission && HP.mission(); if (!box || !m) return; if (intelLv >= m.levels.length || paint.m !== m.id) intelLv = m.start ? m.start.level : 0; paint.m = m.id; const old = document.getElementById('br-plan'); if (old) old.remove();
     const ks = keysFor(m); if (!ks.length) return; const done = ((HP.profile.routes || {})[m.id]) || {}, f = fails(m), mul = 1 + Math.max(0, HP.CAMPAIGN.indexOf(m.id)) * .15;
     let h = '<div class="rt-h">APPROACH</div><div class="rt-lad">' + ks.map(k => `<span style="color:${DEF[k].col}">${done[k] ? '✓ ' : ''}${DEF[k].name} +${Math.round(DEF[k].pay * mul)}</span>`).join('<i>›</i>') + '</div>';
-    h += '<div class="rt-rule">' + (m.raid ? 'A siege: there is no quiet way.' : 'You go in a GHOST. What you do moves you right: touch a guard (fists and takedowns only knock out), kill a guard (bullets, finishers), raise the alarm. Silence everyone who knows before the radio call, hide the bodies, and you are a GHOST again. You are paid for where you finish.') + '</div>' + intelHTML(m) + (HP.gtypeBrief ? HP.gtypeBrief(m) : '') + '<div class="rt-h">OPTIONS</div>';
+    h += '<div class="rt-rule">' + (m.raid ? 'A siege: there is no quiet way.' : 'You go in a GHOST. What you do moves you right: touch a guard (fists and takedowns only knock out), kill a guard (bullets, finishers), raise the alarm. A completed report tells its recipients. Silence every guard who knows, conceal exposed bodies and let the search settle to recover GHOST. You are paid for where you finish.') + '</div>' + intelHTML(m) + (HP.gtypeBrief ? HP.gtypeBrief(m) : '') + '<div class="rt-h">OPTIONS</div>';
     for (const [name, opts] of problems(m)) h += '<p class="rt-p"><b>' + name + '</b>' + opts.join('<em>or</em>') + '</p>';
     if (f.length) h += '<div class="rt-fail">Contract fails if ' + f.join(', or ') + '.</div>';
     const d = document.createElement('div'); d.id = 'br-plan'; d.innerHTML = h; const fb = box.querySelector('li.bonus'); if (fb) box.insertBefore(d, fb); else box.appendChild(d);
@@ -212,7 +271,7 @@
     const m = G.mission, D = DEF[R.key], f = fails(m), left = G.panels.filter(q => !q.dead).length, o = G.objective();
     el = document.createElement('div'); el.id = 'pz-rt'; el.style.cssText = 'max-width:520px;margin:6px auto 10px;font-size:12px;line-height:1.5;color:#cfd6de;text-align:center';
     el.innerHTML = '<div style="color:' + D.col + ';letter-spacing:.14em;font-weight:600">' + D.name + '</div>' + (o ? '<div>Now: ' + o.text + '</div>' : '') + '<div style="color:#aeb8c4">Alarm panels live: ' + left + ' of ' + G.panels.length + ' · alarms raised: ' + G.stats.alarms + (m.maxAlarms != null ? ' (limit ' + m.maxAlarms + ')' : '') + (G.dir && G.dir.timer ? ' · time left: ' + Math.ceil(G.dir.timer.t) + 's' : '') + ' · guards who know: ' + (HP.guardsKnow ? HP.guardsKnow() : 0) + '</div>' + (f.length ? '<div style="color:#ff9a80">Fails if ' + f.join(', or ') + '.</div>' : '');
-    const h = scr.querySelector('h2') || scr.firstElementChild; if (h && h.parentNode) h.parentNode.insertBefore(el, h.nextSibling); return r; };
+    addIntel(el,R,false); const h = scr.querySelector('h2') || scr.firstElementChild; if (h && h.parentNode) h.parentNode.insertBefore(el, h.nextSibling); return r; };
   HP.routes = { DEF, ORDER, problems, keysFor };
 })();
 // the three stand-alone contracts: always open, listed after the campaign

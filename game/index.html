@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>if (new URLSearchParams(location.search).has('deviceTest')) { const recorder = document.createElement('script'); recorder.src = 'js/device_test.js'; document.head.appendChild(recorder); }</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -74,7 +75,7 @@ button:active{transform:scale(.97)}
 <canvas id="game"></canvas>
 <div id="scr-boot" class="screen on"><div class="kicker">HOLLOW POINT</div><div class="barw"><div id="load-bar"></div></div></div>
 <div id="scr-title" class="screen"><div class="bg"></div>
-  <div class="kicker">PROTOTYPE BUILD 0.29</div>
+  <div class="kicker">PROTOTYPE BUILD 0.30</div>
   <h1>HOLLOW<br>POINT<span>ONE MAN. EVERY SHADOW.</span></h1>
   <div class="row"><button class="primary" data-go="brief">Take Contract</button><button data-go="safe">Safehouse</button></div>
   <div class="row"><button data-mode="hold">Fire button</button><button data-mode="twin">Twin-stick</button></div>

@@ -52,6 +52,7 @@
     nv: 'NV changes your view in dark rooms. Guards still see by the light around you.',
     torch: 'LIGHT illuminates the space ahead. Guards can see the beam.',
     laser: 'The laser tightens your aim. A visible beam can give you away.',
+    twinAim: 'Drag the free stick to aim. Hold FIRE to shoot, or drag FIRE to turn while shooting.',
     swap: 'Tap the weapon readout to switch between your two equipped guns.',
     stance: 'Tap CROUCH to lower your stance. Hold it to go prone.',
     prone: 'Prone lets you crawl under tripwires. Stand up to move faster.',

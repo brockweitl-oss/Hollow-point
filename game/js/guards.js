@@ -11,6 +11,45 @@
   const nearest = (pos, level, ok, max) => { let b = null, bd = max || 1e9; for (const e of G.enemies) { if (!reg(e) || e.level !== level || !ok(e)) continue; const d = dist(e.x, e.y, pos.x, pos.y); if (d < bd) { bd = d; b = e; } } return b; };
   const CHAT = ['...so I told him no.', 'You see the game?', 'Double shift again.', 'My feet are killing me.', 'Boss is in a mood.', 'Heard the pay is late.', 'Quiet night.', 'Too quiet, if you ask me.', 'You got a light?', 'She still not talking to you?', 'Two more hours.', 'I hate the night shift.'];
 
+  // Store plain values so a checkpoint never holds live actor references.
+  const witnessName = e => e.name && e.name === e.def?.name && e.idx != null ? e.name + ' #' + (e.idx + 1) : e.name || 'Civilian';
+  HP.witnessPlace = at => {
+    const rooms = G.mission.intel?.rooms || [];
+    let nearest = null, distance = 4 * T;
+    for (const room of rooms) {
+      if (room.level !== at.level) continue;
+      const d = dist(room.x * T, room.y * T, at.x, at.y);
+      if (d < distance) { distance = d; nearest = room; }
+    }
+    return (nearest?.name || G.mission.levelNames?.[at.level] || ('Floor ' + (at.level + 1))).toLowerCase();
+  };
+  HP.witnessEvent = (kind, message, at, source, listeners = []) => {
+    const R = G.rt;
+    if (!R?.on || R.mission !== G.mission.id) return;
+    const entry = { kind, message, time: Math.floor(G.time), place: HP.witnessPlace(at),
+      source: source ? witnessName(source) : null, recipients: listeners.map(witnessName) };
+    if (source?.idx != null) entry.post = source.idx;
+    const last = R.history[R.history.length - 1];
+    if (last && last.message === message && last.place === entry.place && entry.time - last.time < 6) return;
+    R.history.push(entry);
+    if (R.history.length > 64) R.history.shift();
+  };
+  HP.contactMemory = (e, channel, source, at, outfit) => {
+    e.gknow = true;
+    if (e.witnessVia !== 'sight') e.witnessVia = channel;
+    e.contact = { source:witnessName(source), channel, time:G.time, x:at.x, y:at.y, level:at.level, outfit };
+  };
+  HP.tellWitnesses = (source, listeners, channel, at) => {
+    const reached = listeners.filter(o => !o.dead && !o.gdSurr && o.weapon && o.type !== 'dog');
+    const contact = source.contact || at;
+    for (const o of reached) HP.contactMemory(o,channel,source,contact,contact.outfit);
+    const who = witnessName(source);
+    const audience = reached.slice(0,2).map(witnessName).join(', ') + (reached.length > 2 ? ' and ' + (reached.length - 2) + ' more' : '');
+    const msg = channel === 'radio' ? who + ' completed a radio report' : who + ' shouted';
+    const line = msg + (audience ? ' to ' + audience : ' with no guard in range');
+    HP.witnessEvent(channel, line, at, source, reached);
+    if (channel === 'radio' || reached.length) U.addFeed(line, channel === 'radio' ? '#ff9870' : '#ffcd80');
+  };
   const st0 = G.start; G.start = m => {
     st0(m);
     D = G.gd = { off: !!m.raid || m.id === 'prologue', rattled: false, q: [], later: [], zone: null, hadCombat: false, peak: 0, calmT: 0, t: 0, told: {} };
@@ -67,7 +106,7 @@
     }
     return spot0.call(this);
   };
-  const go = e => { e.state = 'suspicious'; e.sus = 1; spot0.call(e); };
+  const go = e => { e.state = 'suspicious'; e.sus = 1; e.spot(); };
   EP.s_challenge = function (dt, L) {
     const p = G.player, c = this.gc, d = dist(this.x, this.y, p.x, p.y); c.t += dt;
     if (this.seen) { c.at = { x: p.x, y: p.y }; c.lost = 0; c.seenT += dt; } else c.lost += dt;
@@ -212,6 +251,8 @@
     else if (s.kind === 'tuck') { b.tuck = true; F.text(e.x, e.y - 30, 'TUCKED OUT OF SIGHT', '#7fd0a0', this.level); }
     else if (s.kind === 'dark') F.text(e.x, e.y - 30, 'HIDDEN IN THE DARK', '#7fd0a0', this.level);
     else F.text(e.x, e.y - 30, 'IN THE OPEN', '#ffb060', this.level);
+    if (['stash','tuck','dark'].includes(s.kind)) HP.witnessEvent('hide', e.name + ' was concealed', b);
+
   };
   // ---------- named clips on a guard: e.playAnim('callout') / e.playAnim('radio', 3) / e.playAnim('pulled') / e.stopAnim() ----------
   // Enemy.draw picks the base pose first, then asks guardClip for a substitution. Each overlay uses the
@@ -242,7 +283,7 @@
     const p = G.player; let z = D.zone;
     if (G.alert === 3) { D.zone = null; return; }
     const hunting = G.enemies.some(e => !e.dead && e.state === 'search');
-    if (!z && D.hadCombat && G.lkp && hunting) { D.hadCombat = false; z = D.zone = { x: G.lkp.x, y: G.lkp.y, level: G.lkp.level, r: 340, t: 0, out: false, a: 0 }; U.addFeed('SEARCH AREA  they are sweeping where they last saw you', '#ff9040'); }
+    if (!z && D.hadCombat && G.lkp && hunting) { D.hadCombat = false; z = D.zone = { x: G.lkp.x, y: G.lkp.y, level: G.lkp.level, r: 340, t: 0, out: false, a: 0 }; const line = 'Patrols are searching near ' + HP.witnessPlace(z); HP.witnessEvent('search', line, z); U.addFeed(line, '#ff9040'); }
     if (!z) return; z.t += dt; z.a = Math.min(1, z.a + dt * 2);
     const inside = p.level === z.level && dist(p.x, p.y, z.x, z.y) < z.r; z.r = Math.max(110, z.r - dt * (inside ? 4.5 : 11));
     if (!inside && !z.out) { z.out = true; U.addFeed('OUT OF THE NET  stay unseen and they will give it up', '#7fd0a0'); }
@@ -264,18 +305,29 @@
   // A guard who makes you does not tell the building at once. He shouts (colleagues in earshot come), finds cover or
   // engages, and after a few seconds gets a hand to his radio. Drop him, flash him or stagger him before that and
   // the people who know are only the ones who heard the shout.
+  const raiseAlarm = G.raiseAlarm;
+  G.raiseAlarm = function () {
+    const on = G.alarm.on, runner = G.alarm.runner;
+    const result = raiseAlarm.apply(this,arguments);
+    if (!on && G.alarm.on) HP.witnessEvent('alarm', runner ? witnessName(runner) + ' raised the alarm' : 'The alarm line went live', runner || G.player, runner);
+    return result;
+  };
   const spot1 = EP.spot; EP.spot = function () {
     const was = this.state; spot1.call(this);
     if (this.state === 'combat' && was !== 'combat' && D && !D.off && this.type !== 'dog') {
-      this.gknow = true; const told = G.time - (D.radioAt == null ? -99 : D.radioAt) < 25 || G.alarm.on;
+      const outfit = G.player.disguised ? (G.player.disguiseRank || 'guard') + ' uniform' : 'field clothes';
+      this.witnessVia = 'sight'; HP.contactMemory(this, 'sight', this, G.player, outfit);
+      HP.witnessEvent('sight', witnessName(this) + ' identified Wraith in ' + outfit, G.player, this);
+      const told = G.time - (D.radioAt == null ? -99 : D.radioAt) < 25 || G.alarm.on;
       this.callT = told ? 0 : (this.def.radio ? 4.5 : 7) * (D.rattled ? .7 : 1) * (this.gdRadK || 1); this.gdCall0 = this.callT; this.gdShout = told ? 0 : .7;
     }
   };
   const cb0 = EP.s_combat; EP.s_combat = function (dt, L) {
     if (D && !D.off && this.gdCall0 > 0) {
-      if (this.gdShout > 0) { this.gdShout -= dt; if (this.gdShout <= 0) { let n = 0; const at = G.lkp || G.player; for (const o of G.enemies) { if (o === this || o.dead || o.level !== this.level || o.state === 'combat' || !o.weapon) continue; const d = dist(o.x, o.y, this.x, this.y); if (d > 340 || (d > 190 && !L.los(this.x, this.y, o.x, o.y))) continue; o.alertTo(at, true); o.gknow = true; n++; }
-          say(this, n ? pick(['Contact! Over here!', 'He is here! On me!', 'Intruder! Get over here!']) : pick(['Contact!', 'Intruder!']), '#ff9a80', true); if (this.playAnim) this.playAnim('callout'); G.noise(this.x, this.y, this.level, 300, 'bark', this); if (!D.escTip) { D.escTip = 1; U.addFeed('He shouted. He reaches for the radio next: drop him before he does', '#ffb060'); } } }
-      if (this.callT > 0) { if (this.stag > 0 || this.blind > 0 || this.react > 0) this.callT += dt; else if (this.callT - dt <= 0) { D.radioAt = G.time; this.gdCall0 = 0; for (const o of G.enemies) if (!o.dead) o.gknow = true; say(this, pick(['All units, intruder on site!', 'Control, we have a breach!']), '#ff6a5a', true); if (this.playAnim) this.playAnim('radio', 2); } else if (this.callT < 2.2) { this.radioT = Math.max(this.radioT || 0, .2); if (this.playAnim && !(this.clip && this.clip.k === 'radio')) this.playAnim('radio', 2.4); } }
+      if (this.gdShout > 0) { this.gdShout -= dt; if (this.gdShout <= 0) { const heard = []; const at = G.lkp || G.player; for (const o of G.enemies) { if (o === this || o.dead || o.level !== this.level || o.state === 'combat' || !o.weapon) continue; const d = dist(o.x, o.y, this.x, this.y); if (d > 340 || (d > 190 && !L.los(this.x, this.y, o.x, o.y))) continue; o.alertTo(at, true); heard.push(o); }
+          HP.tellWitnesses(this, heard, 'shout', this);
+          say(this, heard.length ? pick(['Contact! Over here!', 'He is here! On me!', 'Intruder! Get over here!']) : pick(['Contact!', 'Intruder!']), '#ff9a80', true); if (this.playAnim) this.playAnim('callout'); G.noise(this.x, this.y, this.level, 300, 'bark', this); if (!D.escTip) { D.escTip = 1; U.addFeed('He shouted. He reaches for the radio next: drop him before he does', '#ffb060'); } } }
+      if (this.callT > 0 && this.react <= 0) { if (this.stag > 0 || this.blind > 0) this.callT += dt; else if (this.callT - dt <= 0) { D.radioAt = G.time; this.gdCall0 = 0; this.reportContact = true; say(this, pick(['All units, intruder on site!', 'Control, we have a breach!']), '#ff6a5a', true); if (this.playAnim) this.playAnim('radio', 2); } else if (this.callT < 2.2) { this.radioT = Math.max(this.radioT || 0, .2); if (this.playAnim && !(this.clip && this.clip.k === 'radio')) this.playAnim('radio', 2.4); } }
     }
     return cb0.call(this, dt, L);
   };
@@ -288,12 +340,12 @@
   const usE = G.updateSecurity; G.updateSecurity = dt => {
     usE(dt); if (!D || D.off) return;
     for (const e of G.enemies) { if (e.dead || !(e.gdCall0 > 0) || !(e.callT > 0) || e.state === 'combat' || e.gdSurr) continue; if (e.stag > 0 || e.blind > 0 || e.grabbed) continue; e.callT -= dt; if (e.callT < 2.2) e.radioT = Math.max(e.radioT || 0, .2);
-      if (e.callT <= 0) { e.gdCall0 = 0; D.radioAt = G.time; e.radio(G.lkp || e, 950); for (const o of G.enemies) if (!o.dead) o.gknow = true; say(e, pick(['Control, I had eyes on an intruder. Lost him.', 'All units, someone is inside. Sweep it.']), '#ff6a5a', true); if (e.playAnim) e.playAnim('radio', 2); HP.audio.play('radio', e.x, e.y, .8); G.cautionT = Math.max(G.cautionT || 0, 40); } }
+      if (e.callT <= 0) { e.gdCall0 = 0; D.radioAt = G.time; e.reportContact = true; e.radio(G.lkp || e, 950); say(e, pick(['Control, I had eyes on an intruder. Lost him.', 'All units, someone is inside. Sweep it.']), '#ff6a5a', true); if (e.playAnim) e.playAnim('radio', 2); HP.audio.play('radio', e.x, e.y, .8); G.cautionT = Math.max(G.cautionT || 0, 40); } }
   };
   const atB = EP.alertTo; EP.alertTo = function (pos, hostile) { if ((this.def.boss || this.tag) && this.state !== 'combat' && pos && dist(pos.x, pos.y, this.x, this.y) > 300) { this.sus = Math.max(this.sus, .5); this.look(Math.atan2(pos.y - this.y, pos.x - this.x), 4, .3); if (hostile) this.hostileT = Math.max(this.hostileT, 12); return; } return atB.call(this, pos, hostile); };
   // who still knows about you: living guards that saw you or were told. Used by the approach ladder to let a run go quiet again
   HP.guardsKnow = () => D && !D.off ? G.enemies.filter(e => !e.dead && !e.gdSurr && e.weapon && (e.gknow || e.hostileT > 0 || e.state === 'combat' || e.state === 'search' || e.state === 'alarmrun' || e.state === 'challenge')).length : 0;
-  HP.guardsCalm = () => { if (!D) return false; D.rattled = false; D.wasHot = false; for (const e of G.enemies) if (!e.dead) e.gknow = false; return true; };
+  HP.guardsCalm = () => { if (!D) return false; D.rattled = false; D.wasHot = false; for (const e of G.enemies) if (!e.dead) { e.gknow = false; e.witnessVia = null; e.contact = null; } return true; };
 })();
 // panel count: say how many are left every time one is cut, so one cut panel is never mistaken for safety
 (function () { const G = HP.game, c0 = G.cutPanel; G.cutPanel = function (pn, by) { const was = pn && pn.dead, r = c0.apply(this, arguments); if (pn && pn.dead && !was) { const all = G.panels.length, left = G.panels.filter(q => !q.dead).length; HP.ui.addFeed(left ? 'ALARM PANEL ' + (all - left) + ' OF ' + all + ' CUT  ' + left + ' still live: the alarm can still be raised' : 'ALL ' + all + ' ALARM PANELS CUT  no alarm, no kill squad', left ? '#ffd060' : '#7fe0a0'); } return r; }; })();
@@ -306,7 +358,7 @@
     for (let i = G.bodies.length - 1; i >= 0; i--) { const b = G.bodies[i], e = b.e; if (!e || !e.gko || !b.found || b.stash || b.tuck || e.grabbed || G.player.drag === e) continue;
       const g = G.enemies.find(o => !o.dead && o !== e && o.level === e.level && o.weapon && o.type !== 'dog' && o.state !== 'combat' && !(o.stag > 0) && dist(o.x, o.y, e.x, e.y) < 130);
       if (!g) { b.wakeT = Math.max(0, (b.wakeT || 0) - .25); continue; } if (!b.wakeT) F.text(g.x, g.y - 40, HP.pick(['He is breathing. Wake up!', 'Still alive. Come on, up!', 'Man down, he has a pulse.']), '#ffd060', g.level); b.wakeT = (b.wakeT || 0) + .5; g.vx *= .3; g.vy *= .3; g.look(Math.atan2(e.y - g.y, e.x - g.x), 6, .5);
-      if (b.wakeT < 5) continue; G.bodies.splice(i, 1); e.dead = false; e.gko = false; e.hp = Math.max(20, e.maxHp * .5); e.pose = null; e.deadT = 0; e.stag = 1.6; e.sus = .8; e.hostileT = 30; e.gknow = true; e.flash = true; e.dest = { x: e.x, y: e.y }; e.searchN = 3; e.setState('search');
+      if (b.wakeT < 5) continue; G.bodies.splice(i, 1); e.dead = false; e.gko = false; e.hp = Math.max(20, e.maxHp * .5); e.pose = null; e.deadT = 0; e.stag = 1.6; e.sus = .8; e.hostileT = 30; e.gknow = true; e.witnessVia ||= 'revived'; e.flash = true; e.dest = { x: e.x, y: e.y }; e.searchN = 3; e.setState('search');
       F.text(e.x, e.y - 40, HP.pick(['Someone jumped me from behind...', 'Ugh. He came out of nowhere.']), '#ff9a80', e.level, true); U.addFeed('A GUARD WAS WOKEN  knocked-out men left in the open get found and brought round', '#ff9040'); G.cautionT = Math.max(G.cautionT || 0, 40); }
   };
 })();

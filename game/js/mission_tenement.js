@@ -176,6 +176,23 @@
       }
       // the iron rail on the open sides of the fire escape
       d.strokeStyle = 'rgba(150,160,176,.75)'; d.lineWidth = 3; d.beginPath(); for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) { if (L.P(tx, ty).name !== 'fire escape') continue; const x = tx * T, y = ty * T; if (L.P(tx - 1, ty).void) { d.moveTo(x + 2, y); d.lineTo(x + 2, y + T); } if (L.P(tx, ty - 1).void) { d.moveTo(x, y + 2); d.lineTo(x + T, y + 2); } if (L.P(tx, ty + 1).void) { d.moveTo(x, y + T - 2); d.lineTo(x + T, y + T - 2); } } d.stroke();
+      // Enamel landing plaques and surviving laundry signs stay readable when the circuit goes dark.
+      const sign = (x, y, text, edge, width) => {
+        d.save(); d.translate(x*T, y*T); d.fillStyle = '#25282a';
+        d.fillRect(-width/2, -10, width, 20); d.strokeStyle = edge;
+        d.strokeRect(-width/2, -10, width, 20); d.fillStyle = edge;
+        d.fillRect(-width/2 + 3, -7, 3, 14); d.font = 'bold 11px system-ui';
+        d.textAlign = 'center'; d.fillText(text, 2, 4, width - 13); d.restore();
+      };
+      const floors = [['G · LAUNDRY', '#bddfcb'], ['1 · RENT OFFICE', '#e3bd88'], ['2 · FLATS', '#a9cfe2'], ['R · ROOF', '#ddd5c2']];
+      sign(21.5, 10.65, floors[lv][0], floors[lv][1], 112);
+      if (lv === 2) sign(26.5, 17.8, 'FLAT 2B', '#a9cfe2', 62);
+      if (lv === 1) sign(15.5, 14.95, 'RENT OFFICE', '#e3bd88', 90);
+      if (lv === 0) {
+        sign(7.45, 11.25, 'WEST COURT', '#bddfcb', 86);
+        sign(36.3, 30.1, 'EAST ALLEY →', '#ded4ac', 95);
+        sign(39.7, 7.8, 'GATE ↑', '#ded4ac', 58);
+      }
       if (lv === 3) { d.strokeStyle = 'rgba(30,40,56,.5)'; d.lineWidth = 5; d.setLineDash([7, 15]); d.beginPath(); d.moveTo(36.4 * T, 26.4 * T); d.lineTo(35.6 * T, 26.5 * T); d.stroke(); d.setLineDash([]); }
       if (lv === 2) { const g = d.createRadialGradient(12 * T, 9.5 * T, 20, 12 * T, 9.5 * T, 6.5 * T); g.addColorStop(0, 'rgba(6,5,4,.8)'); g.addColorStop(1, 'rgba(6,5,4,0)'); d.fillStyle = g; d.fillRect(7 * T, 6 * T, 12 * T, 8 * T); d.fillStyle = 'rgba(60,52,44,.7)'; for (let i = 0; i < 26; i++) d.fillRect(21 * T + hs(i, 3) * T, 25.7 * T + hs(i, 9) * 1.2 * T, 5 + hs(i, 1) * 9, 4 + hs(i, 2) * 6); }
       if (lv === 1) { d.fillStyle = 'rgba(74,4,10,.5)'; d.beginPath(); d.ellipse(22 * T, 11.6 * T, 30, 17, .3, 0, 7); d.fill(); d.fillStyle = 'rgba(74,4,10,.35)'; d.beginPath(); d.ellipse(21.3 * T, 12.5 * T, 13, 8, 1, 0, 7); d.fill(); }

@@ -41,7 +41,7 @@
     { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0, stealth: 1 },
     { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 240), ok: (S, m) => S.time < (m.par || 240) },
     { id: 'wick', name: 'Gun-fu', text: () => 'Three finishers', ok: S => S.finishers >= 3 },
-    { id: 'cell', name: 'Third Echelon', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
+    { id: 'cell', name: 'Inside Source', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
     { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 && !G.stats.checkpointDeath },
   ];
   HP.challenges = m => CH.filter(q => !(m.raid && q.stealth));
@@ -62,7 +62,28 @@
   function snapshot() {
     const p = G.player, D = G.dir;
     G.cp = { done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
-      approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','fight','calm','ko0','le0','sp0','alarm0'].map(k => [k,G.rt[k]])) : null,
+      approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','fight','calm','ko0','le0','sp0','alarm0','reason'].map(k => [k,G.rt[k]])) : null,
+      contacts: G.rt?.on ? {
+        history: structuredClone(G.rt.history), lastReport: G.gd?.radioAt, clock: G.cautionT || 0,
+        search: G.gd?.zone ? {...G.gd.zone} : null, hadCombat: !!G.gd?.hadCombat,
+        alarm: { on: G.alarm.on, count: G.alarm.count, t: G.alarm.t, reinforced: G.alarm.reinforced },
+        lkp: G.lkp ? {...G.lkp} : null, alert: G.alert,
+        bodies: G.bodies.map(b => {
+          const e = b.e || b.e0;
+          if (!e) return null;
+          return { type:e.type, idx:e.idx, x:b.x, y:b.y, level:b.level, ang:e.deadAng, found:!!b.found,
+            stash:!!b.stash, tuck:!!b.tuck, noBlood:e.noBlood, gko:!!e.gko, hidden:!!e.hidden,
+            looted:e.looted, loot:e.loot ? structuredClone(e.loot) : null, pose:e.pose, tdFace:e.tdFace };
+        }).filter(Boolean),
+        civilians: (G.civs || []).map(v => ({ id:v.witnessId, x:v.x, y:v.y, state:v.state,
+          observation:v.observation ? {...v.observation} : null, reported:!!v.reported })),
+        panicAt: G.panicAt ? {...G.panicAt} : null,
+        guards: G.enemies.filter(e => !e.dead && (e.gknow || e.gdSurr || e.gdCall0 > 0)).map(e => ({
+          idx: e.idx, type: e.type, x:e.x, y:e.y, level:e.level, ang:e.ang, via:e.witnessVia || null, contact:e.contact ? {...e.contact} : null,
+          knows: !!e.gknow, call:e.callT, initial:e.gdCall0, shout:e.gdShout, surrendered:!!e.gdSurr,
+        })),
+      } : null,
+      missionState: G.mission.saveState?.(),
       roomUsed: !!G.roomControl?.used, disguiseRank: p.disguised ? (p.disguiseRank || 'guard') : null,
       lsN: p.lsN, switches: G.roomSwitches.map(sw => sw.off), breached: G.levels.map(L => Array.from(L.doors).filter(([,d]) => d.breached).map(([i])=>i)),
       lamps: G.levels.map(L => L.lights.map(l => !!l.broken)), anchors: G.anchors.map(a => !!a.used), missionRopes: G.te?.ropes.map(a => !!a.used), ropes: G.mvS ? G.mvS.ropes.slice() : [],
@@ -75,10 +96,14 @@
   }
   function restore(cp) {
     const p = G.player, D = G.dir; for (const k of cp.done) if (G.obj[k]) G.obj[k].done = true; for (const k of cp.done) D.seen[k] = 1;
-    if (cp.approach && G.rt?.on) Object.assign(G.rt,cp.approach);
+    if (cp.approach && G.rt?.on) {
+      Object.assign(G.rt,cp.approach);
+      if (!cp.approach.reason) G.rt.reason = 'Approach held from an earlier checkpoint.';
+    }
     if (G.roomControl && cp.roomUsed) G.roomControl.used = true;
     if (cp.disguiseRank) { p.disguised = true; p.disguiseRank = cp.disguiseRank; }
-    const carriers = (cp.cards || []).map(q => ({ q, e: G.enemies.find(e => e.idx === q.idx) })).filter(it => it.e);
+    const originalPosts = new Map(G.enemies.filter(e => e.idx != null).map(e => [e.idx,e]));
+    const carriers = (cp.cards || []).map(q => ({ q, e: originalPosts.get(q.idx) })).filter(it => it.e);
     G.enemies = G.enemies.filter(e => cp.dead.indexOf(e.idx) < 0); p.x = cp.x; p.y = cp.y; p.level = cp.level; p.hp = cp.hp; p.armor = cp.armor; p.focus = cp.focus; p.util = Object.assign({}, cp.util); p.weapons = cp.weapons.map(w => w ? Object.assign({}, w) : null); p.wi = cp.wi; p.keycard = cp.keycard; p.coins = cp.coins; p.painkillers = cp.pk;
     p.lsN = cp.lsN || 0;
     (cp.breached || []).forEach((indices, lv) => { for (const i of indices) { const d = G.levels[lv].doors.get(i); if (d) { d.open = 1; d.breached = true; } } });
@@ -92,15 +117,61 @@
       G.enemies = G.enemies.filter(e => e.idx == null || posts.has(e.idx));
       for (const e of G.enemies) { const q = posts.get(e.idx); if (q) { e.x = q.x; e.y = q.y; e.level = q.level; e.aim = e.ang = q.ang; } }
     }
+    if (cp.contacts && G.rt?.on) {
+      const C = cp.contacts;
+      G.rt.history = structuredClone(C.history);
+      if (C.civilians && G.civs) {
+        const civilians = new Map(C.civilians.map(v => [v.id,v]));
+        G.civs = G.civs.filter(v => civilians.has(v.witnessId));
+        for (const v of G.civs) {
+          const q = civilians.get(v.witnessId);
+          Object.assign(v,{x:q.x,y:q.y,state:q.state === 'flee' ? 'scared' : q.state,reported:q.reported,
+            observation:q.observation ? {...q.observation} : null});
+        }
+        G.panicAt = C.panicAt ? {...C.panicAt} : null;
+      }
+      G.cautionT = C.clock; G.alert = C.alert; G.lkp = C.lkp ? {...C.lkp} : null;
+      if (G.gd) { G.gd.radioAt=C.lastReport; G.gd.zone=C.search ? {...C.search} : null; G.gd.hadCombat=!!C.hadCombat; }
+      Object.assign(G.alarm,C.alarm);
+      for (const q of C.guards) {
+        let e = q.idx == null ? null : G.enemies.find(e => e.idx === q.idx);
+        if (!e && q.idx == null) {
+          e = new HP.Enemy(q.type,q.level,q.x,q.y,null,{reinforce:1}); G.enemies.push(e); HP.anim.preload(e.spr);
+        }
+        if (!e) continue;
+        e.gknow=q.knows; e.witnessVia=q.via; e.contact=q.contact ? {...q.contact} : null; e.callT=q.call; e.gdCall0=q.initial; e.gdShout=q.shout; e.gdSurr=q.surrendered;
+        if (e.gdSurr) e.setState('gdsurr');
+        else if (e.gknow) e.alertTo(e.contact || G.lkp || e,true);
+      }
+    }
     for (const { q, e } of carriers) {
       Object.assign(e, { x: q.x, y: q.y, level: q.level, dead: true, hp: 0, deadT: 4, pool: 1, spinV: 0,
         deadAng: q.deadAng, noBlood: q.noBlood, state: 'dead', looted: false, loot: { items: [] } });
       G.enemies.push(e); G.bodies.push({ x: q.x, y: q.y, level: q.level, found: q.found, tuck: q.tuck, stash: q.stash, e });
     }
+    for (const q of cp.contacts?.bodies || []) {
+      let b = q.idx == null ? null : G.bodies.find(b => b.e?.idx === q.idx);
+      if (!b) {
+        const e = originalPosts.get(q.idx) || new HP.Enemy(q.type,q.level,q.x,q.y,null,{});
+        e.x=q.x; e.y=q.y; e.level=q.level;
+        if (q.idx != null) e.idx = q.idx;
+        G.enemies.push(e); HP.anim.preload(e.spr);
+        b = { e, x:q.x, y:q.y, level:q.level }; G.bodies.push(b);
+      }
+      Object.assign(b, {found:q.found, stash:q.stash, tuck:q.tuck});
+      Object.assign(b.e, {dead:true, state:'dead', hp:0, deadT:4, pool:1, spinV:0, deadAng:q.ang, noBlood:q.noBlood,
+        gko:q.gko, hidden:q.hidden, looted:q.looted, loot:q.loot ? structuredClone(q.loot) : null, pose:q.pose, tdFace:q.tdFace});
+      if (b.stash) {
+        const h = (G.hides || []).find(h => h.level === b.level && h.x === b.x && h.y === b.y);
+        if (h) { h.body=b.e; h.open=1; }
+        b.e.gdStash=true; b.e0=b.e; b.e=null;
+      }
+    }
     Object.assign(D.fired, cp.fired); Object.assign(D.unlocked, cp.unlocked); D.reserve = cp.reserve; D.timer = cp.timer ? Object.assign({}, cp.timer) : null; Object.assign(G.stats, cp.stats, { combo: 0 }); G.time = cp.time; D.kills = G.stats.kills;
     if (cp.gen && G.power.gen) G.power.gen.dead = true; G.panels.forEach((q, i) => { if (cp.panels[i]) q.dead = true; }); G.cams.forEach((q, i) => { if (cp.cams[i]) { q.dead = true; q.live = false; } });
     if (D.timer) for (const e of G.enemies) if (!e.dead) e.alertTo(p, true);
     if (cp.cut) { D.cut = true; for (const q of G.panels) { q.dead = true; q.known = true; } } if (cp.fleeTag) { const ev = (G.mission.events || []).find(q => q.flee === cp.fleeTag); if (ev) { D.fired.alert = 0; } }
+    if (cp.missionState) G.mission.restoreState?.(cp.missionState);
     G.cp = cp; HP.render.cam.x = p.x; HP.render.cam.y = p.y; HP.render.prevLevel = -1; U.banner('CHECKPOINT', (G.objective() || {}).text || '', '#7fe0a0', 2.4);
   }
   const us0 = G.updateSecurity; G.updateSecurity = (dt) => {

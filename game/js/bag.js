@@ -222,11 +222,18 @@
   const cell = () => { const b = G.bag; if (!TCH) return Math.min(36, Math.floor(172 / b.rows)); return HP.clamp(Math.min(Math.floor((innerHeight - 132) / b.rows), Math.floor((Math.min(innerWidth * .96, 540) - 170) / b.cols)), 30, 44); };
   // what the left column holds: the source's items, then any weapon lying within reach
   const entries = () => { const p = G.player, s = B.src, a = s ? s.items.map(it => ({ it })) : []; for (const pk of G.pickups) if (pk.kind === 'weapon' && pk.level === p.level && HP.dist(pk.x, pk.y, p.x, p.y) < 74) a.push({ pk, it: { id: '_w', wd: pk.data } }); return a; };
+  const goldPerCell = it => D(it).val * cnt(it) / (D(it).w * D(it).h);
+  function takePriority(it) {
+    const p = G.player, d = D(it);
+    if ((it.id === 'medkit' && p.hp < p.maxHp - 4) || (d.util && p.util[it.id] < HP.M.utilCap)) return 2;
+    if (G.bag.items.some(q => same(q, it) && cnt(q) < cap(q))) return 1;
+    return 0;
+  }
   function paint() {
     if (!B.open || (dg && dg.on)) return; const b = G.bag, s = B.src, cs = cell(), en = entries(), sel = b.items.indexOf(B.sel) >= 0 ? B.sel : (B.sel = null), sg = siege(); el.classList.toggle('tch', TCH);
     $('bg-title').textContent = s.kind === 'ground' ? 'BAG' : 'SEARCH'; $('bg-st').textContent = s.title; $('bg-cap').textContent = 'BAG ' + used() + '/' + b.cols * b.rows;
     const msg = B.msg && B.msg.t > performance.now() ? B.msg.s : null; el.classList.toggle('bad', !!msg);
-    $('bg-info').innerHTML = msg ? `<b style="color:#ff6a5a;letter-spacing:.16em">${msg}</b>` : sel ? `<span style="color:${D(sel).col}">${D(sel).name}</span>${cnt(sel) > 1 ? ' ×' + cnt(sel) : ''} · ${CATS[D(sel).cat][0].toLowerCase()} · ${D(sel).val * cnt(sel)} gold${sg ? sel.sec ? ' · <span style="color:#7fe0a0">secured</span>' : ' · not secured yet' : ''}` : sg ? (b.items.some(it => !it.sec) ? worth(b.items.filter(it => !it.sec)) + ' gold of goods at risk · secured when the wave is cleared' : b.items.length ? 'all secured · ' + worth(b.items) + ' gold of goods' : 'secured each time a wave is cleared') : b.items.length ? 'carrying ' + worth(b.items) + ' gold of goods · lost if you fall' : 'yours only if you get out';
+    $('bg-info').innerHTML = msg ? `<b style="color:#ff6a5a;letter-spacing:.16em">${msg}</b>` : sel ? `<span style="color:${D(sel).col}">${D(sel).name}</span>${cnt(sel) > 1 ? ' ×' + cnt(sel) : ''} · ${CATS[D(sel).cat][0].toLowerCase()} · ${D(sel).val * cnt(sel)} gold · ${Math.round(goldPerCell(sel))} per slot${sg ? sel.sec ? ' · <span style="color:#7fe0a0">secured</span>' : ' · not secured yet' : ''}` : sg ? (b.items.some(it => !it.sec) ? worth(b.items.filter(it => !it.sec)) + ' gold of goods at risk · secured when the wave is cleared' : b.items.length ? 'all secured · ' + worth(b.items) + ' gold of goods' : 'secured each time a wave is cleared') : b.items.length ? 'carrying ' + worth(b.items) + ' gold of goods · lost if you fall' : 'yours only if you get out';
     const L = $('bg-list'); L.style.height = b.rows * cs + 'px';
     L.innerHTML = en.length ? en.map((q, i) => { const d = D(q.it); return `<div class="bg-row${B.bad === i ? ' bad' : ''}" data-bi="${i}" style="border-left-color:${d.col}"><img src="${icon(q.it, 1)}" alt=""><span><b style="color:${d.col}">${d.name}${nx(q.it)}</b><em>${q.pk ? 'ON THE FLOOR' : CATS[d.cat][0]} · ${d.w}x${d.h}</em></span><i>${d.val * cnt(q.it)}g</i></div>`; }).join('') : `<div class="bg-empty">${s.kind === 'ground' ? 'Nothing at your feet. Tap an item in the bag, then DROP, USE or ROTATE.' : 'Empty.'}</div>`;
     L.style.touchAction = L.scrollHeight > L.clientHeight + 2 ? 'pan-y' : 'none';
@@ -268,7 +275,7 @@
       if (P.quickUse) U.addFeed('Hold BAG to use ' + IT[it.id].name + '.', '#bcd5e0');
     },
     close: () => closeP(),
-    all: () => { let miss = 0, got = 0; for (const q of entries()) { if (take(q)) got++; else miss++; } if (got) HP.audio.play('pickup', null, null, .6); if (miss) flash('NO ROOM'); else paint(); },
+    all: () => { let miss = 0, got = 0; for (const q of entries().sort((a, b) => takePriority(b.it) - takePriority(a.it) || goldPerCell(b.it) - goldPerCell(a.it))) { if (take(q)) got++; else miss++; } if (got) HP.audio.play('pickup', null, null, .6); if (miss) flash('NO ROOM'); else paint(); },
     drop: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return; b.items.splice(b.items.indexOf(it), 1); B.sel = null; if (it.wd) G.pickups.push({ kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: HP.rand(-40, 40), vy: HP.rand(-40, 40) }); else { delete it.x; delete it.y; it.r = 0; put(B.src.items, [it]); } paint(); },
     use: () => { const it = B.sel, b = G.bag, p = G.player; if (!it) return;
       if (it.wd) { b.items.splice(b.items.indexOf(it), 1); B.sel = null; const pk = { kind: 'weapon', level: p.level, x: p.x, y: p.y, data: it.wd, t: 0, bob: 0, vx: 0, vy: 0 }; G.pickups.push(pk); p.takeWeapon(pk); paint(); return; }
@@ -435,22 +442,31 @@
     { n: 'Focus Charm', need: [['circuit', 2], ['wire', 3]], d: 'A charm that stretches DEAD EYE by 10 to 18%.', ok: () => (P.charms || []).length < 8, fn: () => { (P.charms || (P.charms = [])).push(mkCharm('Wired Token', 'focus')); } },
     { n: 'Field Kit', need: [['chem', 2], ['powder', 2]], d: 'Your next contract starts with a medkit, a stim and one of each grenade in the bag.', ok: () => fen().kit < 3, fn: () => { fen().kit++; } },
   ];
+  function reservedForOrders() {
+    const reserved = {}, done = odone();
+    orders().forEach((order, i) => {
+      if (!done[i]) for (const [id, units] of order.need) reserved[id] = (reserved[id] || 0) + units;
+    });
+    return reserved;
+  }
+  const surplus = (id, reserved) => Math.max(0, have(id) - (reserved[id] || 0));
   HP.addSfTab('fence', 'Fence', { html: () => {
     const f = fen(), od = orders(), dn = odone(), ids = Object.keys(P.loot).filter(id => IT[id] && P.loot[id] > 0), full = P.stash.length >= STASH_MAX; let total = 0; for (const id of ids) total += IT[id].val * P.loot[id];
     const oc = (q, i) => { const ok = canFill(q.need) && !dn[i] && !(q.wpn && full); return `<div class="sf-card${dn[i] ? ' lock' : ok ? ' can' : ''}" style="cursor:default"><b style="color:#ffcf70">ORDER ${i + 1}</b><em>${dn[i] ? 'delivered' : 'pays ' + rewTxt(q)}</em>${needTxt(q.need)}<div class="row" style="margin-top:5px"><button data-sf="fo:${i}"${ok ? '' : ' disabled'}>Deliver</button></div></div>`; };
     const ic = id => { const d = IT[id], n = P.loot[id]; return `<div class="sf-card fn-card" data-sf="fs:${id}" style="border-left:3px solid ${d.col}"><img class="fn-ic" src="${icon({ id })}" alt=""><div class="fn-tx"><b style="color:${d.col}">${d.name} <span style="color:#e9edf2">×${n}</span></b><em>${d.val} gold${d.salv ? ' · +' + d.salv + ' salv' : ''}${d.rep ? ' · +' + d.rep + ' rep' : ''}</em></div>${n > 1 ? `<button data-sf="fsx:${id}">All</button>` : ''}</div>`; };
-    const cat = k => { const a = ids.filter(id => IT[id].cat === k); if (!a.length) return ''; const v = a.reduce((s, id) => s + IT[id].val * P.loot[id], 0), n = a.reduce((s, id) => s + P.loot[id], 0); return `<div class="sf-bar" style="margin:10px 0 5px"><span class="sf-h" style="margin:0;color:${CATS[k][1]}">${CATS[k][0]} · ${n}</span><button data-sf="fsa:${k}">Sell all · ${v} gold</button></div><div class="sf-grid">${a.map(ic).join('')}</div>`; };
+    const reserved = reservedForOrders();
+    const cat = k => { const a = ids.filter(id => IT[id].cat === k); if (!a.length) return ''; const v = a.reduce((s, id) => s + IT[id].val * surplus(id, reserved), 0), n = a.reduce((s, id) => s + P.loot[id], 0); return `<div class="sf-bar" style="margin:10px 0 5px"><span class="sf-h" style="margin:0;color:${CATS[k][1]}">${CATS[k][0]} · ${n}</span><button data-sf="fsa:${k}"${v ? '' : ' disabled'}>Sell surplus · ${v} gold</button></div><div class="sf-grid">${a.map(ic).join('')}</div>`; };
     const rc = (q, i) => { const ok = canFill(q.need) && (!q.ok || q.ok()); return `<div class="sf-card${ok ? ' can' : ''}" style="cursor:default"><b>${q.n}</b>${needTxt(q.need)}<span style="color:#7c8794">${q.d}</span><div class="row" style="margin-top:5px"><button data-sf="fc:${i}"${ok ? '' : ' disabled'}>Craft</button></div></div>`; };
     const gl = GOALS.map(g => `<div class="sf-card${f.goals[g[0]] ? ' on' : ' lock'}" style="cursor:default"><b>${g[1]}</b><em>${f.goals[g[0]] ? 'earned' : goalTxt(g)}</em>${g[2]}</div>`).join('');
     return `<div class="sf-bar"><span>${P.gold} gold · <b style="color:#8fd0ff">${P.salv || 0} salvage</b> · secured goods worth <b style="color:#ffcf70">${total} gold</b> · bag 5×${P.bagRows || 4} · ${f.tokens} upgrade token${f.tokens === 1 ? '' : 's'} · ${f.kit} field kit${f.kit === 1 ? '' : 's'}</span></div>
-      <div class="sf-h" style="color:#ffcf70">FENCE ORDERS · TODAY</div><div class="sf-grid">${od.map(oc).join('')}</div><p style="max-width:none;font-size:11px;color:#7c8794">Orders change at midnight and pay better than a straight sale. Delivering hands the goods over.</p>
+      <div class="sf-h" style="color:#ffcf70">FENCE ORDERS · TODAY</div><div class="sf-grid">${od.map(oc).join('')}</div><p style="max-width:none;font-size:11px;color:#7c8794">Sell surplus keeps the goods needed for today’s undelivered orders. Tap an individual item to sell it separately.</p>
       <div class="sf-h" style="margin-top:12px;color:#ffcf70">SECURED LOOT · TAP A CARD TO SELL ONE</div>${ids.length ? ['val', 'intel', 'res', 'use'].map(cat).join('') : '<p style="max-width:none;font-size:11.5px;margin:0">Nothing secured. What is in your bag when you reach the exfil lands here; if you fall, it stays in the field.</p>'}
       <div class="sf-h" style="margin-top:14px;color:#7fd0a0">WORKSHOP</div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${RECIPES.map(rc).join('')}</div>
       <div class="sf-h" style="margin-top:12px;color:#8fd0ff">LOOT GOALS · ${GOALS.filter(g => f.goals[g[0]]).length}/${GOALS.length}</div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">${gl}</div><p style="max-width:none;font-size:11px;color:#7c8794">${f.ext} items extracted · ${f.gold} gold fenced · ${f.safes} safes cracked · ${f.orders} orders filled</p>`; } });
   { const a0 = HP.sfAct; HP.sfAct = (a, k, v) => {
       const f = fen();
       if (k === 'fs' || k === 'fsx') { if (sell(v, k === 'fs' ? 1 : have(v))) HP.audio.play('coin'); checkGoals(); return true; }
-      if (k === 'fsa') { let n = 0; for (const id of Object.keys(P.loot)) if (IT[id] && IT[id].cat === v) n += sell(id, have(id)); if (n) HP.audio.play('coin'); checkGoals(); return true; }
+      if (k === 'fsa') { let n = 0; const reserved = reservedForOrders(); for (const id of Object.keys(P.loot)) if (IT[id] && IT[id].cat === v) n += sell(id, surplus(id, reserved)); if (n) HP.audio.play('coin'); checkGoals(); return true; }
       if (k === 'fo') { const q = orders()[+v], dn = odone(); if (!q || dn[v] || !canFill(q.need) || (q.wpn && P.stash.length >= STASH_MAX)) return true; spend(q.need); dn[v] = 1; f.orders++; f.gold += q.need.reduce((s, x) => s + IT[x[0]].val * x[1], 0);
         P.gold += q.gold || 0; P.salv = (P.salv || 0) + (q.salv || 0); f.tokens += q.tok || 0; if (q.charm) { if ((P.charms || (P.charms = [])).length < 8) P.charms.push(mkCharm('Fence\'s Favour')); else P.salv += 30; } if (q.row) P.bagRows = Math.min(6, (P.bagRows || 4) + 1); if (q.wpn) P.stash.push({ id: q.wpn, rar: 3, affix: HP.pick(Object.keys(HP.AFFIX)) });
         HP.audio.play('loot_rare'); checkGoals(); return true; }

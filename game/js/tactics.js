@@ -141,7 +141,7 @@
   G.restorePower = () => {
     const P = G.power; if (P.on) return; P.on = true; P.fixer = null;
     for (const L of G.levels) { for (const l of L.lights) { if (l.emergency) l.on = false; else if (l.cut) { l.cut = false; if (!l.broken) l.on = true; } } G.bakeLight(L); }
-    HP.audio.play('power_down', null, null, .7, 1.5); HP.ui.banner('POWER RESTORED', '', '#ffd27a', 1.8); if (G.player) F.flash = Math.max(F.flash, .25);
+    HP.audio.play('power_up', null, null, .7); HP.ui.banner('POWER RESTORED', '', '#ffd27a', 1.8); if (G.player) F.flash = Math.max(F.flash, .25);
     for (const e of G.enemies) if (!e.dead && !e.torch && e.state !== 'combat' && e.state !== 'search') e.flash = false; P.backup = false; P.bt = 0;
   };
   function updatePower(dt) {

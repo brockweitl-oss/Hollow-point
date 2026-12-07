@@ -1,5 +1,5 @@
 // Offline cache for the installed app: cache-first for assets, network-first for code so updates land.
-const V = 'hp-v029';
+const V = 'hp-v030';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^hp-v[0-9]+$/.test(k) && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

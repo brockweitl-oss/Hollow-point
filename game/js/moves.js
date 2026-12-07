@@ -193,7 +193,7 @@
     const m = this.mvm, D = .62, k = Math.min(1, this.st / D); this.vx = this.vy = 0; this.ang = Math.atan2(m.ny, m.nx);
     // rock back (anticipation), shoulder through (stretch, the pane goes at the moment of contact), land low (squash)
     if (k < .28) { const e = E.outQuad(k / .28); this.x = m.x0 - m.nx * 11 * e; this.y = m.y0 - m.ny * 11 * e; this.z = 0; this.an.sq.x = .86; }
-    else { const e = E.inOut((k - .28) / .72); this.x = lerp(m.x0 - m.nx * 11, m.x1, e); this.y = lerp(m.y0 - m.ny * 11, m.y1, e); this.z = Math.sin(e * Math.PI) * 15; this.an.sq.x = e < .75 ? 1.2 : .9; if (!m.broke && e > .3) { m.broke = true; smash(this, m, L); this.invuln = Math.max(this.invuln, .35); } }
+    else { const e = E.inOut((k - .28) / .72); this.x = lerp(m.x0 - m.nx * 11, m.x1, e); this.y = lerp(m.y0 - m.ny * 11, m.y1, e); this.z = Math.sin(e * Math.PI) * 15; this.an.sq.x = e < .75 ? 1.2 : .9; if (!m.broke && ((this.x - (m.gx+.5)*T) * m.nx + (this.y - (m.gy+.5)*T) * m.ny >= -T/2 - this.r)) { m.broke = true; smash(this, m, L); this.invuln = Math.max(this.invuln, .35); } }
     if (k >= 1) { finish(this, 'crouch'); this.an.sq.x = .72; this.an.land = 1; F.dust(this.x, this.y, this.level, 7); HP.audio.play('step', this.x, this.y, .8); }
   };
   function startCut(p, c) {
@@ -394,7 +394,7 @@
       else if (level === a.bot) { c.beginPath(); c.moveTo(a.hx - Math.cos(a.dir) * 4, a.hy - Math.sin(a.dir) * 4); c.lineTo(a.land.x, a.land.y); c.stroke(); c.beginPath(); c.arc(a.land.x, a.land.y, 3, 0, 7); c.fill(); c.strokeStyle = 'rgba(10,10,12,.9)'; c.lineWidth = 1.6; c.beginPath(); c.arc(a.land.x + 5, a.land.y + 3, 5, 0, 7); c.stroke(); } }
     // the deck below, seen from the edge: its floor, its furniture and whoever is walking it
     if (S.sk > .02 && S.land && level === p.level && S.land.level === level - 1) {
-      const l = S.land, Lt = G.levels[level], Lb = G.levels[l.level], K = S.sk, R0 = 8, tx0 = fl(l.x / T), ty0 = fl(l.y / T); if (!Lb.floorC) return;
+      const l = S.land, Lt = G.levels[level], Lb = G.levels[l.level], K = S.sk, R0 = 8, tx0 = fl(l.x / T), ty0 = fl(l.y / T); HP.render.ensureLevel(Lb);
       c.save(); c.beginPath(); for (let y = ty0 - R0; y <= ty0 + R0; y++) for (let x = tx0 - R0; x <= tx0 + R0; x++) if (isOpen(Lt, x, y) && Math.hypot(x - tx0, y - ty0) <= R0 + .5) c.rect(x * T - .5, y * T - .5, T + 1, T + 1); c.clip();
       below(c, () => { const sx = Math.max(0, (tx0 - R0 - 1) * T), sy = Math.max(0, (ty0 - R0 - 1) * T), sw = Math.min(Lb.pw, (tx0 + R0 + 2) * T) - sx, sh = Math.min(Lb.ph, (ty0 + R0 + 2) * T) - sy; if (sw <= 0 || sh <= 0) return; c.globalAlpha = K;
         c.drawImage(Lb.floorC, sx, sy, sw, sh, sx, sy, sw, sh); if (G.decals[l.level]) c.drawImage(G.decals[l.level].c, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(Lb.lowC, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(Lb.wallC, sx, sy, sw, sh, sx, sy, sw, sh);

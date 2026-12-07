@@ -58,6 +58,7 @@
     M.tr1 = mission('tr1', 'FIRST STEPS', 'Move, crouch in shadow, take a man down from behind, hide the body.', {
       levels: [b.rows()], start: { level: 0, x: 2.5 * T, y: 5.5 * T, ang: 0 },
       lights: [[0, 5, 3, 4.5, '#ffcf8a', .8, 1], [0, 19, 3, 3.5, '#e8f4ff', .55, 1]], props: [[0, 'crates', 3, 8, 3, 1, 0], [0, 'boxes', 20, 9, 2, 1, 0]],
+      allowDisguise: false,
     }, [
       st({ obj: 'Walk to the door', tip: 'MOVE with the left stick (WASD). Push it to the edge to SPRINT (hold Shift).', at: [12, 6], cp: [2, 5, 0], tick: () => near(12, 6, 70) }),
       st({ obj: 'Crouch in the shadow', tip: 'CROUCH (C) is quiet and small. In the dark corner a crouched man is near invisible.', at: [11, 10], cp: [11, 6, PI / 2],

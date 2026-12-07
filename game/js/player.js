@@ -5,6 +5,25 @@
   const SC = .43; // sprite scale -> world
   const SPEED = { sprint: 265, run: 195, walk: 105, crouch: 92, prone: 44, cover: 118 };
   const MOVES = [{ k: 'f_melee', D: .3, hit: .45, reach: 27, dm: 1 }, { k: 'f_melee2', D: .28, hit: .38, reach: 25, dm: .9 }, { k: 'f_kick', D: .4, hit: .34, reach: 40, dm: 1.25, kick: 1 }];
+  // Check the actual body circle, including a shut door, over the complete animated path.
+  function pairPath(level, actor, x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, x = x0 + dx * k, y = y0 + dy * k, r = actor.r;
+      for (let ty = Math.floor((y-r)/T); ty <= Math.floor((y+r)/T); ty++)
+        for (let tx = Math.floor((x-r)/T); tx <= Math.floor((x+r)/T); tx++) {
+          const tile = level.P(tx, ty);
+          if (level.walkable(tx, ty, actor) && !(tile.door && !level.doorOpen(tx, ty)) && !(tile.plat && !actor.elev && !actor.vaulting)) continue;
+          const cx = HP.clamp(x, tx*T, (tx+1)*T), cy = HP.clamp(y, ty*T, (ty+1)*T);
+          if ((x-cx)**2 + (y-cy)**2 < r*r - .01) return (i-1)/n;
+        }
+    }
+    return 1;
+  }
+  function moveInPair(level, actor, x, y) {
+    const k = pairPath(level, actor, actor.x, actor.y, x, y);
+    actor.x += (x - actor.x) * k; actor.y += (y - actor.y) * k;
+  }
   class Player {
     constructor(s) {
       this.x = s.x; this.y = s.y; this.level = s.level; this.r = 13; this.hitR = 15; this.team = 0;
@@ -72,9 +91,9 @@
     }
     // ---------------- normal locomotion ----------------
     s_normal(dt, rdt, L) {
-      const an = this.an; let mx = I.move.x, my = I.move.y, mag = I.move.mag;
+      const an = this.an, x0 = this.x, y0 = this.y; let mx = I.move.x, my = I.move.y, mag = I.move.mag;
       // stance
-      if (I.pressed.stance) { if (this.sprinting && mag > .5) return this.startSlide(); this._stHold = 0; }
+      if (I.pressed.stance) { this._stProned = false; if (this.sprinting && mag > .5) return this.startSlide(); this._stHold = 0; }
       if (I.held.stance) { this._stHold = (this._stHold || 0) + rdt; if (this._stHold > .32 && this.stance !== 'prone' && !this._stProned) { this.setStance('prone'); this._stProned = true; } }
       if (I.released.stance) { if (!this._stProned) this.setStance(this.stance === 'stand' ? 'crouch' : 'stand'); this._stProned = false; }
       if (I.pressed.prone) this.setStance(this.stance === 'prone' ? 'crouch' : 'prone');
@@ -109,7 +128,7 @@
       if (this.cover) max = SPEED.cover; else if (this.stance === 'prone') max = SPEED.prone; else if (this.stance === 'crouch') max = SPEED.crouch * HP.M.crouchSpeed;
       else if (mag > .92 || I.held.sprint) { max = this.target && this.firing ? SPEED.run : SPEED.sprint; this.sprinting = max === SPEED.sprint; } else if (mag > .55) max = SPEED.run; else max = SPEED.walk;
       if (this.focusOn) max *= 3.2; // the Wraith is not slowed as much as the world
-      max *= HP.M.speed; if (this.drag) max = Math.min(max, 118); if (this.hostage) { max = Math.min(max, 92); this.sprinting = false; }
+      max *= HP.M.speed; if (this.drag) max = Math.min(max, 118 - Math.max(0, this.drag.r - 13) * 4); if (this.hostage) { max = Math.min(max, 92); this.sprinting = false; }
       const sp = mag > .05 ? max * (this.stance === 'stand' && !this.cover ? 1 : Math.min(1, mag * 1.4)) : 0;
       const l = Math.hypot(mx, my) || 1; const tvx = mx / l * sp, tvy = my / l * sp;
       const acc = Math.min(1, dt * (sp > 0 ? 11 : 15)); // slow in / slow out
@@ -120,13 +139,19 @@
       // dropping off a ledge: land with a squash
       const t2 = L.at(this.x, this.y); if (wasPlat && !(t2.plat || t2.steps)) { an.sq.x = .82; an.land = 1; F.dust(this.x, this.y, this.level, 5); HP.audio.play('step', this.x, this.y, .9); G.noise(this.x, this.y, this.level, 90, 'step', this); }
       // auto-vault when pushing into something vaultable
-      const cur = Math.hypot(this.vx, this.vy);
+      const dx = this.x - x0, dy = this.y - y0, distance = Math.hypot(dx, dy);
+      const cur = an.groundSpeed = dt > 0 ? distance / dt : 0;
       if (hit && mag > .7 && !this.cover && this.stance !== 'prone') { this.pushT += rdt; if (this.pushT > (this.sprinting ? .12 : .34)) { const v = this.findVault(Math.atan2(my, mx)); if (v) this.startVault(v); this.pushT = 0; } } else this.pushT = 0;
       // footsteps: sound + dust/splash + noise rings
       if (cur > 20) {
-        this.moveAng = Math.atan2(this.vy, this.vx); an.walk += cur * dt / 30;
-        const stepLen = this.stance === 'stand' ? Math.PI : Math.PI * 1.3;
-        if (an.walk > stepLen) { an.walk -= stepLen; an.stepSide *= -1; this.footstep(L, cur); }
+        this.moveAng = Math.atan2(dy, dx);
+        const stride = this.stance === 'prone' ? 42 : this.stance === 'crouch' ? 52 : cur > 175 ? 105 : 76;
+        const cycle = an.gait || 0;
+        an.gait = (cycle + distance / stride) % 1;
+        an.walk = (an.walk + distance / 30) % (Math.PI * 2);
+        if (Math.floor((cycle + distance / stride) * 2) !== Math.floor(cycle * 2)) {
+          an.stepSide *= -1; this.footstep(L, cur);
+        }
       }
       this.surf = L.at(this.x, this.y).floor || 'concrete'; this.noiseR = (this.cover || this.stance !== 'stand' ? (this.stance === 'crouch' && cur > 80 ? 30 : 0) : cur > 230 ? 200 : cur > 150 ? 140 : cur > 40 ? 62 : 0) * (HP.SURF[this.surf] || 1);
       this.aimAndFire(dt, rdt, L);
@@ -170,14 +195,18 @@
       // three-beat combo: pistol whip, left hook, push kick. press again inside the window to chain
       this.cmb = G.time - (this.cmbAt == null ? -9 : this.cmbAt) < .8 ? (this.cmb + 1) % 3 : 0; const mv = MOVES[this.cmb];
       this.state = 'melee'; this.st = 0; this.meleeBuf = false; this.leaveCover(); this.dropDrag(); this.victim = m ? m.e : null; this.ml = { x0: this.x, y0: this.y, hit: false, mv }; if (this.stance === 'prone') this.stance = 'crouch';
-      this.tdAng = m ? Math.atan2(m.e.y - this.y, m.e.x - this.x) : this.ang; HP.audio.play('whoosh', this.x, this.y, .6, 1 + this.cmb * .12); this.an.sq.x = 1.15; this.invuln = Math.max(this.invuln, .18);
+      this.tdAng = m ? Math.atan2(m.e.y - this.y, m.e.x - this.x) : this.ang;
+      if (m && HP.dist(this.x, this.y, m.e.x, m.e.y) <= mv.reach + m.e.r + this.r) {
+        this.ml.hit = true; this.strike(m.e);
+      }
+      HP.audio.play('whoosh', this.x, this.y, .6, 1 + this.cmb * .12); this.an.sq.x = 1.15; this.invuln = Math.max(this.invuln, .18);
     }
     s_melee(dt, rdt, L) {
       const mv = this.ml.mv, k = Math.min(1, this.st / mv.D), e = this.victim, a = this.tdAng; this.vx = this.vy = 0; this.ang = HP.turnTo(this.ang, a, dt * 26);
       if (e && !e.dead) {
-        if (k < mv.hit) { const m = HP.ease.outCubic(k / mv.hit); this.x = HP.lerp(this.ml.x0, e.x - Math.cos(a) * mv.reach, m); this.y = HP.lerp(this.ml.y0, e.y - Math.sin(a) * mv.reach, m); L.collide(this); }
+        if (k < mv.hit) { const m = HP.ease.outCubic(k / mv.hit); moveInPair(L, this, HP.lerp(this.ml.x0, e.x - Math.cos(a) * mv.reach, m), HP.lerp(this.ml.y0, e.y - Math.sin(a) * mv.reach, m)); }
         else if (!this.ml.hit) { this.ml.hit = true; this.strike(e); }
-      } else if (k < mv.hit) { this.x += Math.cos(a) * 130 * dt; this.y += Math.sin(a) * 130 * dt; L.collide(this); }
+      } else if (!this.ml.hit && k < mv.hit) { this.x += Math.cos(a) * 130 * dt; this.y += Math.sin(a) * 130 * dt; L.collide(this); }
       if (k >= 1) { this.state = 'normal'; this.cmbAt = G.time; if (this.meleeBuf && this.cmb < 2) { this.meleeBuf = false; this.meleeCd = 0; this.chain = e; this.doMelee(); } }
     }
     strike(e) {
@@ -261,8 +290,9 @@
       const w = this.w, twin = I.mode === 'twin';
       if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.cover && !this.cover.low && !this.cover.go ? this.coverPick(L) : this.pickTarget(L); this.lockT = .12; }
       let want = this.moveAng, turn = 9; this.firing = false; const tg = this.target;
-      if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 16; if (tg) want = Math.atan2(tg.y - this.y, tg.x - this.x); }
-      else if (I.mouse.used && twin) { const wp = HP.screenToWorld(I.mouse.x, I.mouse.y); want = Math.atan2(wp.y - this.y, wp.x - this.x); turn = 20; }
+      if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
+      else if (I.mouse.used && twin) { const wp = HP.screenToWorld(I.mouse.x, I.mouse.y); want = Math.atan2(wp.y - this.y, wp.x - this.x); turn = 20; this.manualHeading = want; }
+      else if (twin && this.manualHeading != null) want = this.manualHeading;
       else if (tg) { want = Math.atan2(tg.y - this.y, tg.x - this.x); turn = 14; }
       else if (this.cover) want = Math.atan2(-this.cover.ny, -this.cover.nx) + Math.PI; // back to wall
       if (this.shotLight) { want = Math.atan2(this.shotLight.y - this.y, this.shotLight.x - this.x); turn = 18; }
@@ -270,7 +300,7 @@
       // decide to fire
       let fire = false; const aimed = Math.abs(HP.angDiff(this.ang, want)) < .09;
       if (this.shotLight) { fire = aimed; }
-      else if (twin) fire = (I.aim.active || (I.mouse.used && I.held.fire));
+      else if (twin) fire = !!I.held.fire;
       else if (this.focusOn) fire = false;   // dead eye: you are choosing shots, not taking them
       else if (I.held.fire) fire = true;
       // in cover: FIRE held pops him up or out, and he only shoots once he is clear of it
@@ -341,16 +371,22 @@
     }
     s_roll(dt, rdt, L) {
       // tap rolls. keep the button down and the roll opens into a dive: longer, slower, time crawls, the gun stays up
-      if (I.held.roll && this.st >= .17 && this.st < .3) { this.state = 'dive'; this.st = 0; this.stance = 'stand'; this.diveSlow = this.focus >= 12; if (this.diveSlow) this.focus -= 12; this.an.sq.x = 1.25; this.an.spin = 0; HP.audio.play('whoosh', this.x, this.y, .7); if (this.diveSlow) HP.audio.play('focus', null, null, .5); F.text(this.x, this.y - 40, 'DIVE', '#8fd0ff', this.level); return; }
+      if (I.held.roll && this.st >= .17 && this.st < .3) { this.state = 'dive'; this.st = 0; this.stance = 'stand'; this.diveSlow = this.focus >= 12; if (this.diveSlow) this.focus -= 12;
+        const travel = .62 * (440 + 250) / 2 * (this.diveSlow ? 1.5 : 1);
+        const dx = Math.cos(this.rollDir) * travel, dy = Math.sin(this.rollDir) * travel;
+        const fraction = pairPath(L, this, this.x, this.y, this.x + dx, this.y + dy);
+        this.diveLand = { x: this.x + dx * fraction, y: this.y + dy * fraction };
+        this.an.sq.x = 1.25; this.an.spin = 0; HP.audio.play('whoosh', this.x, this.y, .7); if (this.diveSlow) HP.audio.play('focus', null, null, .5); F.text(this.x, this.y - 40, 'DIVE', '#8fd0ff', this.level); return; }
       const D = .44, k = this.st / D, sp = HP.lerp(430, 170, HP.ease.outQuad(Math.min(1, k)));
       this.vx = Math.cos(this.rollDir) * sp; this.vy = Math.sin(this.rollDir) * sp; this.x += this.vx * dt; this.y += this.vy * dt; L.collide(this);
       this.an.spin = k; this.z = Math.sin(Math.min(1, k) * Math.PI) * 5;
-      if (k >= 1) { this.state = 'normal'; this.z = 0; this.an.sq.x = .85; this.stance = this.stance === 'crouch' ? 'crouch' : 'stand'; this.ang = this.target ? this.ang : this.rollDir; }
+      if (k >= 1) { this.state = 'normal'; this.z = 0; this.an.sq.x = .85; this.stance = this.stance === 'crouch' ? 'crouch' : 'stand'; if (I.mode !== 'twin' && !this.target) this.ang = this.rollDir; }
     }
     s_dive(dt, rdt, L) {
       const D = .62, k = this.st / D; if (this.diveSlow) F.slowmo(.3, .08);
       const sp = HP.lerp(440, 250, k); this.vx = Math.cos(this.rollDir) * sp; this.vy = Math.sin(this.rollDir) * sp;
-      this.x += this.vx * dt * (this.diveSlow ? 1.5 : 1); this.y += this.vy * dt * (this.diveSlow ? 1.5 : 1); L.collide(this);
+      const distance = Math.min(sp * dt * (this.diveSlow ? 1.5 : 1), this.diveLand ? HP.dist(this.x, this.y, this.diveLand.x, this.diveLand.y) : Infinity);
+      moveInPair(L, this, this.x + Math.cos(this.rollDir) * distance, this.y + Math.sin(this.rollDir) * distance);
       this.z = Math.sin(Math.min(1, k) * Math.PI) * 22; this.invuln = Math.max(this.invuln, k < .7 ? .05 : 0);
       this.aimAndFire(dt * (this.diveSlow ? 2 : 1), rdt, L); if (this.diveSlow) this.fireCd -= dt; // faster trigger in the air
       if (k >= 1) { this.state = 'normal'; this.z = 0; this.stance = 'prone'; this.an.sq.x = .7; this.an.land = 1; F.dust(this.x, this.y, this.level, 8); F.addShake(3); HP.audio.play('bodyfall', this.x, this.y, .6); G.noise(this.x, this.y, this.level, 130, 'step', this); this.vx *= .3; this.vy *= .3; }
@@ -400,8 +436,8 @@
       // 0-.25 step over the parapet (anticipation), .25-1 controlled descent (slow out)
       const edgeX = a.x + Math.cos(a.dir) * 30, edgeY = a.y + Math.sin(a.dir) * 30;
       if (k < .25) { const e = HP.ease.inOut(k / .25); this.x = HP.lerp(this.rapFrom.x, edgeX, e); this.y = HP.lerp(this.rapFrom.y, edgeY, e); this.z = Math.sin(e * Math.PI) * 14; this.ang = HP.turnTo(this.ang, a.dir + Math.PI, dt * 12); }
-      else { const e = HP.ease.outCubic((k - .25) / .75); if (this.level !== 0) { this.level = 0; } this.x = HP.lerp(edgeX, a.land.x, e); this.y = HP.lerp(edgeY, a.land.y, e); this.fall = 1 - e; this.ang = a.dir + Math.PI; }
-      if (k >= 1) { this.fall = 0; this.vaulting = false; if (a.hang) { this.state = 'hang'; this.st = 0; } else { this.state = 'normal'; this.an.sq.x = .78; this.an.land = 1; F.dust(this.x, this.y, this.level, 6); HP.audio.play('bodyfall', this.x, this.y, .4); G.noise(this.x, this.y, 0, 60, 'step', this); } }
+      else { const e = HP.ease.outCubic((k - .25) / .75); if (this.level !== 0) { this.level = 0; } this.x = HP.lerp(edgeX, a.land.x, e); this.y = HP.lerp(edgeY, a.land.y, e); this.fall = 1 - e; this.ang = a.dir + Math.PI; this.z = 16 * Math.sin(e * Math.PI); }
+      if (k >= 1) { this.z = 0; this.fall = 0; this.vaulting = false; if (a.hang) { this.state = 'hang'; this.st = 0; } else { this.state = 'normal'; this.an.sq.x = .78; this.an.land = 1; F.dust(this.x, this.y, this.level, 6); HP.audio.play('bodyfall', this.x, this.y, .4); G.noise(this.x, this.y, 0, 60, 'step', this); } }
     }
     s_hang(dt, rdt, L) { // hanging outside the glass: can aim and fire through it
       this.vx = this.vy = 0; this.x = this.rap.land.x + Math.sin(this.st * 1.3) * 2; this.y = this.rap.land.y + Math.cos(this.st * .9) * 1.5; this.noiseR = 0;
@@ -451,10 +487,27 @@
     startTakedown(e, stealth, force) {
       this.state = 'takedown'; this.st = 0; this.victim = e; this.tdStealth = stealth; e.grabbed = true; e.vx = e.vy = 0; this.leaveCover(); this.dropDrag(); this.invuln = stealth ? .3 : 1.2; this.finCd = stealth ? .3 : 1.6;
       const L = G.levels[this.level], A0 = this.tdAng = Math.atan2(e.y - this.y, e.x - this.x), free = (x, y) => L.walkable(Math.floor(x / T), Math.floor(y / T)); this.stance = 'stand'; this.td = { x0: this.x, y0: this.y, hitDone: false }; this.tdN++;
+      this.td.bodyOffset = Math.max(0, e.r - 13);
       if (stealth) { // alternate the choke with the knee-stamp when he has room to fall forwards
         this.tdVar = force || (this.tdN % 2 === 0 && free(e.x + Math.cos(e.ang) * 44, e.y + Math.sin(e.ang) * 44) ? 'knee' : 'choke'); this.tdD = (this.tdVar === 'knee' ? .82 : .7) * HP.M.tdSpeed * (G.time - (this.lastTd || -99) < 7 ? HP.M.chainTd : 1); this.lastTd = G.time; HP.audio.play('takedown', this.x, this.y, .5); F.slowmo(.72, this.tdD + .15);
+        const offset = (this.tdVar === 'choke' ? 20 : 30) + this.td.bodyOffset;
+        this.td.contactAngle = e.ang;
+        for (const angle of [e.ang, e.ang + .45, e.ang - .45, e.ang + .85, e.ang - .85, A0]) {
+          if (pairPath(L, this, this.x, this.y, e.x - Math.cos(angle)*offset, e.y - Math.sin(angle)*offset) === 1) {
+            this.td.contactAngle = angle; break;
+          }
+        }
       } else {
-        const px = e.x - Math.cos(A0) * 26, py = e.y - Math.sin(A0) * 26; let dir = 0; for (const d of (this.tdN % 2 ? [1, -1] : [-1, 1])) if (!dir && free(px + Math.cos(A0 + d * 2.3) * 30, py + Math.sin(A0 + d * 2.3) * 30) && free(px + Math.cos(A0 + d * 1.2) * 30, py + Math.sin(A0 + d * 1.2) * 30)) dir = d;
+        const reach = 26 + this.td.bodyOffset, px = e.x - Math.cos(A0) * reach, py = e.y - Math.sin(A0) * reach; let dir = 0; for (const d of (this.tdN % 2 ? [1, -1] : [-1, 1])) {
+          if (dir || pairPath(L, this, this.x, this.y, px, py) < 1) continue;
+          let x = e.x, y = e.y, clear = true;
+          for (let i = 1; i <= 8; i++) {
+            const angle = A0 + d * 2.3 * i/8, nx = px + Math.cos(angle)*reach, ny = py + Math.sin(angle)*reach;
+            if (pairPath(L, e, x, y, nx, ny) < 1) { clear = false; break; }
+            x = nx; y = ny;
+          }
+          if (clear) dir = d;
+        }
         this.tdVar = dir && this.tdN % 2 === 0 && !e.def.frontArmor && !e.def.shield && free(px, py) ? 'throw' : 'shot'; this.tdD = this.tdVar === 'throw' ? .98 : .62; this.td.px = px; this.td.py = py; this.td.dir = dir; this.td.a0 = A0;
         HP.audio.play('punch', this.x, this.y, 1); F.slowmo(.3, this.tdD + .3); F.zoomPunch = .1;
       }
@@ -469,7 +522,7 @@
     }
     tdShot(e, pose) {
       const w = this.w, m = this.muzzlePos(), a = this.tdAng; F.stop(.07); F.kickCam(a, 7); F.addShake(5);
-      if (w.ammo > 0) { w.ammo--; F.muzzle(pose ? e.x : m.x, pose ? e.y : m.y, this.ang, this.level, w); HP.audio.play(w.snd, m.x, m.y, 1); G.noise(m.x, m.y, this.level, w.noise * .8, 'shot', this); this.an.recoil.v -= 140; } else HP.audio.play('punch', e.x, e.y, 1);
+      if (w.ammo > 0) { w.ammo--; G.stats.shots++; F.muzzle(pose ? e.x : m.x, pose ? e.y : m.y, this.ang, this.level, w); HP.audio.play(w.snd, m.x, m.y, 1); G.noise(m.x, m.y, this.level, w.noise * .8, 'shot', this); this.an.recoil.v -= 140; } else HP.audio.play('punch', e.x, e.y, 1);
       F.blood(e.x, e.y, a, this.level, 3); F.addShake(9); F.flash = .2; F.kickCam(a, 8);
       e.kill({ ang: a, finisher: true, force: pose ? 0 : 420, pose }); if (pose) { e.vx = e.vy = 0; e.spinV = 0; }
       w.reserve += w.mag; F.text(this.x, this.y - 46, 'TOOK HIS MAG', '#cfd8e2', this.level);
@@ -478,7 +531,8 @@
     s_takedown(dt, rdt, L) {
       const e = this.victim, v = this.tdVar, k = Math.min(1, this.st / this.tdD), td = this.td; this.vx = this.vy = 0;
       if (v === 'choke' || v === 'knee') { // behind him: choke him out, or stamp the knee, haul him down and hammer the neck
-        const off = v === 'choke' ? 20 : 30, bx = e.x - Math.cos(e.ang) * off, by = e.y - Math.sin(e.ang) * off, m = HP.ease.outCubic(Math.min(1, k / .22)); this.x = HP.lerp(td.x0, bx, m); this.y = HP.lerp(td.y0, by, m); this.ang = HP.turnTo(this.ang, e.ang, dt * 16);
+        e.ang = e.aim = HP.turnTo(e.ang, td.contactAngle, dt*12);
+        const off = (v === 'choke' ? 20 : 30) + td.bodyOffset, bx = e.x - Math.cos(e.ang) * off, by = e.y - Math.sin(e.ang) * off, m = HP.ease.outCubic(Math.min(1, k / .22)); moveInPair(L, this, HP.lerp(td.x0, bx, m), HP.lerp(td.y0, by, m)); this.ang = HP.turnTo(this.ang, e.ang, dt * 16);
         if (v === 'choke') { e.shakeX = Math.sin(this.st * 60) * 2 * (1 - k); if (k > .2 && !td.a) { td.a = 1; e.sq = .84; this.an.sq.x = .9; F.addShake(2); } if (k > .86 && !td.b) { td.b = 1; F.stop(.04); F.dust(e.x, e.y, this.level, 3); F.addShake(3); } }
         else {
           if (k > .1 && !td.a) { td.a = 1; HP.audio.play('punch', e.x, e.y, .45, 1.35); F.addShake(3); e.sq = .8; e.an.hurt = .1; F.hitFx(e.x, e.y, e.ang, this.level, .7); }
@@ -487,8 +541,8 @@
         if (k >= 1) { e.shakeX = 0; e.kill({ silent: true, ang: e.ang + Math.PI, takedown: true, pose: v === 'choke' ? ['f_choked', 5] : ['f_kneel', 5] }); G.stats.takedowns++; this.focus = Math.min(100, this.focus + 25); this.state = 'normal'; F.text(e.x, e.y - 34, 'TAKEDOWN', '#9fe8b0', this.level); HP.addXP(40, 'Silent takedown'); }
       } else if (v === 'throw') { // step in, turn the hip through, put him on his back, one round into the floor
         const A = this.tdAng = td.a0 + td.dir * 2.3 * HP.ease.inOut(HP.clamp((k - .22) / .32, 0, 1));
-        if (k < .2) { const m = HP.ease.outBack(k / .2); this.x = HP.lerp(td.x0, td.px, m); this.y = HP.lerp(td.y0, td.py, m); }
-        else { this.x = td.px; this.y = td.py; e.x = td.px + Math.cos(A) * 28; e.y = td.py + Math.sin(A) * 28; e.ang = e.aim = A + Math.PI; }
+        if (k < .2) { const m = HP.ease.outBack(k / .2); moveInPair(L, this, HP.lerp(td.x0, td.px, m), HP.lerp(td.y0, td.py, m)); }
+        else { moveInPair(L, this, td.px, td.py); moveInPair(L, e, this.x + Math.cos(A) * (26 + td.bodyOffset), this.y + Math.sin(A) * (26 + td.bodyOffset)); e.ang = e.aim = A + Math.PI; }
         this.ang = HP.turnTo(this.ang, A, dt * 30);
         if (k > .2 && !td.a) { td.a = 1; HP.audio.play('whoosh', this.x, this.y, .8, .8); this.an.sq.x = .85; }
         if (k > .54 && !td.b) { td.b = 1; HP.audio.play('punch', e.x, e.y, 1, .7); F.addShake(10); F.stop(.09); e.an.hurt = .14; F.hitFx(e.x, e.y, A + Math.PI / 2, this.level, 1.5); F.ring(e.x, e.y, 54, '255,255,255', this.level, .28); F.dust(e.x, e.y, this.level, 6); G.noise(e.x, e.y, this.level, 170, 'body', this); }
@@ -496,8 +550,8 @@
         if (k >= 1) this.state = 'normal';
       } else { // gun-fu: strike (anticipation), shove, point-blank shot
         this.ang = HP.turnTo(this.ang, this.tdAng, dt * 20);
-        if (k < .28) { const m = HP.ease.outBack(k / .28); this.x = HP.lerp(td.x0, e.x - Math.cos(this.tdAng) * 22, m); this.y = HP.lerp(td.y0, e.y - Math.sin(this.tdAng) * 22, m); }
-        if (k > .28 && !td.hitDone) { td.hitDone = true; HP.audio.play('punch', e.x, e.y, 1); F.addShake(7); F.stop(.07); e.sq = .6; e.x += Math.cos(this.tdAng) * 14; e.y += Math.sin(this.tdAng) * 14; e.spin = 1; F.ring(e.x, e.y, 46, '255,255,255', this.level, .25); }
+        if (k < .28) { const m = HP.ease.outBack(k / .28); moveInPair(L, this, HP.lerp(td.x0, e.x - Math.cos(this.tdAng) * (22 + td.bodyOffset), m), HP.lerp(td.y0, e.y - Math.sin(this.tdAng) * (22 + td.bodyOffset), m)); }
+        if (k > .28 && !td.hitDone) { td.hitDone = true; HP.audio.play('punch', e.x, e.y, 1); F.addShake(7); F.stop(.07); e.sq = .6; moveInPair(L, e, e.x + Math.cos(this.tdAng) * 14, e.y + Math.sin(this.tdAng) * 14); e.spin = 1; F.ring(e.x, e.y, 46, '255,255,255', this.level, .25); }
         if (k > .7 && !td.shot) { td.shot = true; this.tdShot(e, null); }
         if (k >= 1) this.state = 'normal';
       }
@@ -557,9 +611,33 @@
     updateDrag(dt, L) {
       const e = this.drag; if (!e) return; if (this.state !== 'normal' || this.firing || this.level !== e.level) return this.dropDrag();
       const a = Math.atan2(this.y - e.y, this.x - e.x), d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) return this.dropDrag();
-      if (d > 26) { e.x += Math.cos(a) * (d - 26) * Math.min(1, dt * 14); e.y += Math.sin(a) * (d - 26) * Math.min(1, dt * 14); L.collide(e); e.deadAng = HP.turnTo(e.deadAng, a, dt * 5); const b = G.bodies.find(q => q.e === e); if (b) { b.x = e.x; b.y = e.y; } if (Math.random() < dt * 9 && !e.noBlood) HP.decal(this.level, c => { c.fillStyle = 'rgba(70,3,8,.12)'; c.fillRect(e.x - 2, e.y - 2, 4, 4); }); }
+      const grip = 25 + Math.max(0, e.r - 13);
+      if (d > grip) { const pull = (d - grip) * Math.min(1, dt * 14);
+        moveInPair(L, e, e.x + Math.cos(a) * pull, e.y + Math.sin(a) * pull);
+        e.deadAng = HP.turnTo(e.deadAng, a, dt * 5);
+        if (e.pose) e.tdFace = HP.turnTo(e.tdFace, a, dt * 5); const b = G.bodies.find(q => q.e === e); if (b) { b.x = e.x; b.y = e.y; } if (Math.random() < dt * 9 && !e.noBlood) HP.decal(this.level, c => { c.fillStyle = 'rgba(70,3,8,.12)'; c.fillRect(e.x - 2, e.y - 2, 4, 4); }); }
     }
     // ---------------- context action ----------------
+    // A modest bias keeps the displayed object selected through small thumb movements.
+    actScore(point, target, previous) {
+      const d = HP.dist(this.x, this.y, point.x, point.y);
+      const angle = Math.atan2(point.y - this.y, point.x - this.x);
+      return d + 12 * Math.abs(HP.angDiff(this.ang, angle)) - (target === previous ? 12 : 0);
+    }
+    bodyAction(kind, range) {
+      let best = Infinity, chosen = null;
+      for (const b of G.bodies) {
+        const e = b.e;
+        if (!e || e.level !== this.level || e.type === 'dog') continue;
+        const searchable = e.loot && !e.looted;
+        if (kind === 'loot' ? !searchable : searchable && this.stance !== 'crouch') continue;
+        const previous = this.ctx?.kind === kind ? this.ctx.e : null;
+        if (HP.dist(this.x, this.y, e.x, e.y) >= range + (previous === e ? 4 : 0)) continue;
+        const score = this.actScore(e, e, previous);
+        if (score < best) { chosen = e; best = score; }
+      }
+      return chosen && {kind, label: kind === 'loot' ? 'SEARCH' : 'DRAG', e: chosen};
+    }
     context() {
       const L = G.levels[this.level]; let c = null; this.ctxEnemy = null;
       if (this.state === 'hang') c = { label: 'BREACH', kind: 'breach' };
@@ -567,15 +645,28 @@
       else {
         if (!c) { const o = G.objective(); if (o && o.kind === 'pickup' && o.level === this.level && HP.dist(this.x, this.y, o.x, o.y) < 60) { const D = G.dir; if (o.lock && D && !D.unlocked[o.id]) c = this.keycard ? { label: 'UNLOCK', kind: 'unlock', o } : { label: D.hack ? 'HACKING' : 'HACK', kind: 'hack', o }; else c = { label: o.verb || 'GRAB', kind: 'grab', o }; } }
         if (!c && G.power.gen && !G.power.gen.dead && G.power.gen.level === this.level && HP.dist(this.x, this.y, G.power.gen.x, G.power.gen.y) < 62) c = { label: 'SABOTAGE', kind: 'gen' };
-        if (!c) for (const pn of G.panels) if (!pn.dead && pn.level === this.level && HP.dist(this.x, this.y, pn.x, pn.y) < 60) { c = { label: 'CUT ALARM', kind: 'panel', pn }; break; }
+        if (!c) {
+          let best = Infinity;
+          for (const pn of G.panels) if (!pn.dead && pn.level === this.level && HP.dist(this.x, this.y, pn.x, pn.y) < 60 + (this.ctx?.pn === pn ? 4 : 0)) {
+            const score = this.actScore(pn, pn, this.ctx?.pn);
+            if (score < best) { best = score; c = { label: 'CUT ALARM', kind: 'panel', pn }; }
+          }
+        }
         if (!c && G.secPower()) for (const cm of G.cams) if (!cm.dead && cm.loop <= 0 && cm.level === this.level && !cm.sees && HP.dist(this.x, this.y, cm.x, cm.y) < 64) { c = { label: 'LOOP CAM', kind: 'cam', cm }; break; }
         if (!c) for (const b of G.power.boxes) if (b.level === this.level && G.power.on && HP.dist(this.x, this.y, b.sx, b.sy) < 58) { c = { label: 'CUT POWER', kind: 'power', b }; break; }
         if (!c) for (const a of G.anchors) {
           if (this.level === 1 && HP.dist(this.x, this.y, a.x, a.y) < 78) { c = { label: 'RAPPEL', kind: 'rappel', a }; break; }
           if (this.level === 0 && a.used && !a.hang && HP.dist(this.x, this.y, a.land.x, a.land.y) < 50) { c = { label: 'CLIMB', kind: 'climb', a }; break; }
         }
-        if (!c) for (const k of G.mission.links) { for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) if (from.level === this.level && HP.dist(this.x, this.y, from.x, from.y) < 60) c = { label: k.passage ? k.name : to.level > this.level ? 'STAIRS UP' : 'STAIRS DOWN', kind: 'stairs', to }; }
-        if (!c && this.stance !== 'crouch') for (const b of G.bodies) if (b.e && !b.e.looted && b.e.loot && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 50) { c = { label: 'SEARCH', kind: 'loot', e: b.e }; break; }
+        if (!c) {
+          let best = Infinity;
+          for (const k of G.mission.links) for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) {
+            if (from.level !== this.level || HP.dist(this.x, this.y, from.x, from.y) >= 60 + (this.ctx?.to === to ? 4 : 0)) continue;
+            const score = this.actScore(from, to, this.ctx?.to);
+            if (score < best) { best = score; c = { label: k.passage ? k.name : to.level > this.level ? 'STAIRS UP' : 'STAIRS DOWN', kind: 'stairs', to }; }
+          }
+        }
+        if (!c && this.stance !== 'crouch') c = this.bodyAction('loot', 50);
         if (this.hostage) c = { label: this.hostage.talked ? 'RELEASE' : 'INTERROGATE', kind: 'hostage' };
         else if (!c && this.grabE && !this.grabE.gdSurr && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
         else if (this.drag) c = { label: HP.dropLabel ? HP.dropLabel(this) : 'DROP', kind: 'drop' };
@@ -584,7 +675,7 @@
             c = { label: 'INTERROGATE', kind: 'question', e }; break;
           }
         }
-        if (!c && this.stance !== 'prone') for (const b of G.bodies) if (b.e && (b.e.looted || !b.e.loot || this.stance === 'crouch') && b.e.type !== 'dog' && b.e.level === this.level && HP.dist(this.x, this.y, b.e.x, b.e.y) < 46) { c = { label: 'DRAG', kind: 'drag', e: b.e }; break; }
+        if (!c && this.stance !== 'prone') c = this.bodyAction('drag', 46);
         if (!c) for (const p of G.pickups) if (p.kind === 'weapon' && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 44) { const sm = this.weapons.some(x => x && p.data && x.id === p.data.id); c = { label: sm ? 'TAKE AMMO' : this.weapons[1] ? 'SWAP GUN' : 'TAKE GUN', kind: 'take', p }; break; }
         if (!c && G.power.on) {
           const sw = G.roomSwitches?.find(q => q.level === this.level && HP.dist(q.x, q.y, this.x, this.y) < 42 && q.lamps.some(l => !l.broken));
@@ -595,7 +686,7 @@
       this.ctx = c;
       // melee target: nearest man in reach, roughly in front
       let be = null, bs = 1e9, bdist = 0; this.meleeCtx = null;
-      if (this.state === 'normal') for (const e of G.enemies) { if (e.type === 'dog' || e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22; if (sc < bs) { bs = sc; be = e; bdist = d; } }
+      if (this.state === 'normal') for (const e of G.enemies) { if (e.type === 'dog' || e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22 - (this.victim === e ? 5 : 0); if (sc < bs) { bs = sc; be = e; bdist = d; } }
       if (be) {
         const calm = be.state === 'idle' || be.state === 'patrol' || be.state === 'return'; const behind = Math.cos(HP.angDiff(be.ang, Math.atan2(be.y - this.y, be.x - this.x))) > (calm ? -.05 : .35);
         if (behind && bdist < 60 && be.def.takedown !== false && be.stag <= 0) { this.meleeCtx = { kind: 'takedown', e: be, label: 'TAKEDOWN' }; this.grabE = be; this.grabAt = G.time; }
@@ -677,11 +768,15 @@
     // RIG: shadow -> legs -> coat (follow-through) -> torso (recoil, breath) ; pose sprites for crouch/prone/roll
     draw(c) {
       const A = HP.anim, an = this.an, st = this.state, CH = 'hero', wk = this.w.up, tm = G.time, a = this.ang;
-      let x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02 - this.z * .7; const sp = Math.hypot(this.vx, this.vy);
+      let x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02 - this.z * .7; const sp = st === 'normal' ? (an.groundSpeed || 0) : Math.hypot(this.vx, this.vy);
       // cast shadow matches the pose and slides away from the body while airborne
       const so = this.shOff || [5, 7]; const sh = [so[0] + this.z * .3, so[1] + this.z * .9, this.noSh ? 0 : .42 * (1 - Math.min(.5, this.z * .012))];
       const o = { sq: an.sq.x, flash: an.hurt > 0 ? .3 + Math.sin(an.hurt * 60) * .22 : 0 };
-      const put = (k, f, ang, px, py) => { if (!A.get(CH, k)) k = k.replace(wk, 'pistol'); A.draw(c, CH, k, f, ang, px, py, { shadow: sh, shadowOnly: true }); return () => A.draw(c, CH, k, f, ang, px, py, o); };
+      const put = (k, f, ang, px, py) => { if (!A.get(CH, k)) k = k.replace(wk, 'pistol');
+        const layer = k.startsWith('l_') ? 'legsFacing' : 'bodyFacing';
+        const facing = an[layer] = A.facing(ang, an[layer]);
+        A.draw(c, CH, k, f, ang, px, py, { facing, shadow: sh, shadowOnly: true });
+        return () => A.draw(c, CH, k, f, ang, px, py, {...o, facing}); };
       let full = null, f = 0, fa = a;
       if (st === 'dead') { full = 'f_death'; f = A.frame(CH, full, tm - (this.deadAt == null ? (this.deadAt = tm) : this.deadAt)); fa = (this.deadAng || 0) + Math.PI; o.sq = 1; }
       else if (st === 'roll') { full = 'f_roll'; f = Math.min(5, Math.floor(an.spin * 6)); fa = this.rollDir; }
@@ -695,9 +790,18 @@
       else if (st === 'climb') { full = 'f_climb'; f = A.frame(CH, full, this.st); }
       else if (st === 'takedown') { const q = this.tdFrame(); full = q[0]; f = q[1]; }
       else if (st === 'melee') { const mv = this.ml.mv; full = mv.k; f = Math.min(4, Math.floor(this.st / mv.D * 10) / 2); }
-      else if (this.stance === 'prone') { const fired = tm - (an.fireAt == null ? -9 : an.fireAt); full = 'f_' + wk + (sp > 12 ? '_crawl' : fired < .1 ? '_pfire' : '_prone'); f = sp > 12 ? Math.floor(((((an.walk * 30 / 40) % 1) + 1) % 1) * 6) : fired < .1 ? Math.floor(fired * 20) : 0; }
-      if (st === 'hang' || st === 'rappel' || st === 'climb') { const r = this.rap; c.save(); c.strokeStyle = '#101219'; c.lineWidth = 5; c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(x, y); c.stroke();
-        c.strokeStyle = '#a69a80'; c.lineWidth = 2.6; c.stroke(); c.setLineDash([2, 5]); c.lineDashOffset = st === 'climb' ? -this.st * 12 : 0; c.strokeStyle = '#e0d1b0'; c.lineWidth = 1.4; c.stroke(); c.restore(); }
+      else if (this.stance === 'prone') { const fired = tm - (an.fireAt == null ? -9 : an.fireAt); full = 'f_' + wk + (sp > 12 ? '_crawl' : fired < .1 ? '_pfire' : '_prone'); f = sp > 12 ? Math.floor((an.gait || 0) * 6) : fired < .1 ? Math.floor(fired * 20) : 0; }
+      if (st === 'hang' || st === 'rappel' || st === 'climb') { const r = this.rap; c.save(); c.strokeStyle = '#101219'; c.lineWidth = 5; c.beginPath(); c.moveTo(r.x, r.y);
+        const gripX = x + Math.cos(this.ang + .8)*8, gripY = y + Math.sin(this.ang + .8)*8;
+        const sway = Math.sin(this.st * 8) * (st === 'hang' ? 1.8 : 3);
+        c.quadraticCurveTo((r.x + gripX)/2 - Math.sin(r.dir)*sway, (r.y + gripY)/2 + Math.cos(r.dir)*sway, gripX, gripY); c.stroke();
+        c.strokeStyle = '#a69a80'; c.lineWidth = 2.6; c.stroke(); c.setLineDash([2, 5]); c.lineDashOffset = st === 'climb' ? -this.st * 12 : st === 'rappel' ? this.st * 12 : 0; c.strokeStyle = '#e0d1b0'; c.lineWidth = 1.4; c.stroke(); c.restore(); }
+      if (st === 'dive' && this.st < .60 && this.diveLand) {
+        const land = this.diveLand, fade = Math.min(1, this.st * 10, (.62 - this.st) * 9);
+        c.save(); c.translate(land.x, land.y); c.rotate(this.rollDir);
+        c.strokeStyle = 'rgba(218,202,173,' + (.5*fade) + ')'; c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(-6,-6); c.lineTo(0,-6); c.lineTo(4,0); c.lineTo(0,6); c.lineTo(-6,6); c.stroke(); c.restore();
+      }
       if (full) { put(full, f, fa, x, y)(); return; }
       const crouch = this.stance === 'crouch' && !(this.cover && this.cover.low && an.pop > .5), moving = sp > 14;
       // pop out of cover when firing
@@ -705,13 +809,20 @@
       // legs follow the travel direction (walk cycle is distance-driven so feet do not slide); torso follows the aim
       const run = !crouch && sp > 175 && !!A.get(CH, 'l_run');
       let lk = crouch ? (moving ? 'l_cwalk' : 'l_cstand') : (moving ? (run ? 'l_run' : 'l_walk') : 'l_stand'), la = a, lf = 0;
-      if (moving) { const L = A.legs(a, this.moveAng, an.walk * 30 / (crouch ? 25 : run ? 56 : 33), 8); la = L.ang; lf = L.f; }
+      if (moving) { const L = A.legs(a, this.moveAng, an.gait || 0, 8); la = L.ang; lf = L.f; }
       const pre = (crouch ? 'uc_' : 'u_') + wk + '_', fired = tm - (an.fireAt == null ? -9 : an.fireAt); let uk, uf;
       if (this.reloadT > 0) { uk = 'reload'; uf = Math.floor((1 - this.reloadT / this.w.reload) * 4); }
       else if (fired < .125) { uk = 'fire'; uf = Math.floor(fired * 24); }
       else if (this.target || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
       else if (run && this.sprinting) { uk = 'run'; uf = (lf >> 1) % 4; }
       else { uk = 'low'; uf = A.frame(CH, pre + 'low', tm); }
+      if (this.drag) {
+        const grip = Math.atan2(this.drag.y - this.y, this.drag.x - this.x);
+        const legs = A.legs(grip, this.moveAng, an.gait || 0, 8);
+        const lower = put(lk, moving ? legs.f : 0, moving ? legs.ang : grip, x, y);
+        const upper = put('u_hold', 0, grip, x + Math.cos(grip)*3, y + Math.sin(grip)*3);
+        lower(); upper(); return;
+      }
       if (this.hostage) { const d1 = put(lk, lf, la, x, y), d2 = put('u_hold', fired < .125 ? 1 : 0, a, x, y); d1(); d2(); return; }
       const rc = an.recoil.x * .05, bx = x + Math.cos(a) * rc, by = y + Math.sin(a) * rc;
       const d1 = put(lk, lf, la, x, y), d2 = put(pre + uk, uf, a, bx, by); d1(); d2();

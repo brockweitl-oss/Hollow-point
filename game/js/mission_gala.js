@@ -99,6 +99,9 @@
     [9.6, 34.6, -PI / 2], [11, 35.5, PI], [14.4, 33.2, .4], [8.6, 35.4, -PI / 2],
     [27, 34.6, 0], [28.4, 34.8, PI], [33.5, 33.6, -PI / 2], [46.5, 32.6, -PI / 2], [49, 34.6, -.6]]) civ(x, y, f);
 
+  // The porter and two bidders use the same collision, panic and witness rules as other guests.
+  civs.push([0, 20.5 * T, 34.5 * T, 'porter', 0],
+    [0, 28.5 * T, 33.5 * T, 'bidder', -PI / 2], [0, 31.5 * T, 33.5 * T, 'bidder', -PI / 2]);
   const publicRooms = [[19, 14, 40, 29], [7, 14, 18, 29], [41, 20, 52, 29], [24, 30, 35, 37], [18, 30, 23, 36], [7, 30, 16, 36], [36, 31, 41, 36], [43, 30, 52, 36], [1, 38, 58, 42]];
   const porterRooms = publicRooms.concat([[7, 11, 52, 13], [24, 4, 33, 10], [41, 14, 52, 19]]);
   const M = HP.missions.gala = {
@@ -321,6 +324,41 @@
       { n: 'roof', room: 'the east roof', level: 1, ...c(53, 29), face: 0, dwell: 26, ledge: 0, fix: 1 },
     ], safe: { n: 'safe', room: 'the security office', level: 0, ...c(50.4, 5.6), face: PI, dwell: 1e9 } },
   };
+  // The floor follows Corvin's actual appointment. A page or an alarm can cut a lot short.
+  const AUCTION = {
+    bids: { title: 'BIDDING OPEN', porter: [23, 15], guests: [[28, 23], [31, 23]], line: 'Bidders to the aisle. The director takes the rostrum.' },
+    hammer: { title: 'FINAL CALL', porter: [26, 8], guests: [[28, 20], [31, 21]], line: 'Last bid. The porter is taking the catalogue to restoration.' },
+    recess: { title: 'VIEWING BREAK', porter: [28, 8], guests: [[26, 32], [33, 33]], line: 'Viewing break. The director inspects the next lot in restoration.' },
+    private: { title: 'PRIVATE VIEWING', porter: [45, 17], guests: [[19, 23], [39, 25]], line: 'Private viewing upstairs. Receiving is preparing the next case.' },
+    closed: { title: 'AUCTION SUSPENDED', guests: [[27, 35], [32, 35]], line: 'The auction is suspended. Please leave the aisle.' }
+  };
+  const program = c(30, 31);
+  const aislePost = { level: 0, ...c(36, 16), face: PI };
+  function auctionFloor(S, director) {
+    const gs = director?.gs;
+    let phase = 'closed';
+    if (director && !director.dead && !S.lock && !gs.spooked && !G.panicAt) {
+      switch ((gs.lure || SCHED.corvin.stops[gs.i]).n) {
+        case 'podium': phase = gs.phase === 'dwell' && gs.t >= 32 ? 'hammer' : 'bids'; break;
+        case 'workshop': phase = 'recess'; break;
+        default: phase = 'private';
+      }
+    }
+    if (phase === S.phase) return;
+    S.phase = phase;
+    const cue = AUCTION[phase];
+    const send = (v, tile, face) => {
+      if (!tile) return;
+      const point = c(...tile);
+      G.sendCivilian(v, point.x, point.y, face);
+    };
+    send(S.porter, cue.porter || [20, 34], phase === 'private' ? PI : -PI / 2);
+    S.bidders.forEach((v, i) => send(v, cue.guests[i], -PI / 2));
+    const p = G.player;
+    if (p.level === 0 && dist(program.x, program.y, p.x, p.y) < 12 * T && !G.panicAt) {
+      U.addFeed('AUCTION  ' + cue.line, AMB);
+    }
+  }
   // ---- things you can put a hand on. rigs wait for the man to reach the matching stop ----
   const ITEMS = [
     { id: 'solvent', level: 0, x: 32.9 * T, y: 5.3 * T, label: 'TAKE SOLVENT', name: 'SOLVENT', hint: 'a bottle of restoration solvent on the shelf. It would go in a drink', done: 'SOLVENT TAKEN  two doses. A decanter upstairs, a thermos in security' },
@@ -353,6 +391,8 @@
   const st0 = G.start; G.start = (m) => {
     st0(m); G.gala = null; if (m.id !== 'gala') return;
     const S = G.gala = { t: 0, lock: false, solvent: 0, armed: {}, used: {}, hinted: {}, acc: {}, falls: [], gos: GOSSIP.map(q => ({ q, s: 0, t: 0 })), who: {}, told: {}, exits: 0 };
+    S.porter = G.civs.find(v => v.mode === 'porter');
+    S.bidders = G.civs.filter(v => v.mode === 'bidder');
     // the names: their own sprite for the director, no idle habits, a one-point patrol the schedule keeps moving
     for (const e of G.enemies) {
       if (e.tag !== 'corvin' && e.tag !== 'hale' && e.name !== 'CORVIN\'S MAN') continue; e.gh = null; e.galaT = true; e.flash = e.torch = false;
@@ -366,6 +406,36 @@
       G.s2.radios = RADIOS.map(([lv, tx, ty], i) => ({ level: lv, x: (tx + .5) * T, y: (ty + .5) * T - 15, ex: (tx + .5) * T, ey: (ty + .5) * T + 2, on: false, t: 0, pulse: 0, cd: 0, resp: [], ph: i * 1.7 }));
     }
     U.addFeed('GUEST  walk, gun quiet, and the floor is yours. STAFF ONLY doors are not', '#7fd0a0');
+  };
+
+  M.saveState = () => {
+    const S = G.gala;
+    const schedules = {};
+    for (const [id, actor] of Object.entries(S.who)) {
+      const {i, phase, t, goT, lure, spooked, tell, freed} = actor.gs;
+      schedules[id] = {i, phase, t, goT, lure, spooked, tell, freed};
+    }
+    return structuredClone({ schedules, lock: S.lock, solvent: S.solvent, armed: S.armed, acc: S.acc,
+      used: S.used, hinted: S.hinted, told: S.told, t: S.t, pageCd: S.pageCd });
+  };
+  M.restoreState = saved => {
+    const S = G.gala;
+    const {schedules, ...room} = structuredClone(saved);
+    Object.assign(S, room);
+    for (const [id, gs] of Object.entries(schedules)) {
+      const e = S.who[id];
+      if (!e || e.dead) continue;
+      const plan = SCHED[id];
+      if (plan) {
+        gs.stop = S.lock || gs.spooked ? plan.safe : (gs.lure || plan.stops[gs.i]);
+        if (e.level !== gs.stop.level || dist(e.x, e.y, gs.stop.x, gs.stop.y) > 60) gs.phase = 'go';
+      }
+      Object.assign(e.gs, gs);
+    }
+    // Allow the cast to choose paths from their restored positions.
+    S.phase = null;
+    S.porter = G.civs.find(v => v.mode === 'porter');
+    S.bidders = G.civs.filter(v => v.mode === 'bidder');
   };
 
   // ---- accidents ----
@@ -478,7 +548,7 @@
   function drive(e, list, dt, follow) {
     const S = G.gala, s = e.gs; if (e.dead) return;
     let stop;
-    if (follow) { const m = follow.gs; stop = follow.dead ? null : (m.stop && m.stop.bg) || null; if (!stop) return; }
+    if (follow) { const m = follow.gs; stop = follow.dead ? null : (m.stop?.n === 'podium' && m.phase === 'dwell' && m.t >= 32 ? aislePost : m.stop?.bg) || null; if (!stop) return; }
     else stop = S.lock || s.spooked ? list.safe : (s.lure || list.stops[s.i]);
     if (s.stop !== stop) { s.stop = stop; s.phase = 'go'; s.goT = 0; s.t = 0; }
     const there = stop.level === e.level, ends = there ? null : linkEnd(list.via, e.level), wp = there ? stop : ends[0];
@@ -526,6 +596,7 @@
     // lockdown on the first alarm
     if (!S.lock && G.stats.alarms >= 1) { S.lock = true; U.addFeed('LOCKDOWN  both names are being walked to the security office. One more alarm and they are gone', '#ff9040'); }
     if (cv) drive(cv, SCHED.corvin, dt); if (hl) drive(hl, SCHED.hale, dt); if (man && cv) { if (cv.dead) { if (!man.gs.freed) { man.gs.freed = 1; man.patrol = null; man.home = { x: man.x, y: man.y, ang: man.ang }; if (calm(man)) man.setState('idle'); } } else drive(man, SCHED.corvin, dt, cv); }
+    auctionFloor(S, cv);
     // objective markers follow the men
     for (const [k, e] of [['corvin', cv], ['hale', hl]]) if (e && !e.dead) { const o = G.obj[k].def; o.x = e.x; o.y = e.y; o.level = e.level; }
     // Hale at the breaker with his feet in the water
@@ -536,6 +607,10 @@
       if (k >= 1) { e.gdStash = true; e.loot = null; if (b) { b.e0 = e; b.e = null; } S.falls.splice(i, 1); } }
     // discoverability: a feed line the first time you come near a thing you can use, and when a name changes room
     S.hT = (S.hT || 0) - dt; if (S.hT <= 0) { S.hT = .4;
+      if (!S.told.program && p.level === 0 && dist(p.x, p.y, program.x, program.y) < 110 && G.levels[0].los(p.x, p.y, program.x, program.y)) {
+        S.told.program = true;
+        U.addFeed('PROGRAM  Final call sends the porter to restoration. Private viewing moves the director to his upstairs office, then the terrace.', AMB);
+      }
       for (const it of ITEMS) if (!S.hinted[it.id] && it.level === p.level && dist(p.x, p.y, it.x, it.y) < 250 && G.levels[p.level].los(p.x, p.y, it.x, it.y)) { S.hinted[it.id] = 1; U.addFeed('OPPORTUNITY  ' + it.hint, AMB); break; }
       for (const [k, e] of [['corvin', cv], ['hale', hl]]) { if (!e || e.dead || !e.gs.stop) continue; const key = k + ':' + e.gs.stop.n + ':' + e.gs.phase; if (S.told[k] !== key) { S.told[k] = key; if (e.gs.phase === 'go' && S.t > 3 && !S.lock && !e.gs.spooked) U.addFeed((k === 'hale' ? 'HALE' : 'CORVIN') + ' is moving to ' + e.gs.stop.room, '#c9d2dc'); } }
       if (!S.told.ledge) for (const e of [cv, hl]) if (e && !e.dead && e.level === p.level && e.gs.phase === 'dwell' && e.gs.stop && e.gs.stop.ledge != null && dist(p.x, p.y, e.x, e.y) < 330) { S.told.ledge = 1; U.addFeed('OPPORTUNITY  he is standing at the open ledge with his back to the roof. Get behind him', AMB); }
@@ -563,9 +638,38 @@
     return em0.apply(this, arguments);
   };
 
+  // Auction paddles and the porter's catalogue stay with the actors as they cross the gallery.
+  const drawCivs = G.drawCivs;
+  G.drawCivs = (cx, level, dead) => {
+    drawCivs(cx, level, dead);
+    if (dead || level !== 0 || !on()) return;
+    const S = G.gala;
+    const prop = (v, bidder) => {
+      if (!v || v.a < .03 || v.state !== 'calm' || !G.civs.includes(v)) return;
+      cx.save(); cx.globalAlpha *= v.a; cx.translate(v.x, v.y); cx.rotate(v.ang);
+      if (bidder) {
+        cx.fillStyle = '#71492c'; cx.fillRect(6, 6, 9, 2.5);
+        cx.fillStyle = '#ddc498'; cx.beginPath(); cx.ellipse(15, 7, 4, 5, 0, 0, PI * 2); cx.fill();
+      } else {
+        cx.fillStyle = '#5b3934'; cx.fillRect(3, 5, 10, 8);
+        cx.fillStyle = '#bdab83'; cx.fillRect(4, 6, 8, 5);
+        cx.fillStyle = '#795d45'; cx.fillRect(5, 7, 5, 1);
+      }
+      cx.restore();
+    };
+    prop(S.porter, false);
+    if (S.phase === 'hammer') for (const guest of S.bidders) prop(guest, true);
+  };
   // ---- drawing: small world markers for the things you can use, on the floor layer ----
   const dh0 = G.drawHides; G.drawHides = (cx, level, t) => {
     if (dh0) dh0(cx, level, t); if (!on()) return; const S = G.gala, p = G.player, pl = .5 + Math.sin(t * 3.2) * .5;
+    if (level === 0 && S.phase && dist(p.x, p.y, program.x, program.y) < 460) {
+      cx.save(); cx.translate(program.x, program.y);
+      cx.fillStyle = '#302c29'; cx.fillRect(-37, -11, 74, 23);
+      cx.strokeStyle = '#ae9964'; cx.strokeRect(-36, -10, 72, 21);
+      cx.font = 'bold 8px system-ui'; cx.textAlign = 'center'; cx.fillStyle = '#f3e2ac';
+      cx.fillText(AUCTION[S.phase].title, 0, 3, 66); cx.restore();
+    }
     for (const it of ITEMS) {
       if (it.level !== level) continue; const d = dist(p.x, p.y, it.x, it.y); if (d > 520) continue; const armed = S.armed[it.id], used = S.used[it.id] && !armed;
       cx.save(); cx.translate(it.x, it.y);

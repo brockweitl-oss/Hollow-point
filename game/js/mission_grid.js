@@ -219,7 +219,16 @@
         label('A', 20.5, 15.5, 22); label('B', 23.5, 15.5, 22); label('C', 26.5, 15.5, 22); label('D', 29.5, 16.3, 18);
         label('COLD', 22, 9.5, 11, 'rgba(140,190,255,.5)'); label('HOT', 25, 9.5, 11, 'rgba(255,150,90,.5)'); label('COLD', 28, 9.5, 11, 'rgba(140,190,255,.5)');
         mesh(30, 14, 32, 14); mesh(34, 14, 36, 14); mesh(30, 9, 30, 14); label('SECURE CAGE', 33.5, 13.3, 11, 'rgba(255,200,100,.5)'); label('C-14', 34.5, 10.5, 10, 'rgba(255,200,100,.7)', 0);
-        line(11, 21.02, 17, 21.02, 'rgba(0,0,0,0)', 1);
+        // The maintenance duct uses a double blue stripe on both sides, including during lockdown.
+        const pipe = 'rgba(121,203,232,.78)';
+        for (const y of [13.6, 13.74]) {
+          line(33.5, y, 36.5, y, pipe, 2);
+          line(36.5, y, 36.5, 9.65, pipe, 2);
+        }
+        label('COOLING DUCT ↑', 35.3, 13.25, 13, '#b3e2ec');
+        label('CAGE  ↔  PLANT', 12.1, 9.55, 12, '#b3e2ec');
+        label('STAIR A ↓', 12.05, 21.94, 12, '#e1d7a5');
+        label('ROOF ↑', 15.85, 21.94, 12, '#e1d7a5');
         // the ledges: a wet lip and nothing past it
         d.strokeStyle = 'rgba(200,215,230,.35)'; d.lineWidth = 3; d.strokeRect(9 * T + 2, 7 * T + 2, 38 * T - 4, 21 * T - 4); d.fillStyle = 'rgba(0,0,0,.35)'; d.fillRect(9 * T + 8, 16 * T, 32, T); d.fillRect(46 * T + 8, 15 * T, 32, T); d.fillStyle = 'rgba(190,200,210,.5)'; for (let i = 0; i < 6; i++) { d.fillRect(9 * T + 10, 16 * T + 3 + i * 8, 28, 2); d.fillRect(46 * T + 10, 15 * T + 3 + i * 8, 28, 2); }
         label('NOC', 41.5, 22, 13, 'rgba(255,255,255,.2)'); label('PLANT', 12, 16, 11, 'rgba(255,255,255,.25)', -PI / 2);

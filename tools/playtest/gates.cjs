@@ -44,10 +44,19 @@ module.exports = async (page) => {
           if (i === 3) {
             tick();
             assert(t.i === i, 'body hidden automatically');
-            p.drag = S.g;
+            p.x = S.g.x - 20; p.y = S.g.y; p.stance = 'crouch';
+            const loot = S.g.loot;
+            for (const testLoot of [null, loot || {}]) {
+              S.g.loot = testLoot;
+              p.update(.016,.016);
+              assert(p.ctx?.kind === 'drag' && p.ctx.e === S.g, 'First Steps offered ' + p.ctx?.kind + ' instead of the training body');
+            }
+            S.g.loot = loot;
+            p.doAction();
+            assert(p.drag === S.g, 'ACT failed to pick up the training body');
             tick();
-            p.drag = null;
-            G.bodies.find((b) => b.e === S.g).tuck = true;
+            p.dropDrag();
+            G.bodies.find((b) => b.e === S.g || b.e0 === S.g).tuck = true;
           }
         } else if (id === 'tr2') {
           if (i === 0) shoot(S.g);

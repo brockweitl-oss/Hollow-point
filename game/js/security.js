@@ -107,6 +107,7 @@
     return (.7 + 2 * (1 - d / R)) * (v * 1.1 + .25) * (p.stance === 'prone' ? .6 : 1);
   }
   function camTrigger(c, p) {
+    HP.witnessEvent?.('camera', 'A security camera recognized Wraith', c);
     c.det = 0; G.sec.strikes++; G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time }; HP.audio.play('alert', c.x, c.y, .9); F.ring(c.x, c.y, 80, '255,90,80', c.level, .5);
     if (G.sec.strikes === 1 && !G.alarm.on && G.alert < 3) {
       HP.ui.banner('ON CAMERA', 'Security is sending a man to look. Next time it is the alarm.', '#ffd060', 3); dispatch(p, p.level, 2, false, 'Checking the feed.'); G.cautionT = Math.max(G.cautionT || 0, 20);
@@ -154,6 +155,7 @@
       if (!l.on || l.cool > 0 || p.dead || p.level !== l.level) continue;
       if (p.stance === 'prone' || p.state === 'dive' || p.state === 'slide' || p.vanishT > 0) continue;
       if (segDist(l.x0, l.y0, l.x1, l.y1, p.x, p.y) < 11) {
+        HP.witnessEvent?.('tripwire', 'A tripwire detected movement', p);
         l.cool = 5; l.hit = 1; G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time }; HP.audio.play('alert', p.x, p.y, 1); F.text(p.x, p.y - 34, 'TRIPWIRE', '#ff5a40', p.level, true);
         if (!G.alarm.on && G.alarmLive()) { if (G.alert < 3) G.stats.spotted++; G.raiseAlarm(); } else { dispatch(p, p.level, 3, true, 'Tripwire!'); G.cautionT = Math.max(G.cautionT || 0, 30); }
       }

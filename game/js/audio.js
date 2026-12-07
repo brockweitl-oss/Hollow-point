@@ -13,7 +13,7 @@
     sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
     // rooms answer back: one convolver, an impulse made of decaying noise, and a send whose level follows where you are standing
     { const sr = ctx.sampleRate, n = (sr * 1.5) | 0, ir = ctx.createBuffer(2, n, sr); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n, w = (Math.random() * 2 - 1) * Math.pow(1 - k, 3.2); lp += (w - lp) * (.55 - k * .4); d[i] = lp * (i < sr * .012 ? i / (sr * .012) : 1); } }
-      AU.rev = ctx.createConvolver(); AU.rev.buffer = ir; AU.revG = ctx.createGain(); AU.revG.gain.value = .5; AU.rev.connect(AU.revG); AU.revG.connect(master);
+      AU.rev = ctx.createConvolver(); AU.rev.buffer = ir; AU.revG = ctx.createGain(); AU.revG.gain.value = .5; AU.rev.connect(AU.revG); AU.revG.connect(sfxBus);
     }
     musBus = ctx.createGain(); musBus.gain.value = AU.musicOn ? .5 : 0; musBus.connect(master);
     // processed variants made offline from the same recordings (pitch a few percent, EQ tilt, transient and tail). Listed here as well as in
@@ -53,23 +53,42 @@
     heartbeat:['bodyfall',.15], thunder:['explosion',1.2], vault:['rope',.28], hit_flesh:['hit',.28], explosion_small:['impact',.4]
   };
   const WET = { ui: 0, loot_rare: 0, pickup: 0, coin: .05, alert: 0, suspicious: 0, focus: 0, heartbeat: 0, nv: 0, radio: 0, explosion: .6, flashbang: .6, glass: .4, hit: .12, punch: .2, bodyfall: .3, door: .3, step: .22, step_wet: .1, shell: .3, impact: .35, thunder: 0, alarm: .3, reload: .2, empty: .2 };
+  // Surface treatment changes what reaches the listener; guard hearing stays in the simulation.
+  const footfalls = {
+    carpet: [.53, .89, 1600, .04], grass: [.62, .88, 2100, .02],
+    wood: [.88, .86, 4600, .18], marble: [1.06, 1.12, 14000, .38],
+    tile: [1, 1.06, 11500, .32], metal: [1.05, 1.22, 15500, .28],
+    wet: [.9, .92, 7200, .08], gravel: [.92, .78, 5900, .025], lino: [.76, 1.03, 4300, .11], concrete: [.94, 1, 9000, .14]
+  };
+  const floorMaterial = {teak:'wood', felt:'carpet', dance:'wood'};
+  AU.footSurface = (tile, raining) => {
+    if (tile.stairs || tile.elevator || tile.floor === 'grate') return 'metal';
+    if (tile.outside && raining && tile.floor !== 'grass') return 'wet';
+    const material = floorMaterial[tile.floor] || tile.floor;
+    return Object.hasOwn(footfalls, material) ? material : 'concrete';
+  };
   // play sound id at world position (volume by distance from listener)
   AU.play = (id, x, y, vol = 1, rate) => {
     if (!ctx || !AU.on) return;
+    const pl = HP.game?.player;
+    const tile = pl && x != null && (id === 'step' || id === 'step_wet') && HP.game.levels[pl.level].at(x, y);
+    const surface = tile && AU.footSurface(tile, HP.game.mission?.rain);
+    const foot = surface && footfalls[surface];
+    if (foot) { id = surface === 'wet' && AU.buf.step_wet?.length ? 'step_wet' : 'step'; vol *= foot[0]; rate = (rate || 1) * foot[1]; }
     const alt = cue[id], clips = AU.buf[id] || (alt && AU.buf[alt[0]]);
     if (!clips || !clips.length) return;
     const now = ctx.currentTime; if (AU.lastPlay[id] && now - AU.lastPlay[id] < .02) return; AU.lastPlay[id] = now;
-    let v = vol, pan = 0, cut = 20000;
+    let v = vol, pan = 0, cut = foot ? foot[2] : 20000;
     if (x != null && HP.game && HP.game.player) {
       const p = HP.game.player, dx = x - p.x, d = Math.hypot(dx, y - p.y);
       v *= Math.max(0, 1 - d / 950); v *= v > 0 ? 1 : 0; pan = HP.clamp(dx / 500, -1, 1); if (v <= .01) return;
       // air and walls take the top end off: far sounds are duller, and anything behind a wall is a thud
-      const L = HP.game.levels[p.level], occ = d > 60 && L && !L.los(x, y, p.x, p.y); cut = Math.max(700, 17000 - d * 13) * (occ ? .09 : 1); if (occ) v *= .62;
+      const L = HP.game.levels[p.level], occ = d > 60 && L && !L.los(x, y, p.x, p.y); cut = Math.min(cut, Math.max(700, 17000 - d * 13) * (occ ? .09 : 1)); if (occ) v *= .62;
     }
     const g = ctx.createGain(); g.gain.value = v; let out = g, tail = g;
     if (cut < 15000) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; g.connect(lp); tail = lp; }
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; tail.connect(pn); pn.connect(sfxBus); } else tail.connect(sfxBus);
-    { const wet = WET[id] != null ? WET[id] : id.indexOf('shot') === 0 ? .5 : id.indexOf('vo_') === 0 || id.indexOf('mus') === 0 ? 0 : .16; if (wet > 0 && AU.rev) { const sg = ctx.createGain(); sg.gain.value = wet; tail.connect(sg); sg.connect(AU.rev); } }
+    { const wet = foot ? foot[3] : WET[id] != null ? WET[id] : id.indexOf('shot') === 0 ? .5 : id.indexOf('vo_') === 0 || id.indexOf('mus') === 0 ? 0 : .16; if (wet > 0 && AU.rev) { const sg = ctx.createGain(); sg.gain.value = wet; tail.connect(sg); sg.connect(AU.rev); } }
     const s = ctx.createBufferSource(); s.buffer = HP.pick(clips);
     s.playbackRate.value = (rate || 1) * HP.rand(.96, 1.04) * (HP.fx.timeScale < .7 ? .7 : 1);
     s.connect(out);

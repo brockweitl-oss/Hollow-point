@@ -108,6 +108,11 @@
   #scr-title{padding-left:max(38px,env(safe-area-inset-left))}
   #scr-title .bg::after{background:linear-gradient(90deg,rgba(3,5,8,.95) 0%,rgba(3,5,8,.8) 38%,rgba(3,5,8,.18) 100%),linear-gradient(0deg,rgba(3,5,8,.7),transparent 40%)}
   #scr-title::before{content:"";position:absolute;left:19px;top:12%;bottom:12%;width:1px;background:linear-gradient(transparent,rgba(255,255,255,.4) 20%,rgba(255,255,255,.4) 80%,transparent)}
+  @media (orientation: portrait) {
+    #scr-title {padding-left:max(22px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+    #scr-title h1 {font-size:clamp(38px,13vw,82px)}
+    #scr-title::before {left:10px}
+  }
   #scr-title .row{margin-top:12px}
   #scr-title .row:first-of-type{margin-top:18px}
   #scr-title button.primary{padding:14px 34px;font-size:15px}

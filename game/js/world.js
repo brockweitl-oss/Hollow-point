@@ -189,15 +189,18 @@
   G.onTileChange = (L, tx, ty) => { L.redraw = L.redraw || []; L.redraw.push([tx, ty]); for (const l of L.lights) l.poly = null; G.bakeLight(L); };
   // ---------- doors ----------
   G.updateDoors = (dt) => {
+    const all = [G.player, ...G.enemies];
     for (const L of G.levels) for (const [i, d] of L.doors) {
       if (d.breached) { d.open = 1; continue; }
       const tx = i % L.w, ty = (i / L.w) | 0, cx = (tx + .5) * T, cy = (ty + .5) * T; let near = false;
-      const all = [G.player, ...G.enemies];
       for (const a of all) if (!a.dead && a.level === L.idx && HP.dist(a.x, a.y, cx, cy) < T * 1.25) { near = true; break; }
       const was = d.open; d.hold = near ? .8 : d.hold - dt; const want = d.hold > 0 ? 1 : 0;
       d.open = HP.clamp(d.open + (want ? 1 : -1) * dt * 3.2, 0, 1);
       if ((was <= .6) !== (d.open <= .6)) { for (const l of L.lights) l.poly = null; G.bakeLight(L); }
-      if (was === 0 && d.open > 0) HP.audio.play('door', cx, cy, .5);
+      if (L.idx === G.player.level) {
+        if (was === 0 && d.open > 0) HP.audio.play('door', cx, cy, .5);
+        if (was > 0 && d.open === 0) HP.audio.play('door_latch', cx, cy, .32);
+      }
     }
   };
   // ---------- pickups / loot ----------

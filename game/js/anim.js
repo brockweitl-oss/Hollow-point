@@ -18,6 +18,9 @@
   // quarter-res black silhouette of the atlas: drawn offset under the character as a soft cast shadow that matches the pose
   function shadowOf(im) { const c = document.createElement('canvas'); c.width = Math.ceil(im.width / 4); c.height = Math.ceil(im.height / 4); const x = c.getContext('2d'); if (im.view) x.drawImage(im.src, im.x, im.y, im.width, im.height, 0, 0, c.width, c.height); else x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); return c; }
   const Q = Math.PI / 4;
+  // Small reversals at a sector boundary keep the previous atlas row. Residual rotation tracks aim continuously.
+  A.facing = (angle, previous) => Number.isInteger(previous) && Math.abs(HP.angDiff(previous * Q, angle)) < Q * .60
+    ? previous : ((Math.round(angle / Q) % 8) + 8) % 8;
   // frame index for an animation at time t (seconds); non-looping ones hold their last frame
   A.frame = (ch, k, t) => { const e = D.chars[ch] && D.chars[ch][k]; if (!e) return 0; if (e.x2) return Math.max(0, Math.min((e.n - 1) / 2, Math.floor(t * e.fps * 2) / 2)); const f = Math.floor(t * e.fps); return e.loop ? ((f % e.n) + e.n) % e.n : Math.max(0, Math.min(e.n - 1, f)); };
   // animations rendered with in-betweens (x2) keep their old frame numbering: frame 2.5 is the pose halfway between keys 2 and 3. A.half snaps a running index to the half step when the in-betweens exist
@@ -29,7 +32,7 @@
   // draw frame f of (ch,k) facing ang at x,y. The nearest of the 8 rendered facings is used and rotated by the small remainder,
   // so shading stays lit from the same world direction whichever way the character turns.
   A.draw = (c, ch, k, f, ang, x, y, o) => {
-    const e = A.get(ch, k); if (!e) return false; o = o || {}; const id = key(ch, k); const d = ((Math.round(ang / Q) % 8) + 8) % 8, rem = HP.angDiff(d * Q, ang);
+    const e = A.get(ch, k); if (!e) return false; o = o || {}; const id = key(ch, k); const d = o.facing ?? A.facing(ang), rem = HP.angDiff(d * Q, ang);
     f = Math.max(0, Math.min(e.n - 1, e.x2 ? Math.round(f * 2) : f | 0)); const s = A.scale * (o.sc || 1), r = e.r[d], w = r[0], h = r[1], dx = r[2] * s, dy = r[3] * s, dw = w * s, dh = h * s, sx = f * w, sy = r[4];
     c.save(); c.translate(x, y);
     if (o.shadow && o.shadow[2] !== 0) { if (!A.sh[id]) A.sh[id] = shadowOf(A.img[id]); c.save(); c.translate(o.shadow[0], o.shadow[1]); c.rotate(rem); c.globalAlpha = o.shadow[2] == null ? .4 : o.shadow[2]; c.drawImage(A.sh[id], sx / 4, sy / 4, w / 4, h / 4, dx, dy, dw, dh); c.restore(); if (o.shadowOnly) { c.restore(); return true; } }

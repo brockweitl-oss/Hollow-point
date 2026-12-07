@@ -53,7 +53,7 @@
       if (this.sus >= 1) return this.spot();
       if (this.sus > .38 && (this.state === 'patrol' || this.state === 'idle' || this.state === 'return')) { this.setState('suspicious'); this.say('sus'); HP.audio.play('suspicious', this.x, this.y, .7); }
       // bodies
-      this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = .4; for (const b of G.bodies) { if (b.found || b.level !== this.level) continue; const d = HP.dist(this.x, this.y, b.x, b.y); if (d < (b.tuck ? 70 : 230) && Math.abs(HP.angDiff(this.aim, Math.atan2(b.y - this.y, b.x - this.x))) < this.def.fov && L.los(this.x, this.y, b.x, b.y) && G.lightAt(this.level, b.x, b.y) > .3 && (b.sT = (b.sT || 0) + 1) >= 3) { b.found = true; this.say('body', true); HP.audio.play('alert', this.x, this.y, .8); G.alert = Math.max(G.alert, 2); G.cautionT = 25; this.radio({ x: b.x, y: b.y, level: b.level }, 520); this.alertTo(b, true); break; } } }
+      this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = .4; for (const b of G.bodies) { if (b.found || b.level !== this.level) continue; const d = HP.dist(this.x, this.y, b.x, b.y); if (d < (b.tuck ? 70 : 230) && Math.abs(HP.angDiff(this.aim, Math.atan2(b.y - this.y, b.x - this.x))) < this.def.fov && L.los(this.x, this.y, b.x, b.y) && G.lightAt(this.level, b.x, b.y) > .3 && (b.sT = (b.sT || 0) + 1) >= 3) { b.found = true; HP.witnessEvent?.('body', this.name + ' discovered a body', b, this); this.say('body', true); HP.audio.play('alert', this.x, this.y, .8); G.alert = Math.max(G.alert, 2); G.cautionT = 25; this.radio({ x: b.x, y: b.y, level: b.level }, 520); this.alertTo(b, true); break; } } }
     }
     spot() {
       if (this.state === 'combat') return; const first = G.alert < 3; this.setState('combat'); this.sus = 1; this.react = this.hostileT > 0 ? .25 : .5; this.callT = 1.15; this.an.bang = .9; this.lostT = 0; this.hostileT = 20; this.thinkT = 0; this.cov = null;
@@ -61,7 +61,21 @@
       if (first) { G.stats.spotted++; F.addShake(3); HP.audio.play('alert', this.x, this.y, 1); }
       if (this.type === 'dog') { HP.audio.play('bark', this.x, this.y, 1); G.noise(this.x, this.y, this.level, 380, 'bark', this); } else this.say('spot', true);
     }
-    radio(pos, range) { this.radioT = 1.2; for (const e of G.enemies) { if (e === this || e.dead) continue; const same = e.level === this.level && HP.dist(e.x, e.y, this.x, this.y) < range; if (same || (this.def.radio && e.def.radio && range > 800)) e.alertTo(pos, true); } }
+    radio(pos, range) {
+      this.radioT = 1.2;
+      const listeners = [];
+      for (const e of G.enemies) {
+        if (e === this || e.dead || e.gdSurr) continue;
+        const nearby = e.level === this.level && HP.dist(e.x, e.y, this.x, this.y) < range;
+        if (nearby || (this.def.radio && e.def.radio && range > 800)) {
+          e.alertTo(pos, true); listeners.push(e);
+        }
+      }
+      if (this.reportContact) {
+        this.reportContact = false;
+        HP.tellWitnesses(this, listeners, 'radio', this);
+      }
+    }
     alertTo(pos, hostile) {
       if (this.dead || this.state === 'combat' || this.state === 'alarmrun') return; this.hostileT = Math.max(this.hostileT, hostile ? 16 : 0); this.sus = Math.max(this.sus, .6);
       if (pos.level != null && pos.level !== this.level) { this.setState('search'); this.dest = { x: this.home.x, y: this.home.y }; this.searchN = 2; return; } // other floor: hold and watch
@@ -348,7 +362,7 @@
       F.blood(hx, hy, b.a, this.level, head ? 2 : 1); this.vx += Math.cos(b.a) * (b.w.knock || 70); this.vy += Math.sin(b.a) * (b.w.knock || 70);
       HP.ui.hitmarker(head, this.hp <= 0); F.text(hx + HP.rand(-8, 8), hy - 18, Math.round(dmg) + (head ? '!' : ''), head ? '#ffcf50' : '#e8ecf0', this.level, head);
       if (b.w.knock && !this.def.frontArmor && Math.random() < .5) this.stagger(.7, b.a); else if (head && this.hp > 0 && !this.def.frontArmor) this.stagger(.45, b.a);
-      if (this.hp <= 0) { this.kill({ ang: b.a, head, force: (b.w.knock || 120) + (head ? 80 : 0), silent: !!b.w.suppressed }); return; }
+      if (this.hp <= 0) { this.kill({ weaponKind: b.owner === G.player ? b.w.kind : null, ang: b.a, head, force: (b.w.knock || 120) + (head ? 80 : 0), silent: !!b.w.suppressed }); return; }
       if (this.state !== 'combat') { // survived: knows roughly where it came from
         const p = G.player; this.aim = b.a + Math.PI; if (this.canSee(p, G.levels[this.level]) > 0 || HP.dist(this.x, this.y, p.x, p.y) < 240) { this.sus = 1; this.spot(); } else { this.alertTo({ x: this.x - Math.cos(b.a) * 200, y: this.y - Math.sin(b.a) * 200 }, true); this.radio({ x: this.x, y: this.y, level: this.level }, 420); }
       }

@@ -126,7 +126,7 @@
     else if (c.kind === 's2radio') { const r = c.r; p.an.sq.x = .92; if (r.on) { radioOff(r); F.text(r.x, r.y - 22, 'RADIO OFF', '#889', r.level); } else { r.on = true; r.t = 0; r.pulse = .5; r.resp = []; HP.audio.play('ui', r.x, r.y, .7, 1.3); F.text(r.x, r.y - 22, 'RADIO ON', '#ffd98a', r.level); } }
     else if (c.kind === 's2vent') {
       if (G.enemies.some(e => !e.dead && e.seen && e.level === p.level)) { F.text(p.x, p.y - 34, 'THEY ARE WATCHING', '#ff9a80', p.level); return; }
-      if (p.drag) p.dropDrag(); p.leaveCover(); if (p.focusOn && p.endFocus) p.endFocus(false); p.s2vent = { from: c.v, to: c.v.o, t: 0, moved: false }; c.v.use = 1; p.stance = 'crouch'; HP.audio.play('door', p.x, p.y, .5, .7);
+      if (p.drag) p.dropDrag(); p.leaveCover(); if (p.focusOn && p.endFocus) p.endFocus(false); p.s2vent = { from: c.v, to: c.v.o, x0: p.x, y0: p.y, heading: p.ang, t: 0, moved: false }; c.v.use = 1; p.stance = 'crouch'; HP.audio.play('door', p.x, p.y, .5, .7);
     }
   };
   const up0 = PP.update; PP.update = function (dt, rdt) {
@@ -135,14 +135,17 @@
     // in the duct: nobody sees him, nothing hits him, and he comes out of the other grate
     const v = this.s2vent;
     if (v) {
-      v.t += dt; this.x = v.moved ? v.to.x : v.from.x; this.y = v.moved ? v.to.y : v.from.y; this.vx = this.vy = 0; this.vanishT = .2; this.invuln = Math.max(this.invuln, .2); this.vis = .04; this.noiseR = 0; this.sprinting = false; this.firing = false; this.target = null; this.ctx = null; this.meleeCtx = null;
+      v.t += dt;
+      const entry = HP.ease.inOut(Math.min(1, v.t / .35));
+      this.x = v.moved ? v.to.x : HP.lerp(v.x0, v.from.x, entry);
+      this.y = v.moved ? v.to.y : HP.lerp(v.y0, v.from.y, entry); this.vx = this.vy = 0; this.vanishT = .2; this.invuln = Math.max(this.invuln, .2); this.vis = .04; this.noiseR = 0; this.sprinting = false; this.firing = false; this.target = null; this.ctx = null; this.meleeCtx = null;
       S.dim = Math.sin(Math.min(1, v.t / S2.CRAWL) * Math.PI);
       if (!v.moved && v.t >= S2.CRAWL / 2) { v.moved = true; this.x = v.to.x; this.y = v.to.y; const cam = HP.render && HP.render.cam; if (cam) { cam.x = this.x; cam.y = this.y; } if (I.pan) I.pan.x = I.pan.y = 0; }
-      if (v.t >= S2.CRAWL) { this.s2vent = null; S.dim = 0; v.to.use = 1; this.vanishT = .3; this.an.sq.x = .8; this.ang = Math.PI / 2; HP.audio.play('door', this.x, this.y, .5, .7); F.dust(this.x, this.y, this.level, 4); }
+      if (v.t >= S2.CRAWL) { this.s2vent = null; S.dim = 0; v.to.use = 1; this.vanishT = .3; this.an.sq.x = .8; this.ang = v.heading; HP.audio.play('door', this.x, this.y, .5, .7); F.dust(this.x, this.y, this.level, 4); }
       return;
     }
     S.dim = 0;
-    { const w = this.w, firing = I.held.fire || (I.mode === 'twin' && I.aim && I.aim.active); if (!w || w.ammo > 0 || w.reserve > 0) this.s2dry = 0; else if (!firing) this.s2dry = 1; }
+    { const w = this.w, firing = I.held.fire; if (!w || w.ammo > 0 || w.reserve > 0) this.s2dry = 0; else if (!firing) this.s2dry = 1; }
     const c = this.ctx; if (I.pressed.action && c && c.s2 && this.state === 'normal' && !this.s2dress) { delete I.pressed.action; act(this, c); if (this.s2vent) return; }
     const d = this.s2dress;
     if (d) {
@@ -173,7 +176,7 @@
     this.s2st = this.state; this.s2fa = an.fireAt;
     // contexts: never over SEARCH; over DRAG only while crouched, and only until the jacket is taken
     S.disgHint = false; if (this.state !== 'normal' || this.hostage || this.s2dress) return;
-    if (!this.disguised && !this.drag) for (const b of G.bodies) {
+    if (G.mission.allowDisguise !== false && !this.disguised && !this.drag) for (const b of G.bodies) {
       const e = b.e; if (!e || !e.s2quiet || e.s2strip || !plainGuard(e) || e.level !== this.level || (e.loot && !e.looted) || HP.dist(this.x, this.y, e.x, e.y) > 46) continue; S.disgHint = true;
       const cx = this.ctx; if (!cx || cx.kind === 'vault' || (cx.kind === 'drag' && cx.e === e && this.stance === 'crouch')) this.ctx = { label: 'DISGUISE', kind: 's2disg', s2: 1, e }; break;
     }
@@ -194,8 +197,8 @@
     }
     if (!this.disguised || this.hidden || this.dead || this.state !== 'normal' || this.stance !== 'stand' || this.hostage || this.cover || this.drag || this.reloadT > 0 || this.firing || G.time - (this.an.fireAt == null ? -9 : this.an.fireAt) < .6) return dr0.call(this, c);
     const CH = 'guard', an = this.an; if (!A.get(CH, 'l_stand') || !A.get(CH, 'l_walk') || !A.get(CH, 'u_low')) return dr0.call(this, c);
-    const x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02, a = this.ang, sp = Math.hypot(this.vx, this.vy), moving = sp > 14, run = moving && sp > 175 && !!A.get(CH, 'l_run');
-    let lk = moving ? (run ? 'l_run' : 'l_walk') : 'l_stand', la = a, lf = 0; if (moving) { const q = A.legs(a, this.moveAng, an.walk * 30 / (run ? 56 : 33), 8); la = q.ang; lf = q.f; }
+    const x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02, a = this.ang, sp = an.groundSpeed || 0, moving = sp > 14, run = moving && sp > 175 && !!A.get(CH, 'l_run');
+    let lk = moving ? (run ? 'l_run' : 'l_walk') : 'l_stand', la = a, lf = 0; if (moving) { const q = A.legs(a, this.moveAng, an.gait || 0, 8); la = q.ang; lf = q.f; }
     const uf = A.frame(CH, 'u_low', G.time), sh = [5, 7, this.noSh ? 0 : .42], o = { sq: an.sq.x, flash: an.hurt > 0 ? .3 : 0 };
     A.draw(c, CH, lk, lf, la, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, 'u_low', uf, a, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, lk, lf, la, x, y, o); A.draw(c, CH, 'u_low', uf, a, x, y, o);
   };
