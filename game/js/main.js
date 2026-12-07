@@ -2,7 +2,7 @@
 'use strict';
 (function () {
   const G = HP.game, F = HP.fx, I = HP.input, U = HP.ui, R = HP.render;
-  HP.profile = HP.load('profile', { xp: 0, level: 1, gold: 0, best: {} });
+  HP.profile = HP.load('profile', { xp: 0, level: 1, gold: 0, econ: 2, best: {} });
   HP.mission = () => HP.missions[HP.profile.mission] || HP.missions.tower;
   HP.xpFor = l => 400 + (l - 1) * 250;
   HP.saveProfile = () => HP.save('profile', HP.profile);
@@ -18,7 +18,10 @@
     else if (where === 'full') { const el = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else (el.requestFullscreen || el.webkitRequestFullscreen).call(el).catch(() => { }); } catch (e) { } }
   };
   HP.pause = () => { if (U.screen !== 'play') return; running = false; U.show('pause'); };
-  HP.endMission = (win) => { if (G.done) return; G.done = true; G.result = win; G.stats.time = G.time; HP.profile.gold += G.player.coins; const finishedPlayer = G.player;
+  HP.endMission = (win) => { if (G.done) return; G.done = true; G.result = win; G.stats.time = G.time; HP.profile.gold += G.player.coins;
+    // Loose coins have been banked even on a failed run. A retry restores only unbanked loot.
+    if (!win && G.cp) G.cp.coins = 0;
+    const finishedPlayer = G.player;
     setTimeout(() => {
       if (G.player !== finishedPlayer || !G.done) return;
       running = false; U.results(win);

@@ -144,14 +144,68 @@
     rarCap: t => t <= 1 ? 1 : t <= 3 ? 2 : t <= 6 ? 3 : 4,                    // the best tier a rank-and-file guard's gun may drop at
   };
   HP.contractFee = (S, g0) => { const m = G.mission; if (!m || m.training) return g0; return E.fee(S, tier()); };
-  HP.dropRarCap = e => G.raid || (P.diff || 0) >= 2 ? 4 : E.rarCap(tier());
-  { const dl0 = G.dropLoot; G.dropLoot = e => {
-      dl0(e); const lt = e.loot; if (!lt || !lt.items || !lt.items.length || !HP.ITEMS) return;
-      const d = e.def || {}, cap = E.pocketCap(tier(), e.vip || d.boss || d.xp >= 400 ? 2 : d.xp >= 45 || d.officer ? 1 : 0), mid = G.mission ? G.mission.id : '';
-      for (const it of lt.items) { const q = HP.ITEMS[it.id]; if (!q || it.wd || q.val <= cap) continue;
-        const pool = Object.keys(HP.ITEMS).filter(id => { const c = HP.ITEMS[id]; return c.cat === q.cat && c.val <= cap && (!c.only || c.only.indexOf(mid) >= 0) && !lt.items.some(o => o.id === id); });
-        it.id = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'cashroll'; }
-    }; }
+  const signatureTarget = e => e.vip || e.def.boss || e.def.xp >= 400;
+  HP.dropRarCap = e => {
+    if (G.raid || signatureTarget(e)) return 4;
+    return Math.min(4, E.rarCap(tier()) + (tier() > 0 && P.diff >= 2 ? 1 : 0));
+  };
+  // Apply the purse after difficulty, bounty and pickpocket have all run. Only
+  // new drops from this guard participate; placed weapons and saved gear do not.
+  const originalDrop = G.dropLoot;
+  G.dropLoot = e => {
+    const start = G.pickups.length, pendingStart = HP.bag.pend.length;
+    originalDrop(e);
+    if (e.type === 'dog' || !HP.CAMPAIGN.includes(G.mission?.id)) return;
+    const t = tier(), special = signatureTarget(e), mid = G.mission?.id;
+    const rank = special ? 2 : e.def.xp >= 45 || e.def.officer ? 1 : 0;
+    const itemCap = E.pocketCap(t, rank);
+    // A dense building shouldn't pay more for clearing its halls than for
+    // completing its objective. Siege waves share the same contract purse.
+    const m = G.mission;
+    const waveCount = m?.raid?.waves?.reduce((sum, wave) => sum + wave.filter(type => type !== 'dog').length, 0) || 0;
+    const roster = Math.max(1, (G.dir?.n0 || m?.enemies?.length || 1) + waveCount);
+    const cleanFee = E.fee({ spotted: 0, alarms: 0 }, t);
+    const share = Math.floor(cleanFee * .8 / roster);
+    let remaining = Math.max(1, Math.min(t === 0 ? 100 : Infinity, share));
+    for (let i = pendingStart; i < HP.bag.pend.length; i++) {
+      const payment = HP.bag.pend[i];
+      payment.coins = Math.min(payment.coins, remaining);
+      remaining -= payment.coins;
+    }
+    const weapons = G.pickups.slice(start).filter(pk => pk.kind === 'weapon');
+    // The Fence appraises recovered equipment; its upgrades and combat stats
+    // still come from the original roll. Reserve a share for searchable items.
+    const weaponShare = Math.floor(remaining * .7 / Math.max(1, weapons.length));
+    for (const pk of weapons) {
+      const price = HP.weaponPrices.sellGold[pk.data.rar];
+      if (price > weaponShare) pk.data.fieldGold = weaponShare;
+      remaining -= Math.min(price, weaponShare);
+    }
+    const items = e.loot?.items;
+    if (!items) return;
+    const kept = [];
+    for (const it of items) {
+      const def = HP.ITEMS[it.id], count = it.n || 1;
+      if (!def || it.wd) { kept.push(it); continue; }
+      const cap = Math.min(itemCap, Math.floor(remaining / count));
+      if (def.val > cap) {
+        const pool = Object.keys(HP.ITEMS).filter(id => {
+          const candidate = HP.ITEMS[id];
+          return candidate.cat === def.cat && candidate.val <= cap &&
+            (!candidate.only || candidate.only.includes(mid)) && !kept.some(other => other.id === id);
+        });
+        if (!pool.length) continue;
+        it.id = HP.pick(pool);
+      }
+      remaining -= HP.ITEMS[it.id].val * count;
+      kept.push(it);
+    }
+    e.loot.items = kept;
+    if (!kept.length && (G.player.keycard || !HP.carriesKeycard(e))) {
+      e.loot = null;
+      e.looted = true;
+    }
+  };
   // prices: gear, weapon mods and wardrobe times four (upgrade, sell and shop tables are edited where they live)
   const scale = (tbl, k) => { for (const id in (tbl || {})) { const d = tbl[id]; if (d && d.cost > 0 && !d.cost0) { d.cost0 = d.cost; d.cost = Math.round(d.cost * k / 100) * 100; } } };
   for (const s in (HP.GEAR || {})) scale(HP.GEAR[s], 4); for (const s in (HP.WMODS || {})) scale(HP.WMODS[s], 4); scale(HP.SUITS, 4); scale(HP.SKINS, 4);
