@@ -847,7 +847,13 @@
         const cs = this.drag.spr; if (A.get(cs, 'carried') && A.get(CH, 'carry_e')) {
           if (an.carryOf !== this.drag) { an.carryOf = this.drag; an.carryAng = a; } if (moving) an.carryAng = this.moveAng;
           const cf = moving ? Math.floor(((((an.gait || 0) % 1) + 1) % 1) * 8) : 0, ca = an.carryAng, body = put('carry_e', cf, ca, x, y), facing = an.bodyFacing;
-          A.draw(c, cs, 'carried', cf, ca, x, y, { facing, shadow: sh, shadowOnly: true }); body(); A.draw(c, cs, 'carried', cf, ca, x, y, { facing }); return;
+          // The grip trails differently on turns and against walls. Anchor the load
+          // where releasing ACT will lay it down; only Wraith inherits his lean.
+          const bx = this.drag.x, by = this.drag.y;
+          A.draw(c, cs, 'carried', cf, ca, bx, by, { facing, shadow: sh, shadowOnly: true });
+          body();
+          A.draw(c, cs, 'carried', cf, ca, bx, by, { facing });
+          return;
         }
         const legs = A.legs(grip, this.moveAng, an.gait || 0, 8);
         const lower = put(lk, moving ? legs.f : 0, moving ? legs.ang : grip, x, y);
