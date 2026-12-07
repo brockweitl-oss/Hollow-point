@@ -18,7 +18,7 @@
     lazy: { name: 'LAZY', vis: .82, rad: 1.2, roll: .4, col: '#8b97a5' },
     nerv: { name: 'NERVOUS', vis: 1.05, rad: .85, roll: .2, torch: 1, col: '#ffd060' },
   };
-  const on = m => m && m.id !== 'prologue' && !m.raid && !m.endless;
+  const on = m => m && m.id !== 'prologue' && !m.training && !m.raid && !m.endless;
   const reg = e => !e.dead && e.weapon && e.type !== 'dog' && !e.vip && !e.tag && !e.def.boss && !e.def.hold && !e.reinforce && !e.led && !e.dogOf;
   const roll = m => { const ks = Object.keys(COND); return Math.random() < .2 ? null : ks[Math.floor(Math.random() * ks.length)]; };
   HP.vary = { COND, TRAIT, next: null, forId: null };

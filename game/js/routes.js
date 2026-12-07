@@ -12,7 +12,7 @@
     hunter: { name: 'HUNTER', col: '#ffd060', pay: 380, rule: 'guards die quietly, one at a time, no alarm' },
     loud: { name: 'RAMPAGE', col: '#ff6a5a', pay: 300, rule: 'alarm up or open firefight: finish it standing' },
   };
-  const active = m => !!m && m.id !== 'prologue';
+  const active = m => !!m && m.id !== 'prologue' && !m.training;
   const keysFor = m => !active(m) ? [] : m.raid ? ['loud'] : ORDER.slice();
   const fails = m => { const o = []; if (m.maxAlarms === 0) o.push('the alarm sounds'); else if (m.maxAlarms === 1) o.push('the alarm sounds twice'); for (const ev of m.events || []) if (ev.flee) o.push('the target reaches his car (he runs when shooting starts)'); if (m.startTimer) o.push('the ' + Math.round(m.startTimer.t / 60) + ' minute timer runs out'); return o; };
 
