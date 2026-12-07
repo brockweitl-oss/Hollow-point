@@ -112,7 +112,7 @@ async function controls(page) {
           { x, y, stalk, level, act, stalkId },
         );
         if (v.stop) return;
-        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.78 : 0.64;
+        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.55 : 0.64;
         await steer(Math.cos(v.a) * m, Math.sin(v.a) * m);
         await wait(55);
       }
@@ -216,7 +216,7 @@ async function controls(page) {
           continue;
         }
         held = false;
-        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.78 : 0.64;
+        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.55 : 0.64;
         await steer(Math.cos(v.a) * m, Math.sin(v.a) * m);
         await wait(55);
       }
@@ -226,11 +226,24 @@ async function controls(page) {
     }
   }
   async function tag(index = 0, count = 1) {
-    let s = await state();
-    if (!s.focus) await press('focus');
-    s = await state();
-    const pos = s.targets[index]?.pos;
-    if (pos && pos.x >= 0 && pos.y >= 0 && pos.x < 844 && pos.y < 390) for (let i = 0; i < count; i++) await tap(pos);
+    const targetId = await page.evaluate(index => {
+      const g = HP.game;
+      const target = g.enemies.filter(e => !e.dead && e.level === g.player.level)[index];
+      return g.enemies.indexOf(target);
+    }, index);
+    if (targetId < 0) return;
+    if (!(await state()).focus) await press('focus');
+    // The focus transition changes zoom, and a guard can move between marks.
+    for (let i = 0; i < count; i++) {
+      const point = await page.evaluate(id => {
+        const g = HP.game, e = g.enemies[id];
+        if (!g.player.focusOn || !e || e.dead || e.level !== g.player.level) return null;
+        const pos = HP.worldToScreen(e.x, e.y);
+        return pos.x >= 0 && pos.y >= 0 && pos.x < innerWidth && pos.y < innerHeight ? pos : null;
+      }, targetId);
+      if (!point) break;
+      await tap(point);
+    }
     await press('fire');
     await wait(350);
   }

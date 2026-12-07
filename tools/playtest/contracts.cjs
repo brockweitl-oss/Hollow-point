@@ -113,7 +113,24 @@ async function observe(page) {
     };
   });
 }
+async function debrief(page, style) {
+  await page.waitForFunction(() => HP.ui.screen === 'result' && document.querySelector('#res-route')?.textContent, { timeout: 5000 });
+  const mark = await page.evaluate(() => ({
+    won: HP.game.result,
+    key: HP.game.rt.key,
+    text: document.querySelector('#res-route').textContent,
+  }));
+  if (!mark.won || mark.key !== style) throw Error('Requested ' + style + '; ' + mark.text);
+  return mark.text;
+}
 async function playContract(page, c, id, style) {
+  if (['tower', 'docks', 'tenement'].includes(id) && ['ghost', 'loud'].includes(style)) {
+    await require('./' + id + '.cjs')(page, c, id, style, basePlay);
+    return debrief(page, style);
+  }
+  return basePlay(page, c, id, style);
+}
+async function basePlay(page, c, id, style) {
   const limit = Number(process.env.HP_TEST_SECONDS || (id === 'gala' ? 420 : 300));
   if (!Number.isFinite(limit) || limit <= 0) throw Error('HP_TEST_SECONDS must be positive');
   const deadline = Date.now() + limit * 1000,
@@ -150,15 +167,7 @@ async function playContract(page, c, id, style) {
     if (process.env.HP_TRACE > 1 && s.trace) console.log('  ' + JSON.stringify(s.trace) + ' obj ' + s.objective + ' L' + s.level);
     if (s.done) {
       if (!s.won) throw Error(s.reason || 'Contract failed');
-      await page.waitForFunction(() => !!document.querySelector('#res-route')?.textContent, {
-        timeout: 5000,
-      });
-      const mark = await page.evaluate(() => ({
-        key: HP.game.rt.key,
-        text: document.querySelector('#res-route').textContent,
-      }));
-      if (mark.key !== style) throw Error('Requested ' + style + '; ' + mark.text);
-      return mark.text;
+      return debrief(page, style);
     }
     const key = [s.objective, s.level, ...s.pos.map(Math.floor)].join('/');
     stalled = key === last ? stalled + 1 : 0;

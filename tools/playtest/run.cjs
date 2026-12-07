@@ -8,6 +8,9 @@ const fixtures = { stairs: require('./stairs.cjs'), cartography: require('./cart
 const contracts = require('./contracts.cjs');
 const { serveGame } = require('./server.cjs');
 const args = process.argv.slice(2);
+const repetitions = Number(process.env.HP_TEST_REPEAT || 1);
+if (!Number.isSafeInteger(repetitions) || repetitions < 1)
+  throw Error('HP_TEST_REPEAT must be a positive integer');
 function browserExecutable() {
   const programs = [
     process.env.ProgramFiles,
@@ -133,9 +136,11 @@ async function run(browser, id, base) {
         throw Error(
           'Unknown scenario ' + id + '. Choose training, contracts, all, a lesson ID, or contract/approach.',
         );
-    for (const id of cases) {
-      console.log('RUN ' + id);
-      if (await run(browser, id, base)) passed++;
+    for (let attempt = 1; attempt <= repetitions; attempt++) {
+      for (const id of cases) {
+        console.log('RUN ' + id + (repetitions > 1 ? ' (' + attempt + '/' + repetitions + ')' : ''));
+        if (await run(browser, id, base)) passed++;
+      }
     }
   } finally {
     try {
@@ -144,8 +149,8 @@ async function run(browser, id, base) {
       local?.close();
     }
   }
-  console.log(passed + '/' + cases.length + ' scenarios passed');
-  if (passed !== cases.length) process.exitCode = 1;
+  console.log(passed + '/' + (cases.length * repetitions) + ' scenarios passed');
+  if (passed !== cases.length * repetitions) process.exitCode = 1;
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;
