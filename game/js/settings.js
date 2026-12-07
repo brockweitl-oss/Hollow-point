@@ -19,7 +19,14 @@
   #lay-stage{position:fixed;inset:0;touch-action:none}#lay-stage .lb{position:absolute;border:1.6px solid rgba(255,255,255,.6);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:rgba(255,255,255,.08);touch-action:none;transform:translate(-50%,-50%)}
   #lay-stage .lb.sel{border-color:#58ff86;color:#58ff86;background:rgba(88,255,134,.14)}
   #lay-bar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:2;background:rgba(3,5,8,.8);padding:6px 8px;border:1px solid rgba(255,255,255,.16)}#lay-bar button{padding:6px 10px;min-height:34px;font-size:10px}
-  #map-cv{max-width:100%;max-height:calc(100vh - 110px);align-self:center;image-rendering:pixelated;border:1px solid rgba(255,255,255,.14)}
+  #map-cv{align-self:center;display:block;flex:none;outline:1px solid #354757}
+  #scr-map .ox-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
+  #map-lv{grid-row:2;grid-column:1/-1;flex-wrap:nowrap;max-width:100%;overflow-x:auto;touch-action:pan-x}
+  #map-lv:empty{display:none}
+  #map-lv button{flex:none;font-size:10px;min-height:32px;padding:5px 9px}
+  #scr-map .ox-top>button{grid-column:2;grid-row:1}
+  #map-key{align-self:center;font-size:11px;color:#c5d2db;line-height:1.7;margin-top:5px}
+  #scr-map{overflow:auto;touch-action:pan-y}
   .cr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.cr-c{border:1px solid rgba(255,255,255,.14);padding:8px 10px;background:rgba(255,255,255,.03)}.cr-c b{display:block;font-size:20px;letter-spacing:.04em}.cr-c em{font-style:normal;font-size:9.5px;letter-spacing:.2em;color:#7c8794;text-transform:uppercase}
   #hp-sub{position:fixed;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 64px));transform:translateX(-50%);max-width:min(560px,74vw);z-index:6;background:rgba(3,5,8,.72);border-left:3px solid #ffcf70;padding:7px 12px;font-size:13px;line-height:1.4;color:#e9edf2;display:none;pointer-events:none;text-align:left}#hp-sub b{color:#ffcf70;font-size:10px;letter-spacing:.22em;display:block}
   #code-ta{width:100%;height:90px;background:#0b0f14;color:#b9c2cd;border:1px solid rgba(255,255,255,.2);font:11px monospace;padding:6px;-webkit-user-select:text;user-select:text}
@@ -27,7 +34,7 @@
   const mk = (id, html) => { const d = el('div', { id: 'scr-' + id, class: 'screen scr-x' }, html); document.body.insertBefore(d, $('rot')); return d; };
   mk('opts', `<div class="ox-top"><div><div class="kicker">SETTINGS</div></div><div class="row" style="margin:0"><button data-go="layout">Edit controls</button><button data-go="career">Career</button><button class="primary" data-go="back">Done</button></div></div><div class="ox-grid" id="ox-body"></div>`);
   mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button></div><div id="lay-stage"></div><div class="small" style="position:fixed;left:0;right:0;bottom:8px;text-align:center;pointer-events:none">Drag a button to move it. Tap one, then Smaller or Bigger.</div>`).style.background = 'rgba(3,5,8,.6)';
-  mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv"></canvas>`);
+  mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span></div>`);
   mk('career', `<div class="ox-top"><div><div class="kicker">CAREER</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
   document.body.appendChild(el('div', { id: 'hp-sub' }));
   // entry points on the existing screens
@@ -107,26 +114,64 @@
   // ---------- full map ----------
   let mapLv = 0;
   function drawMap() {
-    const p = G.player; if (!p) return; const L = G.levels[mapLv] || G.levels[p.level], cv = $('map-cv'), T = HP.T || 48, k = Math.max(4, Math.floor(Math.min((innerWidth - 60) / L.w, (innerHeight - 130) / L.h)));
-    cv.width = L.w * k; cv.height = L.h * k; const c = cv.getContext('2d'); c.fillStyle = '#05070a'; c.fillRect(0, 0, cv.width, cv.height);
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (!L.seen[y * L.w + x]) continue; const t = L.get(x, y); c.fillStyle = t === '#' ? '#5d6976' : L.walkable(x, y) ? '#18212b' : '#2b3642'; c.fillRect(x * k, y * k, k, k); }
+    const p = G.player; if (!p) return;
+    const m = G.mission, L = G.levels[mapLv], cv = $('map-cv'), T = HP.T, plan = HP.cartography;
+    const name = lv => plan.floorName(m, lv), current = G.objective();
+    $('map-k').textContent = 'MAP · ' + name(mapLv);
+    $('map-o').textContent = current ? current.text + (current.level != null && current.level !== mapLv ? ' · ' + name(current.level) : '') : '';
+    const lv = $('map-lv'); lv.replaceChildren();
+    if (G.levels.length > 1) G.levels.forEach((_, i) => {
+      const b = el('button', { 'aria-pressed': String(i === mapLv), class: i === mapLv ? 'sel' : '' }, name(i));
+      b.onclick = e => { e.stopPropagation(); mapLv = i; drawMap(); }; lv.appendChild(b);
+    });
+    const screen = $('scr-map'), top = screen.querySelector('.ox-top'), style = getComputedStyle(screen);
+    const links = plan.links(m, mapLv);
+    const seen = q => L.seen[Math.floor(q.y / T) * L.w + Math.floor(q.x / T)];
+    const exploredLinks = links.filter(seen);
+    const transitNames = { up: 'stairs up', down: 'stairs down', both: 'stairs up/down', passage: 'passage' };
+    $('map-transit').innerHTML = [...new Set(exploredLinks.map(q => q.kind))].map(kind =>
+      '<canvas data-map-symbol="' + kind + '"></canvas>' + transitNames[kind]).join(' ');
+    plan.legend($('map-key'));
+    const maxW = screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
+    const maxH = Math.max(100, innerHeight - top.getBoundingClientRect().bottom - $('map-key').offsetHeight - parseFloat(style.paddingBottom) - 14);
+    const k = Math.min(maxW / L.w, maxH / L.h), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const width = L.w * k, height = L.h * k;
+    cv.style.width = width + 'px'; cv.style.height = height + 'px';
+    cv.width = Math.round(width * dpr); cv.height = Math.round(height * dpr);
+    const c = cv.getContext('2d'); c.setTransform(cv.width / width, 0, 0, cv.height / height, 0, 0);
+    c.fillStyle = '#091119'; c.fillRect(0, 0, width, height);
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      if (!L.seen[y * L.w + x]) continue;
+      const tile = L.P(x, y); if (tile.void) continue;
+      c.fillStyle = plan.ink(tile); c.fillRect(x * k, y * k, k + .3, k + .3);
+    }
     const dot = (x, y, col, r) => { c.fillStyle = col; c.beginPath(); c.arc(x / T * k, y / T * k, r, 0, 7); c.fill(); };
-    for (const o of G.mission.objectives) { const s = G.obj[o.id]; if (o.level !== mapLv || o.x == null) continue; const cur = G.objective() === o; if (s.done) dot(o.x, o.y, '#3d5a46', k * .5); else if (cur) { dot(o.x, o.y, '#ffcf70', k * .8); c.strokeStyle = '#ffcf70'; c.lineWidth = 2; c.beginPath(); c.arc(o.x / T * k, o.y / T * k, k * 1.5, 0, 7); c.stroke(); } else dot(o.x, o.y, '#8a7440', k * .5); }
+    const mark = (kind, q, size, angle) => plan.glyph(c, kind, q.x / T * k, q.y / T * k, size, angle);
+    for (const q of exploredLinks) mark(q.kind, q, Math.max(12, k * 1.8));
+    for (const o of m.objectives) {
+      if (o.level !== mapLv || o.x == null || current === o) continue;
+      dot(o.x, o.y, G.obj[o.id].done ? '#49665b' : '#a79369', Math.max(2, k * .45));
+    }
     const markers = (G.mission.bonus || []).filter(b => b.reward && !G.obj[b.id]?.done).concat(G.objective()?.alt || []);
     for (const b of markers) {
       if (b.x == null || b.level !== mapLv) continue;
       const mx = b.x / T * k, my = b.y / T * k;
       dot(b.x, b.y, b.reward ? '#8fd0ff' : '#ffcf70', k * .75);
       c.font = 'bold 10px system-ui'; c.fillStyle = 'white'; c.strokeStyle = '#081017'; c.lineWidth = 3;
-      const tx = HP.clamp(mx + k, 2, cv.width - c.measureText(b.label).width - 2), ty = Math.max(12, my - 3);
+      const tx = HP.clamp(mx + k, 2, width - c.measureText(b.label).width - 2), ty = Math.max(12, my - 3);
       c.strokeText(b.label, tx, ty); c.fillText(b.label, tx, ty);
     }
     for (const e of G.enemies) { if (e.dead || e.level !== mapLv || !(e.shownA > .3 || e.marked || G.intelT > 0)) continue; dot(e.x, e.y, e.state === 'combat' ? '#ff4a3a' : '#e8eef5', k * .42); }
     if (G.hides) for (const h of G.hides) if (h.level === mapLv && L.seen[Math.floor(h.y / T) * L.w + Math.floor(h.x / T)]) { c.fillStyle = '#4a7f9c'; c.fillRect(h.x / T * k - k * .3, h.y / T * k - k * .3, k * .6, k * .6); }
-    if (p.level === mapLv) dot(p.x, p.y, '#58ff86', k * .6);
-    const names = G.mission.levelNames || ['PENTHOUSE', 'ROOF']; $('map-k').textContent = 'MAP · ' + (names[mapLv] || ''); const o = G.objective(); $('map-o').textContent = o ? o.text + (o.level !== mapLv && o.level != null ? '  (' + (names[o.level] || 'another floor') + ')' : '') : '';
-    const lv = $('map-lv'); lv.innerHTML = ''; if (G.levels.length > 1) G.levels.forEach((q, i) => { const b = el('button', i === mapLv ? { class: 'sel' } : {}, names[i] || 'L' + i); b.addEventListener('click', e => { e.stopPropagation(); mapLv = i; drawMap(); }); lv.appendChild(b); });
+    if (current && current.level === mapLv && Number.isFinite(current.x + current.y)) {
+      const mx = current.x / T * k, my = current.y / T * k;
+      c.strokeStyle = '#ffd276'; c.lineWidth = 1.3; c.beginPath(); c.arc(mx, my, 9, 0, HP.TAU); c.stroke();
+      mark(current.kind === 'zone' ? 'exit' : 'objective', current, 16);
+    }
+    if (p.level === mapLv) mark('player', p, 18, p.ang);
+    if (lv.scrollWidth > lv.clientWidth) lv.querySelector('.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  window.addEventListener('resize', () => { if (U.screen === 'map') drawMap(); });
   // ---------- career ----------
   HP.career = () => { const P = HP.profile; return P.career || (P.career = { kills: 0, heads: 0, takedowns: 0, shots: 0, hits: 0, time: 0, runs: 0, wins: 0, deaths: 0, ghost: 0, gold: 0, wk: {} }); };
   { const r0 = U.results; U.results = (win) => { const C = HP.career(), S = G.stats; C.runs++; if (win) C.wins++; else C.deaths++; C.shots += S.shots || 0; C.hits += S.hits || 0; C.time += S.time || G.time || 0; if (win && !S.spotted) C.ghost++; HP.save('resume', null); r0(win); HP.saveProfile(); }; }

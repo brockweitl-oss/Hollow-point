@@ -75,7 +75,7 @@ button:active{transform:scale(.97)}
 <canvas id="game"></canvas>
 <div id="scr-boot" class="screen on"><div class="kicker">HOLLOW POINT</div><div class="barw"><div id="load-bar"></div></div></div>
 <div id="scr-title" class="screen"><div class="bg"></div>
-  <div class="kicker">PROTOTYPE BUILD 0.35</div>
+  <div class="kicker">PROTOTYPE BUILD 0.36</div>
   <h1>HOLLOW<br>POINT<span>ONE MAN. EVERY SHADOW.</span></h1>
   <div class="row"><button class="primary" data-go="brief">Take Contract</button><button data-go="safe">Safehouse</button></div>
   <div class="row"><button data-mode="hold">Fire button</button><button data-mode="twin">Twin-stick</button></div>
@@ -83,12 +83,15 @@ button:active{transform:scale(.97)}
   <div class="small">Landscape · headphones recommended</div>
 </div>
 <div id="scr-brief" class="screen"><div class="bg"></div>
-  <div class="kicker" id="br-act"></div><h2 id="br-name"></h2><p id="br-text"></p><ul id="br-obj"></ul><div class="small" id="br-load" style="margin:0 0 8px"></div>
+  <header class="brief-heading"><div class="kicker" id="br-act"></div><h2 id="br-name"></h2></header>
+  <div class="brief-copy"><p id="br-text"></p><div class="small" id="br-load" style="margin:0 0 8px"></div>
   <div class="keys">Tap a lamp or camera to shoot it · tap an enemy for DEAD EYE · tap your weapon to swap · tap LIGHT, NV or LASER to switch them · tap THROW to change item, hold to aim<br>Keyboard: WASD move · Shift sprint · mouse fire · Space roll · E act · Q cover · C crouch · X prone · F dead eye (click enemies, F again to fire) · N night vision · T flashlight · L laser · Tab swap · R reload · G throw · H change item</div>
-  <div class="row"><button class="primary" data-go="play">Deploy</button><button data-sf="mis">Other contract</button><button data-go="safe">Safehouse</button><button data-go="title">Back</button></div>
+  </div>
+  <ul id="br-obj"></ul>
+  <div class="row"><button class="primary" data-go="play">Deploy</button><button data-sf="mis">Contracts</button><button data-go="safe">Safehouse</button><button data-go="title">Back</button></div>
 </div>
 <div id="scr-play" class="screen" style="display:none"></div>
-<div id="scr-pause" class="screen"><div class="kicker">PAUSED</div><h2>HOLLOW POINT</h2>
+<div id="scr-pause" class="screen"><div class="kicker" id="pause-location">PAUSED</div><h2 id="pause-contract">HOLLOW POINT</h2>
   <div class="row" style="justify-content:center"><button class="primary" data-go="resume">Resume</button></div>
   <div class="row" style="justify-content:center"><button data-mode="hold">Fire button</button><button data-mode="twin">Twin-stick</button></div>
   <div class="row" style="justify-content:center"><button data-snd>Sound</button><button data-mus>Music</button><button data-tips>Tips</button><button data-go="full">Full screen</button></div>

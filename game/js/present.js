@@ -119,15 +119,20 @@
   #scr-title .row~.row button{font-size:11.5px;padding:8px 13px;background:rgba(5,7,10,.5);border-color:rgba(255,255,255,.15);color:#c3ccd6}
   #scr-title .row~.row button.sel{border-color:var(--pz-green);color:var(--pz-green)}
   /* brief: file on the left, objectives on the right */
-  #scr-brief.on{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);grid-template-rows:minmax(0,1fr) repeat(6,min-content) minmax(0,1fr);column-gap:26px;justify-items:start;align-items:start}
-  #scr-brief .bg::after{background:linear-gradient(90deg,rgba(3,5,8,.95) 0%,rgba(3,5,8,.82) 50%,rgba(3,5,8,.55) 100%)}
-  #scr-brief>*{grid-column:1}
-  #scr-brief>.bg{grid-column:auto;grid-row:auto}
-  #br-act{grid-row:2}#br-name{grid-row:3;margin:2px 0 4px}#br-text{grid-row:4;margin:2px 0 8px}#br-load{grid-row:5;color:#aeb8c4;border-left:2px solid var(--pz-green);padding-left:9px;line-height:1.5}
-  #scr-brief .keys{grid-row:6;font-size:11px;line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;max-width:62ch}
+  #scr-brief.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px clamp(16px,3vw,38px);align-items:stretch;justify-items:stretch;overflow:hidden}
+  #scr-brief .bg::after{background:linear-gradient(90deg,rgba(3,7,11,.94),rgba(4,8,12,.84) 48%,rgba(4,8,12,.46))}
+  .brief-heading{grid-area:1/1;align-self:end}
+  #br-act{line-height:1.4;margin-bottom:5px;letter-spacing:.2em}
+  #br-name{margin:0;font-size:clamp(25px,7.5vh,50px);text-wrap:balance}
+  .brief-copy{grid-area:2/1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:8px;scrollbar-width:thin;scrollbar-color:#475462 transparent}
+  #br-text{margin:0 0 12px;max-width:54ch;color:#d7dfe3}
+  #br-load{clear:both;color:#b7c5ce;border-left:2px solid #729c95;padding:2px 0 2px 10px;line-height:1.5}
+  #scr-brief .keys{font-size:11px;line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;max-width:62ch}
   #scr-brief .keys.open{-webkit-line-clamp:unset;display:block}
-  #scr-brief>.row{grid-row:7;margin-top:12px}
-  #br-obj{grid-column:2;grid-row:2/8;align-self:center;justify-self:stretch;margin:0;padding:11px 14px 12px;background:var(--pz-panel);border:1px solid var(--pz-line);border-top:2px solid var(--pz-amber);font-size:12.5px}
+  #scr-brief>.row{grid-area:3/1;align-self:end;align-items:stretch;gap:5px;margin:0;border-top:1px solid #45515a;padding-top:8px}
+  #scr-brief>.row button{padding:6px 10px;font-size:11px;letter-spacing:.09em}
+  #scr-brief>.row button.primary{padding-inline:15px}
+  #scr-brief #br-obj{grid-area:1/2/4/3;min-height:0;max-height:none;align-self:stretch;margin:0;padding:12px 14px;background:linear-gradient(155deg,rgba(18,29,36,.96),rgba(6,12,17,.91));border:1px solid #344650;border-top:2px solid var(--pz-amber);font-size:13px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#58646d transparent}
   #br-obj::before{content:"OBJECTIVES";display:block;font-family:var(--pz-cond);font-stretch:86%;font-weight:700;font-size:11px;letter-spacing:.3em;color:var(--pz-dim);margin-bottom:6px}
   #br-obj li{padding:3px 0 3px 20px;color:#e3e8ee}
   #br-obj li::before{top:8px;width:7px;height:7px;background:none;border:1.5px solid #e9edf2}
@@ -135,7 +140,6 @@
   #br-obj li.bonus::before{background:none;border-color:var(--pz-amber);transform:rotate(45deg)}
   #br-obj li:not(.bonus)+li.bonus{margin-top:7px;padding-top:9px;border-top:1px solid var(--pz-line)}
   #br-obj li:not(.bonus)+li.bonus::before{top:14px}
-  @media (max-width:640px){#scr-brief.on{grid-template-columns:minmax(0,1fr);grid-template-rows:none}#scr-brief>*{grid-row:auto!important;grid-column:1!important}}
   /* Compose the original key art around the title and keep the face in frame. */
   #scr-title .bg{background-image:none;background-color:#080d11;overflow:hidden}
   #scr-title .bg::before{content:"";position:absolute;inset:0;background:url(assets/img/c_keyart.jpg) center 12% / cover no-repeat;transform:scaleX(-1)}
@@ -160,6 +164,9 @@
     #scr-brief>:not(.bg){flex:none}
     #scr-brief #br-obj{order:2;align-self:stretch;max-height:none;overflow:visible;margin-top:6px}
     #scr-brief .row{margin-top:4px}
+    .brief-copy{overflow:visible;padding:0;margin:6px 0;overscroll-behavior:auto}
+    .brief-heading{align-self:stretch}
+    #scr-brief .row{align-self:stretch}
     #scr-brief .keys{max-width:100%}
   }
   /* pause and debrief */
@@ -167,7 +174,16 @@
   #scr-pause .kicker,#scr-result .kicker{justify-content:center}
   #scr-pause .kicker::after,#scr-result .kicker::after{content:"";flex:0 0 22px;height:2px;background:currentColor}
   #scr-pause .row{margin-top:9px}
-  #scr-pause h2{margin-bottom:6px}
+  #scr-pause h2{margin-bottom:6px;text-transform:uppercase}
+  #scr-pause #pz-rt{overflow:auto;flex:0 0 auto;max-height:24vh;border-block:1px solid #34444d;background:rgba(12,21,27,.83);padding:7px 14px;touch-action:pan-y;scrollbar-width:thin}
+  #scr-pause .row{flex-shrink:0}
+  @media (max-height:480px) and (min-width:641px){
+    #scr-pause{padding-block:8px;gap:2px}
+    #scr-pause h2{font-size:26px;margin:0}
+    #scr-pause .kicker{margin-bottom:2px}
+    #scr-pause .row{margin-top:3px}
+    #scr-pause .row button{min-height:36px;padding-block:6px}
+  }
   #scr-pause button.primary{padding:13px 44px}
   #res-title{font-size:clamp(28px,10vh,58px)}
   #res-sub{margin:2px 0 4px;color:#aeb8c4}
@@ -290,6 +306,15 @@
   #sf-body[data-tab=ops] .sf-card{min-height:86px;background-size:cover;background-position:center}
   #sf-body[data-tab=ops] .sf-card[data-art]{background-image:linear-gradient(90deg,rgba(7,10,14,.96) 30%,rgba(7,10,14,.62)),var(--art)}
   #sf-body[data-tab=ops] .sf-card.on[data-art]{background-image:linear-gradient(90deg,rgba(9,22,15,.95) 30%,rgba(9,22,15,.55)),var(--art)}
+  #sf-body[data-tab=ops] .sf-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))!important}
+  #sf-body[data-tab=ops] .sf-card[data-art]{position:relative;isolation:isolate;overflow:hidden;padding:65px 12px 10px;background:#101820;line-height:1.45}
+  #sf-body[data-tab=ops] .sf-card[data-art]::before{content:"";position:absolute;inset:0 0 auto;height:60px;background:linear-gradient(0deg,#101820 0%,transparent 40%),var(--art,linear-gradient(100deg,#23353e,#121b24)) center 40% / cover;z-index:-1}
+  .pz-floor-strip{position:absolute;left:0;right:0;top:0;height:57px;display:flex;align-items:flex-end;justify-content:space-between;padding:4px 9px;gap:5px;background:linear-gradient(90deg,rgba(3,9,13,.45),transparent 55%,rgba(7,15,21,.55));font:700 10px/1.4 var(--pz-cond);letter-spacing:.12em;text-transform:uppercase;color:#f0e4cb}
+  .pz-contract-plan{max-width:48%;height:48px;object-fit:contain;image-rendering:pixelated}
+  #sf-body[data-tab=ops] .sf-card.lock{opacity:.78}
+  #sf-body[data-tab=ops] .sf-card.lock::before{filter:saturate(.35)}
+  #sf-body[data-tab=ops] .sf-card b{line-height:1.15;font-size:16px;letter-spacing:.035em}
+  #sf-body[data-tab=ops] .sf-card em{margin:3px 0 6px;letter-spacing:.07em;color:#abb9c4}
   /* wardrobe */
   .pz-sw{display:block;height:22px;margin:-8px -10px 8px -10px;border-bottom:1px solid var(--pz-line);position:relative;overflow:hidden}
   .pz-sw.stripe{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.2) 0 1px,transparent 1px 7px)}
@@ -316,7 +341,7 @@
     const wl = (w, lab) => `<dt>${lab}</dt><dd${w ? ` style="color:${HP.RARITY[Math.min(w.rar | 0, HP.RARITY.length - 1)].c}"` : ''}>${w ? esc(w.name) + (w.tcol ? `<i style="background:rgb(${w.tcol})"></i>` : '') : '<span style="color:#5d6773">empty</span>'}</dd>`;
     const kit = g.kit.map(id => (HP.GEAR.kit[id] || {}).name).filter(Boolean);
     $('pz-hid').innerHTML = `<div class="pz-k">THE WRAITH</div><div class="pz-cls"><b style="color:${c.col}">${c.name.toUpperCase()}</b><span>LEVEL ${p.level}</span></div>
-      <div class="pz-xp"><i style="width:${Math.min(100, p.xp / need * 100)}%"></i></div><div class="pz-st"><span>${p.xp} / ${need} XP</span><span>${pts ? `<u>${pts} PT${pts === 1 ? '' : 'S'}</u> · ` : ''}<b>${p.gold}</b> GOLD</span></div>
+      <div class="pz-xp"><i style="width:${Math.min(100, p.xp / need * 100)}%"></i></div><div class="pz-st"><span>${p.xp} / ${need} XP</span><span>${pts ? `<u>${pts} PT${pts === 1 ? '' : 'S'}</u> Â· ` : ''}<b>${p.gold}</b> GOLD</span></div>
       <dl class="pz-load">${wl(ws[0], 'SLOT 1')}${wl(ws[1], 'SLOT 2')}<dt>ARMOR</dt><dd>${esc((HP.GEAR.armor[g.armor] || {}).name || '')}</dd><dt>KIT</dt><dd>${kit.length ? esc(kit.join(', ')) : '<span style="color:#5d6773">none</span>'}</dd><dt>SUIT</dt><dd>${esc(suit.name)}<i style="background:${suit.sw}"></i></dd></dl>`;
     heroSig = sigOf(); heroUp = ws[0] && ws[0].up || 'pistol';
   }
@@ -341,7 +366,7 @@
     g = c.createRadialGradient(cx, cy, R * .5, cx, cy, Math.max(w, h) * .75); g.addColorStop(0, 'rgba(4,6,9,0)'); g.addColorStop(1, 'rgba(4,6,9,.86)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     // it is a ceiling camera's picture: scan lines, a label, a clock
     c.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 0; y < h; y += 3) c.fillRect(0, y, w, 1);
-    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 · SAFEHOUSE', 9, 8);
+    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 Â· SAFEHOUSE', 9, 8);
     { const d = new Date(), z = n => String(n).padStart(2, '0'); c.textAlign = 'right'; c.fillText(z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()), w - 9, 8); }
     if (still() || (heroT % 1.6) < 1.1) { c.fillStyle = 'rgba(255,74,74,.85)'; c.beginPath(); c.arc(w - 13, h - 12, 3, 0, 6.2832); c.fill(); }
     HP.heroPanel.frames++; HP.heroPanel.drawn = !!ok; HP.heroPanel.suit = cos().suit; HP.heroPanel.up = heroUp;
@@ -380,13 +405,32 @@
   function previewCard(s, i) {
     const w = dress(HP.buildWeapon(s)), r = HP.RARITY[Math.min(s.rar | 0, HP.RARITY.length - 1)], slot = HP.profile.equip.indexOf(i), u = s.uniq && HP.UNIQUES && HP.UNIQUES[s.uniq], k = HP.SKINS[w.skin];
     const chip = (n, v) => `<span><i>${n}</i>${v}</span>`;
-    const d = el('div', { class: 'pz-wp', style: '--rc:' + (u ? '#ff6a4a' : r.c) }, `<canvas class="pz-gun"></canvas><div class="pz-wn"><b style="color:${u ? '#ff6a4a' : r.c}">${esc(w.name)}</b><em>${u ? 'Legendary' : r.n}${w.affix ? ' · ' + esc(w.affix) : ''}${slot >= 0 ? ' · slot ' + (slot + 1) : ''}${k ? ` · ${k.name} <i class="pz-skin" style="background:rgb(${k.col})"></i>` : ''}</em></div>
-      <div class="pz-chips">${chip('DMG', w.dmg + (w.pellets ? '×' + w.pellets : ''))}${chip('ROF', w.rof.toFixed(1))}${chip('MAG', w.mag)}${chip('RANGE', Math.round(w.range))}${chip('RELOAD', w.reload.toFixed(1) + 's')}${chip('SOUND', w.suppressed ? 'QUIET' : 'LOUD')}</div>`);
+    const d = el('div', { class: 'pz-wp', style: '--rc:' + (u ? '#ff6a4a' : r.c) }, `<canvas class="pz-gun"></canvas><div class="pz-wn"><b style="color:${u ? '#ff6a4a' : r.c}">${esc(w.name)}</b><em>${u ? 'Legendary' : r.n}${w.affix ? ' Â· ' + esc(w.affix) : ''}${slot >= 0 ? ' Â· slot ' + (slot + 1) : ''}${k ? ` Â· ${k.name} <i class="pz-skin" style="background:rgb(${k.col})"></i>` : ''}</em></div>
+      <div class="pz-chips">${chip('DMG', w.dmg + (w.pellets ? 'Ã—' + w.pellets : ''))}${chip('ROF', w.rof.toFixed(1))}${chip('MAG', w.mag)}${chip('RANGE', Math.round(w.range))}${chip('RELOAD', w.reload.toFixed(1) + 's')}${chip('SOUND', w.suppressed ? 'QUIET' : 'LOUD')}</div>`);
     d.pzDraw = () => drawGun(qs('canvas', d), w, s); return d;
   }
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
   let lastTab = null, keep = { tab: null, body: 0, list: 0, det: 0 }, busy = false;
   const curTab = () => { const b = qs('#scr-safe [data-sf^="tab:"].sel'); return b ? b.dataset.sf.slice(4) : 'armory'; };
+  // Cache the authored insertion floor at tile resolution. Contract cards may be rebuilt many times.
+  const contractPlans = new Map();
+  function contractPlan(m) {
+    if (contractPlans.has(m.id)) return contractPlans.get(m.id);
+    const floor = m.start?.level || 0, rows = m.levels[floor];
+    const cv = document.createElement('canvas'); cv.width = Math.max(...rows.map(row => row.length)); cv.height = rows.length;
+    cv.className = 'pz-contract-plan'; cv.setAttribute('aria-hidden', 'true');
+    const ctx = cv.getContext('2d');
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const t = HP.TILE[row[x]];
+        if (!t || t.void) continue;
+        ctx.fillStyle = t.wall ? '#a1bfcb' : t.stairs ? '#dfbd87' : t.glass ? '#60aaba' : t.outside ? '#26353c' : '#425964';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    contractPlans.set(m.id, cv);
+    return cv;
+  }
   function enhance() {
     if (busy) return; busy = true;
     try {
@@ -409,7 +453,15 @@
           if (keep.tab === 'armory') { list.scrollTop = keep.list; det.scrollTop = keep.det; }
         }
       } else if (tab === 'ops') {
-        for (const c of qa('.sf-card[data-sf^="op:"]', body)) { const m = HP.missions[c.dataset.sf.slice(3)], a = m && m.art; if (a && /^[a-z]_[a-z0-9_]+$/.test(a)) { c.dataset.art = a; c.style.setProperty('--art', `url(assets/img/${a}.jpg)`); } }
+        for (const c of qa('.sf-card[data-sf^="op:"]', body)) {
+          const m = HP.missions[c.dataset.sf.slice(3)]; if (!m?.levels?.length || c.querySelector('.pz-floor-strip')) continue;
+          c.dataset.art = m.art || '';
+          if (/^[a-z]_[a-z0-9_]+$/.test(m.art)) c.style.setProperty('--art', `url(assets/img/${m.art}.jpg)`);
+          const strip = el('div', { class: 'pz-floor-strip' });
+          const count = m.levels.length;
+          strip.append(document.createTextNode(count + (count === 1 ? ' floor' : ' floors')), contractPlan(m));
+          c.prepend(strip);
+        }
       }
       if (tab !== lastTab) { lastTab = tab; body.scrollTop = 0; body.classList.remove('pz-tabin'); if (!still()) { void body.offsetWidth; body.classList.add('pz-tabin'); } }
       else if (keep.tab === tab && tab !== 'armory') body.scrollTop = keep.body;
@@ -451,6 +503,12 @@
   // =====================================================================================================
   { const sh0 = U.show; U.show = (n) => {
       const prev = U.screen; sh0(n);
+      if (n === 'pause' && G.player && G.mission) {
+        const floor = G.player.level;
+        const name = G.mission.levelNames?.[floor] || (G.levels.length > 1 ? 'Floor ' + (floor + 1) : '');
+        $('pause-location').textContent = name ? 'PAUSED · ' + name : 'PAUSED';
+        $('pause-contract').textContent = G.mission.name;
+      }
       if (n !== 'play' && n !== prev && !still()) { const s = $('scr-' + n); if (s) { s.classList.remove('pz-enter'); void s.offsetWidth; s.classList.add('pz-enter'); } }
       if (n === 'safe') { lastTab = null; enhance(); heroStart(); }
     }; }

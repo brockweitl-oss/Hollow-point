@@ -195,5 +195,62 @@
       return best;
     }
   }
+  // Map keys are drawn in screen-space on all three maps; their shapes carry meaning in low light.
+  const linksByMission = new WeakMap();
+  const glyphs = Object.fromEntries(Object.entries({
+    up: 'M-5 3h2v-3h2v-3h2 M3 3v-7 M1 -2l2 -2 2 2',
+    down: 'M-5 -3h2v3h2v3h2 M3 -3v7 M1 2l2 2 2 -2',
+    both: 'M-4 0l2 -3 2 3 M0 0l2 3 2 -3',
+    passage: 'M-4 0h8 M1 -3l3 3 -3 3',
+    objective: 'M0 -4l4 4 -4 4 -4 -4z',
+    exit: 'M-1 -4h-3v8h3 M-1 0h6 M2 -3l3 3 -3 3',
+    player: 'M4.5 0l-8 3 1.8 -3 -1.8 -3z'
+  }).map(([name, path]) => [name, new Path2D(path)]));
+  const paper = '#101a23', linkInk = '#cec3ff';
+  HP.cartography = {
+    floorName(m, lv) { return m.levelNames?.[lv] || 'FLOOR ' + (lv + 1); },
+    ink(t) {
+      return t.wall ? '#637789' : t.glass ? '#6a9ba8' : t.door ? '#ad9369' : t.hedge ? '#354e44' :
+        t.water ? '#1b394c' : t.low ? '#435463' : t.outside ? '#182936' : '#253745';
+    },
+    links(m, lv) {
+      let plan = linksByMission.get(m);
+      if (!plan || plan.source !== m.links) {
+        plan = { source: m.links, floors: [] };
+        for (const link of m.links || []) {
+          for (const [end, dest] of [[link.a, link.b], [link.b, link.a]]) {
+            const points = plan.floors[end.level] ||= [];
+            const kind = link.passage || end.level === dest.level ? 'passage' : end.level < dest.level ? 'up' : 'down';
+            const same = points.find(q => q.x === end.x && q.y === end.y);
+            if (same && same.kind !== kind && same.kind !== 'passage' && kind !== 'passage') same.kind = 'both';
+            else if (!same) points.push({ x: end.x, y: end.y, kind });
+          }
+        }
+        linksByMission.set(m, plan);
+      }
+      return plan.floors[lv] || [];
+    },
+    legend(root) {
+      for (const cv of root.querySelectorAll('canvas[data-map-symbol]')) {
+        cv.width = cv.height = 28;
+        cv.style.cssText = 'width:14px;height:14px;vertical-align:-3px;margin:0 2px 0 5px';
+        this.glyph(cv.getContext('2d'), cv.dataset.mapSymbol, 14, 14, 27);
+      }
+    },
+    glyph(c, kind, x, y, size, angle = 0) {
+      const path = glyphs[kind]; if (!path || !Number.isFinite(x + y)) return;
+      const col = kind === 'player' ? '#9af5ce' : kind === 'objective' ? '#ffd276' : kind === 'exit' ? '#85dfaa' : linkInk;
+      c.save(); c.translate(x, y); c.scale(size / 12, size / 12);
+      if (kind === 'player') c.rotate(angle);
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      if (kind === 'player' || kind === 'objective') {
+        c.strokeStyle = paper; c.lineWidth = 2.8; c.stroke(path); c.fillStyle = col; c.fill(path);
+      } else {
+        c.fillStyle = paper; c.fillRect(-6, -6, 12, 12);
+        c.strokeStyle = col; c.lineWidth = 1.6; c.stroke(path);
+      }
+      c.restore();
+    }
+  };
   HP.Level = Level;
 })();

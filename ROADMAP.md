@@ -1,5 +1,12 @@
 # Hollow Point roadmap
 
+## Prototype build 0.36
+
+- Linked stair tiles form one directional flight, with a landing, recessed treads, handrails, an open throat and a painted stair sign on clear approaches. Rooftop hatches open onto the steps. ACT uses the authored connector name for ladders and shafts. The stairs fixture checks 48 footprints and both directions of travel.
+- Briefing, tactical map and minimap share distinct markers for up, down and same-floor passages. Floor selection preserves focus and scroll. Room labels yield to navigation markers, and unexplored connections stay concealed on the field maps.
+- Contracts show the insertion plan and floor count in the safehouse. The briefing keeps Deploy in reach on short landscape screens, and Pause identifies the active mission and floor.
+- Metro boarding strips align with train doors. Clinical bed bays, industrial machine bases and gaming and exhibit surrounds identify rooms at gameplay zoom. Street exits have thresholds and reflectors, with helipad markings reserved for roof pads.
+
 ## Visual audit and prototype build 0.34
 
 The inventory covered 697 raster assets. All 521 authored animation atlases pack into 40 mobile sheets. The checker decoded 21,368 pose cells and found visible pixels within the correct frame bounds in every case. The largest texture dimension is 4,094 pixels. Original Blender geometry and eight-way poses remain the character source. All 18 character families received a material pass. Ground contact, shoulder movement, civilian gait and sprite opacity now follow the actor more closely.

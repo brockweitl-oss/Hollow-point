@@ -119,7 +119,18 @@
       track(17, 21);
       // track 1 only shows where the train is not standing on it
       d.save(); d.beginPath(); d.rect(3 * T, 12 * T, 11 * T, 5 * T); d.rect(51 * T, 12 * T, 6 * T, 5 * T); d.clip(); track(12, 17); d.restore();
-      d.fillStyle = 'rgba(226,186,60,.75)'; d.fillRect(10 * T, 12 * T - 9, 42 * T, 5); d.fillStyle = 'rgba(226,186,60,.3)'; d.fillRect(10 * T, 21 * T + 4, 42 * T, 5);
+      // Tactile paving and paired boarding gaps follow the actual carriage doors.
+      for (const [edge, sign] of [[12 * T, -1], [21 * T, 1]]) {
+        const band = edge + (sign < 0 ? -14 : 0);
+        for (let x = 10; x <= 51; x++) {
+          d.fillStyle = sign < 0 ? '#a18c55' : '#756f50'; d.fillRect(x * T + 1, band, T - 2, 14);
+          d.fillStyle = '#554e40';
+          for (let dx = 5; dx < T - 2; dx += 8) for (const dy of [3, 9]) d.fillRect(x * T + dx, band + dy, 3, 2.5);
+          if (sign < 0 && L.P(x, 12).door) {
+            d.fillStyle = '#c6b98d'; d.fillRect(x * T + 2, band - 12, 3, 11); d.fillRect((x + 1) * T - 5, band - 12, 3, 11);
+          }
+        }
+      }
       d.fillStyle = 'rgba(255,255,255,.5)'; d.font = '700 15px sans-serif'; d.textAlign = 'center';
       for (const [x, t] of [[20, 'CAR 1'], [32, 'CAR 2'], [44, 'CAR 3']]) d.fillText(t, x * T + 24, 11.55 * T);
       d.fillStyle = 'rgba(8,14,18,.5)'; d.beginPath(); d.ellipse(18.5 * T, 27.6 * T, 5.5 * T, 1.2 * T, 0, 0, 7); d.fill();

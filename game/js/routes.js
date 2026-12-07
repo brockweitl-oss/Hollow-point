@@ -229,19 +229,38 @@
   function drawIntel(cv, m, lv) {
     const rows = m.levels[lv] || m.levels[0], h = rows.length, w = Math.max(...rows.map(r => r.length)), T = HP.T, dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth || 300, s = cw / w;
     cv.width = Math.round(cw * dpr); cv.height = Math.round(h * s * dpr); cv.style.height = Math.round(h * s) + 'px'; const c = cv.getContext('2d'); c.setTransform(dpr * s, 0, 0, dpr * s, 0, 0); c.fillStyle = '#06090d'; c.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = HP.TILE[rows[y][x] || ' '] || HP.TILE[' ']; if (d.void) continue; c.fillStyle = d.wall ? '#5b6876' : d.glass ? '#4f8fb0' : d.low ? '#3a4552' : d.hedge ? '#2c4a36' : d.water ? '#12303f' : d.door ? '#b08a4a' : d.stairs || d.elevator ? '#7d6bb0' : d.outside ? '#151c24' : '#1d2630'; c.fillRect(x, y, 1.03, 1.03); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = HP.TILE[rows[y][x] || ' '] || HP.TILE[' ']; if (d.void) continue; c.fillStyle = HP.cartography.ink(d); c.fillRect(x, y, 1.03, 1.03); }
     const px = v => v / T, dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }, box = (x, y, r, col) => { c.fillStyle = col; c.fillRect(x - r, y - r, r * 2, r * 2); c.strokeStyle = '#000'; c.lineWidth = .12; c.strokeRect(x - r, y - r, r * 2, r * 2); };
     for (const e of m.enemies || []) { if (e[0] !== lv) continue; const o = e[5] || {}, tgt = o.tag || o.vip || o.boss; if (e[4] && e[4].length > 1) { c.strokeStyle = 'rgba(255,110,90,.45)'; c.lineWidth = .14; c.setLineDash([.4, .35]); c.beginPath(); e[4].forEach((q, i) => i ? c.lineTo(q[0] + .5, q[1] + .5) : c.moveTo(q[0] + .5, q[1] + .5)); c.closePath(); c.stroke(); c.setLineDash([]); } if (!tgt) dot(e[2] + .5, e[3] + .5, e[1] === 'heavy' || e[1] === 'shield' ? .62 : .46, e[1] === 'sniper' ? '#ff9a3a' : '#ff5a4a'); }
     for (const q of m.cameras || []) if (q[0] === lv) { c.save(); c.translate(q[1], q[2]); c.rotate(q[3] || 0); c.fillStyle = 'rgba(120,200,255,.22)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 4.2, -.42, .42); c.fill(); c.fillStyle = '#8fd0ff'; c.fillRect(-.45, -.3, .9, .6); c.restore(); }
     for (const q of m.lasers || []) if (q[0] === lv) { c.strokeStyle = '#ff3a5a'; c.lineWidth = .16; c.beginPath(); c.moveTo(q[1], q[2]); c.lineTo(q[3], q[4]); c.stroke(); }
     for (const q of m.alarms || []) if (q.level === lv) box(px(q.x), px(q.y), .62, '#ffb030');
     for (const q of m.power || []) if (q.level === lv) box(px(q.sx || q.x), px(q.sy || q.y), .62, '#58a6ff');
-    for (const k of m.links || []) for (const q of [k.a, k.b]) if (q.level === lv) box(px(q.x), px(q.y), .5, '#a58cf0');
+    for (const q of HP.cartography.links(m, lv)) HP.cartography.glyph(c, q.kind, px(q.x), px(q.y), Math.max(1.9, 12 / s));
     for (const a of m.anchors || []) { if (lv !== 1) continue; c.strokeStyle = '#7fd0a0'; c.lineWidth = .2; c.beginPath(); c.arc(a.tx + .5, a.ty + .5, .6, 0, 7); c.stroke(); }
     let n = 0; c.font = '700 1.5px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const o of m.objectives || []) { n++; if (o.level !== lv) continue; const x = px(o.x), y = px(o.y), z = o.kind === 'zone'; c.fillStyle = z ? '#7fe0a0' : '#ffd060'; c.beginPath(); c.moveTo(x, y - 1.15); c.lineTo(x + 1.15, y); c.lineTo(x, y + 1.15); c.lineTo(x - 1.15, y); c.fill(); c.fillStyle = '#10151b'; c.fillText(z ? 'X' : String(n), x, y + .08); }
-    if (m.start && m.start.level === lv) { const x = px(m.start.x), y = px(m.start.y); dot(x, y, .75, '#fff'); dot(x, y, .45, '#2f8f5a'); }
-    c.font = '600 1.25px system-ui,sans-serif'; for (const r of (m.intel && m.intel.rooms) || []) if (r.level === lv) { c.fillStyle = 'rgba(0,0,0,.55)'; const tw = c.measureText(r.name).width; c.fillRect(r.x + .5 - tw / 2 - .3, r.y - .35, tw + .6, 1.7); c.fillStyle = '#dfe6ee'; c.fillText(r.name, r.x + .5, r.y + .55); }
+    if (m.start && m.start.level === lv) HP.cartography.glyph(c, 'player', px(m.start.x), px(m.start.y), Math.max(2, 14 / s), m.start.ang || 0);
+    // The floor plan carries the names. Place secondary labels around navigational marks and keep them inside the crop.
+    const occupied = [];
+    const reserve = (x, y, r = 1.4) => { if (Number.isFinite(x + y)) occupied.push([x - r, y - r, x + r, y + r]); };
+    for (const o of m.objectives || []) if (o.level === lv) reserve(px(o.x), px(o.y));
+    for (const q of HP.cartography.links(m, lv)) reserve(px(q.x), px(q.y));
+    if (m.start?.level === lv) reserve(px(m.start.x), px(m.start.y));
+    const font = Math.max(1.25, 9 / s), pad = .35, labelH = font + .5;
+    c.font = '600 ' + font + 'px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const r of m.intel?.rooms || []) {
+      if (r.level !== lv) continue;
+      const half = c.measureText(r.name).width / 2 + pad;
+      const x = HP.clamp(r.x + .5, half + .1, w - half - .1);
+      for (const offset of [0, -labelH, labelH, -2 * labelH, 2 * labelH]) {
+        const y = HP.clamp(r.y + .5 + offset, labelH / 2, h - labelH / 2);
+        const box = [x - half, y - labelH / 2, x + half, y + labelH / 2];
+        if (occupied.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) continue;
+        occupied.push(box); c.fillStyle = 'rgba(8,15,21,.88)'; c.fillRect(box[0], box[1], half * 2, labelH);
+        c.fillStyle = '#e1e7e8'; c.fillText(r.name, x, y); break;
+      }
+    }
   }
   const faces = {
     gala: [['Ansel Corvin',0],['Viktor Hale',1]], club: [['Anton Rusk',2]],
@@ -258,22 +277,34 @@
   }
   function intelHTML(m) {
     const nl = m.levels.length, names = m.levelNames || [], cnt = k => (m[k] || []).length, g = (m.enemies || []).filter(e => !(e[5] && (e[5].tag || e[5].vip || e[5].boss))).length;
-    let h = '<div class="rt-h">INTEL</div>' + portraits(m); if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
-    h += '<canvas id="rt-map"></canvas><div class="rt-key"><i style="background:#fff;border-radius:50%"></i>you <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <i style="background:#a58cf0"></i>stairs <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
+    let h = '<div class="rt-h">INTEL</div>' + portraits(m); if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button aria-pressed="${i === intelLv}" data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
+    h += '<canvas id="rt-map" aria-label="Floor plan and contract intel"></canvas><div class="rt-key"><canvas data-map-symbol="player"></canvas>insertion <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <canvas data-map-symbol="up"></canvas>stairs up <canvas data-map-symbol="down"></canvas>stairs down' + ((m.links || []).some(link => link.passage) ? ' <canvas data-map-symbol="passage"></canvas>passage' : '') + ' <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
     h += '<div class="rt-rule">' + g + ' guards on site, ' + cnt('cameras') + ' cameras, ' + cnt('lasers') + ' tripwires, ' + cnt('alarms') + ' alarm panels (all must be cut to silence the alarm), ' + (m.generator ? 'breaker with a backup generator' : 'breaker, no backup') + (m.reinforce ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
     return h;
   }
   function paint() {
     const box = document.getElementById('br-obj'), m = HP.mission && HP.mission(); if (!box || !m) return; if (intelLv >= m.levels.length || paint.m !== m.id) intelLv = m.start ? m.start.level : 0; paint.m = m.id; const old = document.getElementById('br-plan'); if (old) old.remove();
     const ks = keysFor(m); if (!ks.length) return; const done = ((HP.profile.routes || {})[m.id]) || {}, f = fails(m), mul = 1 + Math.max(0, HP.CAMPAIGN.indexOf(m.id)) * .15;
-    let h = '<div class="rt-h">APPROACH</div><div class="rt-lad">' + ks.map(k => `<span style="color:${DEF[k].col}">${done[k] ? '✓ ' : ''}${DEF[k].name} +${Math.round(DEF[k].pay * mul)}</span>`).join('<i>›</i>') + '</div>';
-    h += '<div class="rt-rule">' + (m.raid ? 'A siege: there is no quiet way.' : 'You go in a GHOST. What you do moves you right: touch a guard (fists and takedowns only knock out), kill a guard (bullets, finishers), raise the alarm. A completed report tells its recipients. Silence every guard who knows, conceal exposed bodies and let the search settle to recover GHOST. You are paid for where you finish.') + '</div>' + intelHTML(m) + (HP.gtypeBrief ? HP.gtypeBrief(m) : '') + '<div class="rt-h">OPTIONS</div>';
+    let h = intelHTML(m) + '<div class="rt-h">APPROACH</div><div class="rt-lad">' + ks.map(k => `<span style="color:${DEF[k].col}">${done[k] ? '✓ ' : ''}${DEF[k].name} +${Math.round(DEF[k].pay * mul)}</span>`).join('<i>›</i>') + '</div>';
+    h += '<div class="rt-rule">' + (m.raid ? 'A siege: there is no quiet way.' : 'You go in a GHOST. What you do moves you right: touch a guard (fists and takedowns only knock out), kill a guard (bullets, finishers), raise the alarm. A completed report tells its recipients. Silence every guard who knows, conceal exposed bodies and let the search settle to recover GHOST. You are paid for where you finish.') + '</div>' + (HP.gtypeBrief ? HP.gtypeBrief(m) : '') + '<div class="rt-h">OPTIONS</div>';
     for (const [name, opts] of problems(m)) h += '<p class="rt-p"><b>' + name + '</b>' + opts.join('<em>or</em>') + '</p>';
     if (f.length) h += '<div class="rt-fail">Contract fails if ' + f.join(', or ') + '.</div>';
     const d = document.createElement('div'); d.id = 'br-plan'; d.innerHTML = h; const fb = box.querySelector('li.bonus'); if (fb) box.insertBefore(d, fb); else box.appendChild(d);
-    const cv = document.getElementById('rt-map'); if (cv) { try { drawIntel(cv, m, intelLv); } catch (e) { cv.remove(); } }
+    const cv = document.getElementById('rt-map'); if (cv) { try { drawIntel(cv, m, intelLv); HP.cartography.legend(box); } catch (e) { cv.remove(); } }
   }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#br-plan [data-lv]'); if (!b) return; intelLv = +b.dataset.lv; paint(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#br-plan [data-lv]'); if (!b) return;
+    intelLv = +b.dataset.lv;
+    for (const other of b.parentNode.querySelectorAll('button')) {
+      other.classList.toggle('on', other === b);
+      other.setAttribute('aria-pressed', String(other === b));
+    }
+    drawIntel(document.getElementById('rt-map'), HP.mission(), intelLv);
+  });
+  window.addEventListener('resize', () => {
+    const cv = document.getElementById('rt-map');
+    if (cv && HP.ui.screen === 'brief' && cv.clientWidth) drawIntel(cv, HP.mission(), intelLv);
+  });
   const go0 = HP.go; HP.go = function (w) { const r = go0.apply(this, arguments); if (w === 'brief') paint(); return r; };
   // pause screen: where you stand and what ends the contract
   const pz0 = HP.pause; HP.pause = function () { const r = pz0.apply(this, arguments); const scr = document.getElementById('scr-pause'), R = G.rt; let el = document.getElementById('pz-rt'); if (el) el.remove(); if (!scr || !R || !R.on || U.screen !== 'pause') return r;

@@ -146,8 +146,13 @@
     // ---- top-right: minimap + pause ----
     const L = G.levels[p.level]; if (L.mini) { const ms = 1.25 * s, mw = L.mini.width * ms * .5, mh = L.mini.height * ms * .5; const mx = W - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4); c.drawImage(L.mini, mx, my, mw, mh); c.globalAlpha = 1; const k = mw / L.pw;
       for (const e of G.enemies) { if (e.dead || e.level !== p.level) continue; if (!(e.shownA > .3 || e.marked || G.intelT > 0 || (G.time - (e.heardT || -9) < 2))) continue; c.fillStyle = e.state === 'combat' ? '#ff4a3a' : e.sus > .38 ? '#ffd060' : '#e8eef5'; c.fillRect(mx + e.x * k - 1.5, my + e.y * k - 1.5, 3, 3); }
-      if (o && o.level === p.level) { c.fillStyle = '#ffcf70'; c.beginPath(); c.arc(mx + o.x * k, my + o.y * k, 3 + Math.sin(t * 5), 0, 7); c.fill(); }
-      c.fillStyle = '#58ff86'; c.beginPath(); c.arc(mx + p.x * k, my + p.y * k, 2.6, 0, 7); c.fill(); txt(c, (G.mission.levelNames || ['PENTHOUSE', 'ROOF'])[p.level], W < H ? mx + mw : mx - 6, W < H ? my + mh + 10 * s : my + 8 * s, 8 * s, '#8b97a5', 'right'); U.miniB = my + mh; }
+      const plan = HP.cartography, links = plan.links(G.mission, p.level);
+      for (const q of links) {
+        if (!L.seen[Math.floor(q.y / HP.T) * L.w + Math.floor(q.x / HP.T)]) continue;
+        plan.glyph(c, q.kind, mx + q.x * k, my + q.y * k, 7 * s);
+      }
+      if (o && o.level === p.level) plan.glyph(c, o.kind === 'zone' ? 'exit' : 'objective', mx + o.x * k, my + o.y * k, 11 * s);
+      plan.glyph(c, 'player', mx + p.x * k, my + p.y * k, 11 * s, p.ang); txt(c, plan.floorName(G.mission, p.level), W < H ? mx + mw : mx - 6, W < H ? my + mh + 10 * s : my + 8 * s, 8 * s, '#8b97a5', 'right'); U.miniB = my + mh; }
     c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(W - 34, 18); c.lineTo(W - 34, 36); c.moveTo(W - 24, 18); c.lineTo(W - 24, 36); c.stroke();
     // ---- detection arcs around the Wraith ----
     const ps = HP.worldToScreen(p.x, p.y);

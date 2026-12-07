@@ -688,7 +688,7 @@
           for (const k of G.mission.links) for (const [from, to] of [[k.a, k.b], [k.b, k.a]]) {
             if (from.level !== this.level || HP.dist(this.x, this.y, from.x, from.y) >= 60 + (this.ctx?.to === to ? 4 : 0)) continue;
             const score = this.actScore(from, to, this.ctx?.to);
-            if (score < best) { best = score; c = { label: k.passage ? k.name : to.level > this.level ? 'STAIRS UP' : 'STAIRS DOWN', kind: 'stairs', to, sub: to.level !== this.level ? 'TO ' + ((G.mission.levelNames || [])[to.level] || 'FLOOR ' + (to.level + 1)) : null }; }
+            if (score < best) { best = score; c = { label: k.passage ? k.name : (k.name || 'STAIRS') + (to.level > this.level ? ' UP' : ' DOWN'), kind: 'stairs', to, sub: to.level !== this.level ? 'TO ' + ((G.mission.levelNames || [])[to.level] || 'FLOOR ' + (to.level + 1)) : null }; }
           }
         }
         if (!c && this.stance !== 'crouch') c = this.bodyAction('loot', 50);

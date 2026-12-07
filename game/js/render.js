@@ -23,17 +23,112 @@
     timber: { trim: '#ab8064', crown: '#655448', face: '#382c28' },
   };
   const venues = { gala: 'brass', casino: 'brass', villa: 'brass', club: 'timber', tenement: 'timber', yacht: 'brass', hospital: 'cobalt', grid: 'cobalt' };
-  function stairwell(ctx, x, y, hatch) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = hatch ? '#525b5e' : '#555451'; ctx.fillRect(1, 1, T - 2, T - 2);
-    ctx.fillStyle = '#16191e'; ctx.fillRect(3, 3, T - 6, T - 6);
-    for (let i = 0; i < 5; i++) {
-      const row = 5 + i * 7, tone = 32 + i * 9;
-      ctx.fillStyle = 'rgb(' + tone + ',' + (tone + 3) + ',' + (tone + 6) + ')'; ctx.fillRect(7, row, T - 14, 5);
-      ctx.fillStyle = 'rgba(228,225,209,' + (.18 + i * .035) + ')'; ctx.fillRect(7, row + 4, T - 14, 1);
+  // One flight per marked footprint. Most authored landings use two adjoining S tiles for one link.
+  function drawStairs(f, L, flights, finish) {
+    const marked = new Map(), openHatches = new Set();
+    const links = (G.mission.links || []).filter(k => !k.passage).flatMap(k =>
+      [[k.a, k.b], [k.b, k.a]].filter(([a]) => a.level === L.idx).map(([a, b]) => ({ a, up: b.level > a.level, type: k.type })));
+    for (const id of flights) {
+      const x = (id % L.w + .5) * T, y = (Math.floor(id / L.w) + .5) * T;
+      let nearest = null, reach = T * 1.1;
+      for (const link of links) {
+        const d = Math.hypot(x - link.a.x, y - link.a.y);
+        if (d < reach) { nearest = link; reach = d; }
+      }
+      marked.set(id, nearest);
     }
-    ctx.fillStyle = '#969b98'; ctx.fillRect(4, 7, 1.5, T - 16); ctx.fillRect(T - 6, 7, 1.5, T - 16);
-    ctx.restore();
+    for (const id of flights) {
+      if (!marked.has(id)) continue;
+      const tx = id % L.w, ty = Math.floor(id / L.w), link = marked.get(id), hatch = !!L.P(tx, ty).outside;
+      const matches = (x, y) => x < L.w && y < L.h && marked.has(y * L.w + x) && marked.get(y * L.w + x) === link && !!L.P(x, y).outside === hatch;
+      let w = 1, h = 1;
+      while (matches(tx + w, ty)) w++;
+      for (; ty + h < L.h; h++) {
+        let complete = true;
+        for (let i = 0; i < w; i++) if (!matches(tx + i, ty + h)) complete = false;
+        if (!complete) break;
+      }
+      for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) marked.delete(y * L.w + x);
+      if (link && link.type && link.type !== 'stairs') continue; // The tenement draws its own shaft and fire escape fittings.
+      const cx = (tx + w / 2) * T, cy = (ty + h / 2) * T;
+      // Prefer the long axis. At a wall, give the landing and rail opening to a walkable side.
+      const options = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+      let best = -Infinity, dir = options[0];
+      for (const [dx, dy] of options) {
+        const x = dx > 0 ? tx : dx < 0 ? tx + w - 1 : Math.floor(tx + w / 2);
+        const y = dy > 0 ? ty : dy < 0 ? ty + h - 1 : Math.floor(ty + h / 2);
+        const approach = L.P(x - dx, y - dy), farther = L.P(x - 2 * dx, y - 2 * dy);
+        const open = !!approach.floor && !approach.solid;
+        const score = (open ? 12 : 0) + (dx ? w : h) * 3 + (farther.floor && !farther.solid ? 1 : 0);
+        if (score > best) { best = score; dir = [dx, dy]; }
+      }
+      const [dx, dy] = dir, angle = Math.atan2(dy, dx), length = (dx ? w : h) * T, breadth = (dx ? h : w) * T;
+      const up = !!link?.up, landing = length > T ? 16 : 10;
+      f.save(); f.translate(cx, cy); f.rotate(angle); f.translate(-length / 2, -breadth / 2);
+      f.fillStyle = hatch ? '#526171' : finish.face; f.fillRect(1, 1, length - 2, breadth - 2);
+      f.fillStyle = '#10161c'; f.fillRect(3, 3, length - 6, breadth - 6);
+      // The upper entrance looks over a dark well; the lower entrance faces lit risers.
+      const end = length - (hatch ? 8 : 5), steps = Math.max(4, Math.round((end - landing) / 10));
+      // Progressively foreshorten the run into its well. Each nosing caps a visible vertical face.
+      const edgeAt = q => landing + (end - landing) * (1.36 * q - .36 * q * q);
+      const insetAt = q => 5 + q * (up ? 2 : 6);
+      f.fillStyle = up ? '#45484b' : '#222d37';
+      f.fillRect(landing, 4, end - landing, breadth - 8);
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps, u = (i + 1) / steps, x = edgeAt(t), next = edgeAt(u);
+        const inset = insetAt(t), farInset = insetAt(u), face = Math.max(2, (next - x) * .29);
+        const shade = up ? 73 + 68 * t : 145 - 90 * t;
+        f.fillStyle = 'rgb(' + shade + ' ' + (shade + (hatch ? 8 : 3)) + ' ' + (shade + (hatch ? 12 : 1)) + ')';
+        f.beginPath(); f.moveTo(x, inset); f.lineTo(next, farInset);
+        f.lineTo(next, breadth - farInset); f.lineTo(x, breadth - inset); f.fill();
+        const front = up ? x : next - face;
+        f.fillStyle = up ? '#393936' : '#293039'; f.fillRect(front, farInset, face, breadth - 2 * farInset);
+        f.fillStyle = up ? '#cfc6af' : 'rgba(223,229,222,' + (.9 - t * .43) + ')';
+        f.fillRect(up ? front + face : front - 1.6, farInset, 1.6, breadth - 2 * farInset);
+        // Scuff in the centre, grit in the corners. Aligned with each tread instead of the tile grid.
+        f.fillStyle = 'rgba(237,224,196,.13)'; f.fillRect(x + face + 1, breadth * .28, Math.max(1, next - x - face - 3), breadth * .42);
+      }
+      // Landing slab, safety nosing and the hinged perimeter on exposed rooftop hatches.
+      f.fillStyle = hatch ? '#586168' : finish.crown; f.fillRect(1, 3, landing - 1, breadth - 6);
+      f.fillStyle = '#c4ac72'; f.fillRect(landing - 3, 5, 2, breadth - 10);
+      if (hatch) {
+        for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) openHatches.add(y * L.w + x);
+        f.fillStyle = '#4b5760'; f.fillRect(end, 4, length - end - 2, breadth - 8);
+        f.fillStyle = '#a3acac'; f.fillRect(end + 1, 6, 1.5, breadth - 12);
+        for (const y of [9, breadth - 12]) { f.fillStyle = '#888f8c'; f.fillRect(end - 2, y, 5, 3); }
+      }
+      for (const y of [4, breadth - 5]) {
+        f.fillStyle = 'rgba(7,12,17,.7)'; f.fillRect(landing + 2, y + (y < 5 ? 3 : -3), end - landing, 3);
+        for (const x of [landing + 1, (landing + end) / 2, end - 2]) {
+          f.fillStyle = '#293239'; f.fillRect(x - 1, y - 2, 3, 5);
+        }
+        f.fillStyle = hatch ? '#84959e' : finish.trim; f.fillRect(landing, y - 1, end - landing, 2.6);
+        f.fillStyle = '#d6d8cc'; f.fillRect(landing, y - 1, end - landing, .9);
+      }
+      f.restore();
+      // Paint a conventional side-profile stair sign flush with the approach floor.
+      // The trip direction stays legible when a horizontal flight is foreshortened at phone zoom.
+      if (link) {
+        const sx = cx - dx * (length / 2 + 13), sy = cy - dy * (length / 2 + 13);
+        const surface = L.at(sx, sy);
+        if (surface.floor && !surface.solid && !surface.stairs && !surface.door) {
+          f.save(); f.translate(Math.round(sx), Math.round(sy));
+          f.fillStyle = '#26363b'; f.fillRect(-11, -9, 22, 18);
+          f.strokeStyle = '#819296'; f.lineWidth = 1; f.strokeRect(-10.5, -8.5, 21, 17);
+          f.strokeStyle = '#e1d9c2'; f.lineWidth = 1.8; f.lineJoin = 'miter';
+          f.beginPath(); f.moveTo(-7, 6); f.lineTo(-3, 6); f.lineTo(-3, 3); f.lineTo(1, 3);
+          f.lineTo(1, 0); f.lineTo(5, 0); f.lineTo(5, -3); f.lineTo(8, -3); f.stroke();
+          f.beginPath(); f.moveTo(-7, 1); f.lineTo(0, -6);
+          if (up) { f.lineTo(-4, -6); f.moveTo(0, -6); f.lineTo(0, -2); }
+          else { f.moveTo(-7, -3); f.lineTo(-7, 1); f.lineTo(-3, 1); }
+          f.stroke(); f.restore();
+        }
+      }
+      // Battery nosing stays on the first step through a blackout, with the same orientation as the art.
+      const lx = cx + dx * (landing - length / 2 - 2), ly = cy + dy * (landing - length / 2 - 2);
+      L.waylights.push({ x: lx, y: ly, angle: angle + Math.PI / 2, tile: Math.floor(ly / T) * L.w + Math.floor(lx / T) });
+    }
+    return openHatches;
   }
   function finishEdges(ctx, L, tx, ty, surface, finish) {
     const soft = surface === 'carpet' || surface === 'felt';
@@ -59,6 +154,79 @@
     for (const dx of [6, T - 8]) for (const dy of [7, T - 9]) ctx.fillRect(x + dx, y + dy, 2, 2);
     ctx.globalAlpha = 1;
   }
+  function paintExitMarkings(ctx, L) {
+    let cx = 0, cy = 0, count = 0;
+    for (let i = 0; i < L.t.length; i++) {
+      const ch = L.t[i];
+      if (!HP.TILE[ch].exfil) continue;
+      const tx = i % L.w, ty = Math.floor(i / L.w), x = tx * T, y = ty * T;
+      if (ch === 'X') {
+        cx += x + T / 2; cy += y + T / 2; count++; continue;
+      }
+      // Street and quay exits have a threshold channel with inset reflectors.
+      // Adjacent gate tiles share the channel, including north/south gates.
+      const vertical = L.P(tx, ty - 1).exfil || L.P(tx, ty + 1).exfil;
+      ctx.save(); ctx.translate(x + T / 2, y + T / 2); if (vertical) ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = '#373b3c'; ctx.fillRect(-T / 2, -7, T, 14);
+      ctx.fillStyle = '#151a1c'; for (let u = -23; u < 24; u += 6) ctx.fillRect(u, -4, 3, 8);
+      ctx.fillStyle = '#918574'; ctx.fillRect(-T / 2, -8, T, 2);
+      ctx.fillStyle = '#c7b383'; ctx.fillRect(-11, 7, 22, 3); ctx.restore();
+    }
+    if (!count) return;
+    cx /= count; cy /= count;
+    ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = '#bec1a6'; ctx.globalAlpha = .78;
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, T * 2.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-30, -44); ctx.lineTo(-30, 44); ctx.moveTo(30, -44); ctx.lineTo(30, 44); ctx.moveTo(-30, 0); ctx.lineTo(30, 0); ctx.stroke(); ctx.restore();
+  }
+
+  function paintEquipmentBay(ctx, L, p) {
+    const exhibit = /^(statue|sculpture|fountain|gpiano|roulette|cardtable)$/.test(p.key);
+    const clinical = /^(hbed|optable|slab)$/.test(p.key);
+    const plant = /^(engine|generator|container_ups|container_crac)$/.test(p.key);
+    if (!(exhibit || clinical || plant)) return;
+    // Only the item's footprint and bare floor can receive its surround. A bay
+    // next to stairs, glass or another piece of furniture stops at that edge.
+    ctx.save(); ctx.beginPath();
+    ctx.rect(p.tx * T, p.ty * T, p.w * T, p.h * T);
+    for (let ty = p.ty - 1; ty <= p.ty + p.h; ty++) for (let tx = p.tx - 1; tx <= p.tx + p.w; tx++) {
+      const tile = L.P(tx, ty);
+      if (tile.floor && !tile.solid && !tile.stairs && !tile.steps && !tile.door && !tile.elevator && !tile.exfil && !tile.plat && !tile.water) ctx.rect(tx * T, ty * T, T, T);
+    }
+    ctx.clip(); ctx.translate((p.tx + p.w / 2) * T, (p.ty + p.h / 2) * T);
+    if (p.w < p.h) ctx.rotate(Math.PI / 2);
+    const w = Math.max(p.w, p.h) * T, h = Math.min(p.w, p.h) * T;
+    if (exhibit) {
+      const a = w / 2 + 24, b = h / 2 + 20;
+      // Woven octagonal surround with a double brass keyline and corner motifs.
+      const border = new Path2D(); border.moveTo(-a + 14, -b); border.lineTo(a - 14, -b); border.lineTo(a, -b + 14);
+      border.lineTo(a, b - 14); border.lineTo(a - 14, b); border.lineTo(-a + 14, b); border.lineTo(-a, b - 14); border.lineTo(-a, -b + 14); border.closePath();
+      const gaming = p.key === 'roulette' || p.key === 'cardtable';
+      ctx.fillStyle = gaming ? '#433037' : '#46403b'; ctx.fill(border);
+      ctx.strokeStyle = '#a38b64'; ctx.lineWidth = 2.5; ctx.stroke(border);
+      ctx.save(); ctx.scale((a - 5) / a, (b - 5) / b); ctx.strokeStyle = '#766b57'; ctx.lineWidth = 1; ctx.stroke(border); ctx.restore();
+      for (const sign of [-1, 1]) {
+        ctx.save(); ctx.translate(0, sign * (b - 7)); ctx.scale(1.8, 1); ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#b39c70'; ctx.fillRect(-2.7, -2.7, 5.4, 5.4); ctx.restore();
+      }
+    } else if (clinical) {
+      const x = -w / 2 - 13, y = -h / 2 - 13;
+      ctx.fillStyle = 'rgba(84,133,126,.44)'; ctx.fillRect(x, y, w + 26, h + 26);
+      ctx.strokeStyle = 'rgba(168,196,181,.78)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w + 26, h + 26);
+      // Flush headwall service strip and a ribbed foot-end wheel stop marking.
+      ctx.fillStyle = '#647f7c'; ctx.fillRect(x + 3, -h / 2, 5, h);
+      ctx.fillStyle = '#b5beb0'; for (let j = -h / 2 + 4; j < h / 2; j += 9) ctx.fillRect(-x - 8, j, 4, 4);
+    } else {
+      const x = -w / 2 - 12, y = -h / 2 - 13;
+      ctx.fillStyle = '#434744'; ctx.fillRect(x, y, w + 24, h + 26);
+      ctx.strokeStyle = '#73766c'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w + 24, h + 26);
+      ctx.fillStyle = '#242b2d'; ctx.fillRect(x + 3, y + 3, w + 18, 7);
+      for (let j = x + 6; j < -x - 8; j += 13) {
+        ctx.fillStyle = '#a58c51'; ctx.beginPath(); ctx.moveTo(j, y + 3); ctx.lineTo(j + 7, y + 3); ctx.lineTo(j + 3, y + 10); ctx.lineTo(j - 4, y + 10); ctx.fill();
+      }
+      ctx.fillStyle = '#242b2d'; for (let j = x + 5; j < -x - 5; j += 6) ctx.fillRect(j, -y - 8, 3, 5);
+    }
+    ctx.restore();
+  }
   function pattern(ctx, name) { const im = HP.assets.img['t_' + name]; if (!im || !im.width) return '#222'; const p = ctx.createPattern(im, 'repeat'); const s = (T * 5) / im.width; if (p.setTransform) p.setTransform(new DOMMatrix().scale(s)); return p; }
   R.buildLevel = (L) => {
     const mk = () => { const k = document.createElement('canvas'); k.width = L.pw; k.height = L.ph; return k; };
@@ -66,6 +234,7 @@
     const fl = {}; for (const n of ['wood', 'concrete', 'marble', 'carpet', 'roof', 'wall', 'asphalt', 'grass', 'tile', 'dance', 'hedge', 'water'].concat(HP.FLOORS || [])) fl[n] = pattern(f, n);
     const hs = (a, b, k) => { let h = (a * 374761393 + b * 668265263 + k * 2246822519 + L.idx * 97) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }; L.puddles = []; L.water = []; L.waylights = [];
     const finish = finishes[venues[G.mission.id] || 'steel'];
+    const stairTiles = [];
     const propAt = new Set(); for (const p of L.props) for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) propAt.add((p.ty + y) * L.w + p.tx + x);
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
       const ch = L.get(tx, ty), p = HP.TILE[ch]; if (p.void) continue; const x = tx * T, y = ty * T;
@@ -80,9 +249,20 @@
       if (p.water) { f.fillStyle = fl.water; f.fillRect(x, y, T, T); f.fillStyle = 'rgba(190,200,205,.5)'; if (!L.P(tx, ty - 1).water) f.fillRect(x, y, T, 5); if (!L.P(tx, ty + 1).water) f.fillRect(x, y + T - 5, T, 5); if (!L.P(tx - 1, ty).water) f.fillRect(x, y, 5, T); if (!L.P(tx + 1, ty).water) f.fillRect(x + T - 5, y, 5, T); L.water.push(x, y); continue; }
       if (p.hedge) floor = 'grass';
       if (!p.wall || propAt.has(ty * L.w + tx)) { f.fillStyle = fl[floor]; f.fillRect(x, y, T, T); if (p.outside && floor !== 'grass') { f.fillStyle = 'rgba(20,34,52,.28)'; f.fillRect(x, y, T, T); } }
-      if (p.plat || p.steps) { f.fillStyle = 'rgba(255,240,210,.07)'; f.fillRect(x, y, T, T); if (p.steps) { f.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 1; i < 4; i++) f.fillRect(x, y + i * T / 4 - 1, T, 2); } }
-      if (p.stairs) stairwell(f, x, y, p.outside);
-      if (p.stairs || p.exfil || p.elevator) {
+      if (p.plat || p.steps) { f.fillStyle = 'rgba(255,240,210,.07)'; f.fillRect(x, y, T, T); }
+      if (p.steps) {
+        // Shallow dais steps meet the raised surface along its full width.
+        const face = [[0,1], [-1,0], [0,-1], [1,0]].find(([dx,dy]) => L.P(tx + dx, ty + dy).plat) || [0,1];
+        f.save(); f.translate(x + T / 2, y + T / 2); f.rotate(Math.atan2(face[1], face[0]) - Math.PI / 2);
+        for (let i = 0; i < 3; i++) {
+          const edge = -T / 2 + i * 16;
+          f.fillStyle = 'rgba(14,17,21,.62)'; f.fillRect(-T / 2, edge, T, 4);
+          f.fillStyle = 'rgba(234,224,201,.65)'; f.fillRect(-T / 2, edge + 4, T, 2);
+        }
+        f.restore();
+      }
+      if (p.stairs) stairTiles.push(ty * L.w + tx);
+      if (p.exfil || p.elevator) {
         // A little battery-backed fitting and non-slip edge mark the threshold even during a blackout.
         const sx = x + 9, sy = y + T - 7;
         f.fillStyle = '#0d1517'; f.fillRect(sx - 3, sy - 3, 18, 7);
@@ -115,9 +295,9 @@
       if (p.door) { const horiz = !L.walkable(tx - 1, ty) || !L.walkable(tx + 1, ty); f.fillStyle = 'rgba(190,180,150,.2)'; if (horiz) f.fillRect(x, y + T / 2 - 9, T, 18); else f.fillRect(x + T / 2 - 9, y, 18, T);
         for (const [dx, dy] of horiz ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]) { const q = L.P(tx + dx, ty + dy); if (!q.floor || !(q.floor === 'concrete' || q.floor === 'asphalt')) continue; f.save(); f.beginPath(); f.rect((tx + dx) * T + (dx > 0 ? 0 : dx < 0 ? T - 10 : 0), (ty + dy) * T + (dy > 0 ? 0 : dy < 0 ? T - 10 : 0), dx ? 10 : T, dy ? 10 : T); f.clip(); f.strokeStyle = 'rgba(225,185,60,.36)'; f.lineWidth = 5; for (let i = -T; i < T * 2; i += 14) { f.beginPath(); f.moveTo((tx + dx) * T + i, (ty + dy) * T); f.lineTo((tx + dx) * T + i + T, (ty + dy) * T + T); f.stroke(); } f.restore(); } }
     }
-    // helipad paint
-    let ex = 0, ey = 0, en = 0; for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) if (L.P(tx, ty).exfil) { ex += tx + .5; ey += ty + .5; en++; }
-    if (en) { ex = ex / en * T; ey = ey / en * T; f.strokeStyle = 'rgba(255,170,70,.55)'; f.lineWidth = 5; f.beginPath(); f.arc(ex, ey, T * 2.2, 0, 7); f.stroke(); f.lineWidth = 9; f.beginPath(); f.moveTo(ex - 30, ey - 44); f.lineTo(ex - 30, ey + 44); f.moveTo(ex + 30, ey - 44); f.lineTo(ex + 30, ey + 44); f.moveTo(ex - 30, ey); f.lineTo(ex + 30, ey); f.stroke(); }
+    paintExitMarkings(f, L);
+    for (const prop of L.props) paintEquipmentBay(f, L, prop);
+    const openHatches = drawStairs(f, L, stairTiles, finish);
     // contact shadows: darken floor next to anything tall (ambient occlusion)
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
       const p = L.P(tx, ty); if (!(p.wall || p.low || p.glass || p.plat || p.hedge) || propAt.has(ty * L.w + tx)) continue; const x = tx * T, y = ty * T; const hgt = p.wall || p.hedge ? 26 : p.plat ? 12 : 14;
@@ -138,7 +318,10 @@
       const p = L.P(tx, ty), x = tx * T, y = ty * T; if (p.low && !p.anchor && !p.broken && !propAt.has(ty * L.w + tx)) { coverTop(lw, x, y, fl.wall, finish); }
       if (p.anchor) { lw.fillStyle = fl.wall; lw.fillRect(x, y, T, T); lw.fillStyle = 'rgba(0,0,0,.25)'; lw.fillRect(x, y, T, T); drawProp(lw, 'anchor', x + T / 2, y + T / 2, T * 1.3, T * .8, 0); }
     }
-    for (const p of L.props) drawProp(p.key.indexOf('container') === 0 ? w : lw, p.key, (p.tx + p.w / 2) * T, (p.ty + p.h / 2) * T, p.w * T, p.h * T, p.rot);
+    for (const p of L.props) {
+      if (p.key === 'hatch' && openHatches.has(p.ty * L.w + p.tx)) continue; // The hinged lid is drawn standing open at the far end.
+      drawProp(p.key.indexOf('container') === 0 ? w : lw, p.key, (p.tx + p.w / 2) * T, (p.ty + p.h / 2) * T, p.w * T, p.h * T, p.rot);
+    }
     // walls: textured tops with a bevel; glass panes
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
       const p = L.P(tx, ty), x = tx * T, y = ty * T;
@@ -346,9 +529,10 @@
     c.setTransform(Z, 0, 0, Z, ox, oy); c.globalCompositeOperation = 'lighter';
     for (const lamp of L.waylights) {
       if (!onS(lamp.x, lamp.y, 28) || !L.seen[lamp.tile]) continue;
+      c.save(); c.translate(lamp.x, lamp.y); if (lamp.angle) c.rotate(lamp.angle);
       c.fillStyle = lamp.exit ? 'rgba(120,192,157,.13)' : 'rgba(240,193,112,.12)';
-      c.beginPath(); c.ellipse(lamp.x, lamp.y - 3, 14, 7, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = lamp.exit ? '#97d5b0' : '#dbb977'; c.fillRect(lamp.x - 5, lamp.y - 1, 10, 2);
+      c.beginPath(); c.ellipse(0, -3, 14, 7, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = lamp.exit ? '#97d5b0' : '#dbb977'; c.fillRect(-5, -1, 10, 2); c.restore();
     }
     for (const l of L.lights) { if (!l.on || !onS(l.x, l.y, 40) || !L.seen[Math.floor(l.y / T) * L.w + Math.floor(l.x / T)]) continue; const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, 26); g.addColorStop(0, HP.hexA(l.color, .9)); g.addColorStop(.25, HP.hexA(l.color, .35)); g.addColorStop(1, HP.hexA(l.color, 0)); c.fillStyle = g; c.fillRect(l.x - 26, l.y - 26, 52, 52); }
     // wet ground carries the lamps: every puddle near a light holds a smear of its colour

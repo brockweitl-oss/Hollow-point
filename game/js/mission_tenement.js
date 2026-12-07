@@ -365,7 +365,6 @@
   const cx0 = PP.context; PP.context = function () {
     cx0.call(this); if (!on() || this.state !== 'normal') return;
     const c0 = this.ctx;
-    if (c0 && c0.kind === 'stairs') { for (const k of G.mission.links) if ((k.a === c0.to || k.b === c0.to) && k.name) c0.label = k.name + (c0.to.level > this.level ? ' UP' : ' DOWN'); return; }
     if (c0 && c0.kind !== 'vault') return;
     for (const a of G.te.ropes) {
       if (this.level === a.level && HP.dist(this.x, this.y, a.x, a.y) < 78) { this.ctx = { label: 'RAPPEL', kind: 'rappel', a }; return; }

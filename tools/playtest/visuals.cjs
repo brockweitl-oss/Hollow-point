@@ -19,6 +19,19 @@ module.exports = async page => {
         throw Error('Portrait objectives overlap briefing controls');
       if (innerWidth > innerHeight && objectives.left < title.right && objectives.top < title.bottom)
         throw Error('Landscape briefing columns overlap');
+      for (const id of HP.CAMPAIGN) {
+        HP.profile.mission = id; HP.go('brief');
+        const deploy = bounds('#scr-brief [data-go="play"]');
+        if (innerWidth > innerHeight && (deploy.top < 0 || deploy.bottom > innerHeight + 1))
+          throw Error(id + ' deploy control outside landscape viewport');
+      }
+      HP.go('safe');
+      document.querySelector('[data-sf="tab:ops"]').click();
+      await new Promise(requestAnimationFrame);
+      for (const card of document.querySelectorAll('#sf-body [data-sf^="op:"]')) {
+        if (card.querySelectorAll('.pz-contract-plan').length !== 1) throw Error('Missing insertion plan on ' + card.dataset.sf);
+      }
+      if (document.querySelectorAll('#sf-body .pz-contract-plan').length !== HP.CAMPAIGN.length) throw Error('Missing contract cards');
       const story = HP.story;
       story.cs.play([story.scene('pre', 'prologue')]);
       story.cs.all();
