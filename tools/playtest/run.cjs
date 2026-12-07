@@ -4,7 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
-const fixtures = { device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs') };
+const fixtures = { stride: require('./stride.cjs'), traverse: require('./traverse.cjs'), patrol: require('./patrol.cjs'), device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs') };
 const contracts = require('./contracts.cjs');
 const { serveGame } = require('./server.cjs');
 const args = process.argv.slice(2);
@@ -50,12 +50,18 @@ async function run(browser, id, base) {
       await page.waitForFunction((id) => HP.game.mission?.id === id && HP.ui.screen === 'play', {}, id);
       const c = await controls(page);
       await wait(600);
-      await lessons[id](c);
-      await page.waitForFunction(
-        (id) => HP.ui.screen === 'training' && !!HP.profile.train[id],
-        { timeout: 4500 },
-        id,
-      );
+      // Large arenas can finish midway through a held input. Observe the saved
+      // tick immediately, before subsequent taps can select another lesson.
+      const saved = (key) => HP.ui.screen === 'training' && !!HP.profile.train?.[key];
+      const stop = new AbortController();
+      try {
+        await Promise.race([
+          page.waitForFunction(saved, { polling: 'raf', timeout: 360000, signal: stop.signal }, id),
+          lessons[id](c).then(() => page.waitForFunction(saved, { timeout: 4500, signal: stop.signal }, id)),
+        ]);
+      } finally {
+        stop.abort();
+      }
       outcome = 'reached the completion screen with its saved tick.';
     } else {
       const [contract, style] = id.split('/');

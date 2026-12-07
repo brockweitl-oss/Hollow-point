@@ -119,23 +119,47 @@
         }
         // slide along the wall; pull away to leave
         else if (mx * c.nx + my * c.ny > .72 && mag > .6) { this.leaveCover(); }
-        else { const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along) * mag;
+        else { const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along);
           const ahead = L.coverNear(this.x + mx * 12, this.y + my * 12, 30); if (!ahead && mag > .1) { mx = my = mag = 0; } else if (ahead) { c.low = ahead.low; }
           this.x += (c.wx + c.nx * (this.r + 1) - this.x) * (c.nx ? 1 : 0) * Math.min(1, dt * 12); this.y += (c.wy + c.ny * (this.r + 1) - this.y) * (c.ny ? 1 : 0) * Math.min(1, dt * 12); }
       }
       // speed
-      let max; this.sprinting = false;
-      if (this.cover) max = SPEED.cover; else if (this.stance === 'prone') max = SPEED.prone; else if (this.stance === 'crouch') max = SPEED.crouch * HP.M.crouchSpeed;
-      else if (mag > .92 || I.held.sprint) { max = this.target && this.firing ? SPEED.run : SPEED.sprint; this.sprinting = max === SPEED.sprint; } else if (mag > .55) max = SPEED.run; else max = SPEED.walk;
-      if (this.focusOn) max *= 3.2; // the Wraith is not slowed as much as the world
-      max *= HP.M.speed; if (this.drag) max = Math.min(max, 118 - Math.max(0, this.drag.r - 13) * 4); if (this.hostage) { max = Math.min(max, 92); this.sprinting = false; }
-      const sp = mag > .05 ? max * (this.stance === 'stand' && !this.cover ? 1 : Math.min(1, mag * 1.4)) : 0;
+      let sp = 0; this.sprinting = false;
+      if (mag > .05) {
+        if (this.cover || this.stance !== 'stand') {
+          const cap = this.cover ? SPEED.cover : this.stance === 'prone' ? SPEED.prone : SPEED.crouch * HP.M.crouchSpeed;
+          sp = cap * Math.min(1, (mag - .05) / .65);
+        } else {
+          // Keyboard run and sprint use .7 and 1. The thumbstick can feather either side of both gaits.
+          if (mag <= .4) sp = SPEED.walk * (mag - .05) / .35;
+          else if (mag <= .7) sp = HP.lerp(SPEED.walk, SPEED.run, (mag - .4) / .3);
+          else sp = HP.lerp(SPEED.run, SPEED.sprint, (mag - .7) / .3);
+          this.sprinting = (mag > .92 || I.held.sprint) && !this.drag && !this.hostage && !(this.target && this.firing);
+          if (this.target && this.firing) sp = Math.min(sp, SPEED.run);
+        }
+      }
+      sp *= HP.M.speed * (this.focusOn ? 3.2 : 1);
+      if (this.drag) sp = Math.min(sp, 118 - Math.max(0, this.drag.r - 13) * 4);
+      if (this.hostage) sp = Math.min(sp, 92);
       const l = Math.hypot(mx, my) || 1; const tvx = mx / l * sp, tvy = my / l * sp;
-      const acc = Math.min(1, dt * (sp > 0 ? 11 : 15)); // slow in / slow out
-      const ovx = this.vx, ovy = this.vy; this.vx += (tvx - this.vx) * acc; this.vy += (tvy - this.vy) * acc;
-      an.lean.x = HP.lerp(an.lean.x, (this.vx - ovx) * .5, .2); an.lean.y = HP.lerp(an.lean.y, (this.vy - ovy) * .5, .2);
-      this.x += this.vx * dt; this.y += this.vy * dt;
+      const ovx = this.vx, ovy = this.vy;
+      const braking = sp === 0 || ovx * tvx + ovy * tvy < 0 || Math.hypot(ovx, ovy) > sp + 1;
+      const response = braking ? 24 : 14, blend = -Math.expm1(-response * dt);
+      this.vx += (tvx - ovx) * blend; this.vy += (tvy - ovy) * blend;
+      const leanBlend = -Math.expm1(-18 * dt);
+      an.lean.x = HP.lerp(an.lean.x, (tvx - ovx) * .28, leanBlend);
+      an.lean.y = HP.lerp(an.lean.y, (tvy - ovy) * .28, leanBlend);
+      // Integrate the velocity curve over the frame so touch travel agrees across refresh rates.
+      this.x += tvx * dt + (ovx - tvx) * blend / response;
+      this.y += tvy * dt + (ovy - tvy) * blend / response;
+      if (!sp && Math.hypot(this.vx, this.vy) < .25) this.vx = this.vy = 0;
+      const intendedX = this.x, intendedY = this.y;
       const wasPlat = this.onPlat; const hit = L.collide(this);
+      if (hit) {
+        const nx = this.x - intendedX, ny = this.y - intendedY, lengthSq = nx * nx + ny * ny;
+        const inward = this.vx * nx + this.vy * ny;
+        if (inward < 0) { this.vx -= nx * inward / lengthSq; this.vy -= ny * inward / lengthSq; }
+      }
       // dropping off a ledge: land with a squash
       const t2 = L.at(this.x, this.y); if (wasPlat && !(t2.plat || t2.steps)) { an.sq.x = .82; an.land = 1; F.dust(this.x, this.y, this.level, 5); HP.audio.play('step', this.x, this.y, .9); G.noise(this.x, this.y, this.level, 90, 'step', this); }
       // auto-vault when pushing into something vaultable
@@ -143,9 +167,10 @@
       const cur = an.groundSpeed = dt > 0 ? distance / dt : 0;
       if (hit && mag > .7 && !this.cover && this.stance !== 'prone') { this.pushT += rdt; if (this.pushT > (this.sprinting ? .12 : .34)) { const v = this.findVault(Math.atan2(my, mx)); if (v) this.startVault(v); this.pushT = 0; } } else this.pushT = 0;
       // footsteps: sound + dust/splash + noise rings
-      if (cur > 20) {
+      an.runGait = cur > (an.runGait ? 165 : 180);
+      if (cur > 2) {
         this.moveAng = Math.atan2(dy, dx);
-        const stride = this.stance === 'prone' ? 42 : this.stance === 'crouch' ? 52 : cur > 175 ? 105 : 76;
+        const stride = this.stance === 'prone' ? 42 : this.stance === 'crouch' ? 52 : HP.lerp(76, 105, HP.clamp((cur - SPEED.walk) / (SPEED.run - SPEED.walk), 0, 1));
         const cycle = an.gait || 0;
         an.gait = (cycle + distance / stride) % 1;
         an.walk = (an.walk + distance / 30) % (Math.PI * 2);
@@ -790,7 +815,7 @@
       else if (st === 'climb') { full = 'f_climb'; f = A.frame(CH, full, this.st); }
       else if (st === 'takedown') { const q = this.tdFrame(); full = q[0]; f = q[1]; }
       else if (st === 'melee') { const mv = this.ml.mv; full = mv.k; f = Math.min(4, Math.floor(this.st / mv.D * 10) / 2); }
-      else if (this.stance === 'prone') { const fired = tm - (an.fireAt == null ? -9 : an.fireAt); full = 'f_' + wk + (sp > 12 ? '_crawl' : fired < .1 ? '_pfire' : '_prone'); f = sp > 12 ? Math.floor((an.gait || 0) * 6) : fired < .1 ? Math.floor(fired * 20) : 0; }
+      else if (this.stance === 'prone') { const fired = tm - (an.fireAt == null ? -9 : an.fireAt); full = 'f_' + wk + (sp > 2 ? '_crawl' : fired < .1 ? '_pfire' : '_prone'); f = sp > 2 ? Math.floor((an.gait || 0) * 6) : fired < .1 ? Math.floor(fired * 20) : 0; }
       if (st === 'hang' || st === 'rappel' || st === 'climb') { const r = this.rap; c.save(); c.strokeStyle = '#101219'; c.lineWidth = 5; c.beginPath(); c.moveTo(r.x, r.y);
         const gripX = x + Math.cos(this.ang + .8)*8, gripY = y + Math.sin(this.ang + .8)*8;
         const sway = Math.sin(this.st * 8) * (st === 'hang' ? 1.8 : 3);
@@ -803,11 +828,11 @@
         c.beginPath(); c.moveTo(-6,-6); c.lineTo(0,-6); c.lineTo(4,0); c.lineTo(0,6); c.lineTo(-6,6); c.stroke(); c.restore();
       }
       if (full) { put(full, f, fa, x, y)(); return; }
-      const crouch = this.stance === 'crouch' && !(this.cover && this.cover.low && an.pop > .5), moving = sp > 14;
+      const crouch = this.stance === 'crouch' && !(this.cover && this.cover.low && an.pop > .5), moving = sp > 2;
       // pop out of cover when firing
       if (this.cover && !this.cover.go) { const k = this.cover.home ? 0 : 3 + (this.cover.low ? an.pop * 3 : 0); x -= this.cover.nx * k; y -= this.cover.ny * k; }
       // legs follow the travel direction (walk cycle is distance-driven so feet do not slide); torso follows the aim
-      const run = !crouch && sp > 175 && !!A.get(CH, 'l_run');
+      const run = !crouch && (st === 'normal' ? an.runGait : sp > 175) && !!A.get(CH, 'l_run');
       let lk = crouch ? (moving ? 'l_cwalk' : 'l_cstand') : (moving ? (run ? 'l_run' : 'l_walk') : 'l_stand'), la = a, lf = 0;
       if (moving) { const L = A.legs(a, this.moveAng, an.gait || 0, 8); la = L.ang; lf = L.f; }
       const pre = (crouch ? 'uc_' : 'u_') + wk + '_', fired = tm - (an.fireAt == null ? -9 : an.fireAt); let uk, uf;

@@ -25,7 +25,7 @@
       this.weapon = d.weapon ? Object.assign({}, HP.WEAPONS[d.weapon]) : null; if (this.weapon) { this.ammo = this.weapon.mag; this.weapon.suppressed = 0; if (this.weapon.noise < 500) this.weapon.noise = 560; this.weapon.snd = d.weapon === 'pistol' ? 'shot' : this.weapon.snd; this.weapon.speed *= .5; }
       this.flash = !!(o.light) || (!!patrol && type !== 'dog' && !!d.weapon) || !!d.light; this.torch = this.flash; this.fireCd = 0; this.burstN = 0; this.restT = HP.rand(.2, .8); this.aimT = 0; this.reloadT = 0; this.token = false; this.react = 0; this.callT = 0;
       this.stag = 0; this.thinkT = HP.rand(0, .5); this.lookT = 0; this.lookBase = this.ang; this.pause = 0; this.strafe = 1; this.cov = null; this.bodyT = HP.rand(0, .5); this.biteCd = 0; this.lunge = 0;
-      this.an = { walk: 0, side: 1, sq: { x: 1, v: 0 }, rec: { x: 0, v: 0 }, hurt: 0, bang: 0, q: 0 }; this.sq = 1; this.dead = false; this.marked = false; this.grabbed = false; this.shakeX = 0; this.spin = 0;
+      this.an = { gait: 0, travelSpeed: 0, travelAngle: this.ang, sq: { x: 1, v: 0 }, rec: { x: 0, v: 0 }, hurt: 0, bang: 0, q: 0 }; this.sq = 1; this.dead = false; this.marked = false; this.grabbed = false; this.shakeX = 0; this.spin = 0;
       this.role = null; this.blind = 0; this.meleeT = 0; this.radioT = 0; this.throwT = 0; this.delayT = 0; this.shownA = 0; this.nadeN = type === 'rifle' || type === 'guard' || type === 'shield' ? 1 : 0; if (this.vip) this.nadeN = 0;
       this.noPlat = true; this.reinforce = !!o.reinforce; this.sawPlayer = false; this.seen = false;
     }
@@ -134,9 +134,26 @@
       if (this.meleeT > 0) { const was = this.meleeT, p = G.player; this.meleeT -= dt; this.vx *= .6; this.vy *= .6; if (was > .17 && this.meleeT <= .17 && !p.dead && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 56) { p.hurtMelee(this.type === 'heavy' ? 20 : this.type === 'striker' ? 14 : 10, Math.atan2(p.y - this.y, p.x - this.x)); this.an.rec.v += 220; } }
       else if (this.state === 'combat' && this.weapon && !this.def.boss && this.type !== 'dog' && this.biteCd <= 0 && this.seen && this.reloadT <= 0) { const p = G.player; if (p.state !== 'takedown' && HP.dist(this.x, this.y, p.x, p.y) < 42) { this.meleeT = .36; this.biteCd = this.type === 'striker' ? 1.2 : 1.9; this.aim = Math.atan2(p.y - this.y, p.x - this.x); this.burstN = 0; HP.audio.play('whoosh', this.x, this.y, .6); } }
       const fn = this['s_' + this.state]; if (fn) fn.call(this, dt, L);
-      const sp = Math.hypot(this.vx, this.vy);
+      const x0 = this.x, y0 = this.y;
       this.x += this.vx * dt; this.y += this.vy * dt; L.collide(this);
-      if (sp > 12) { an.walk += sp * dt / 26; if (an.walk > Math.PI) { an.walk -= Math.PI; an.side *= -1; if (this.level === G.player.level) { if (this.shownA < .3 && sp > 90 && HP.dist(this.x, this.y, G.player.x, G.player.y) < 430) { this.heardT = G.time; F.ring(this.x, this.y, 16, '255,170,130', this.level, .5); } HP.audio.play(L.at(this.x, this.y).outside ? 'step_wet' : 'step', this.x, this.y, this.type === 'heavy' ? .5 : .16); if (L.at(this.x, this.y).outside) F.splash(this.x, this.y, this.level); } } }
+      const dx = this.x - x0, dy = this.y - y0;
+      // Depenetration and scripted teleports are not strides.
+      const distance = Math.min(Math.hypot(dx, dy), Math.hypot(this.vx, this.vy) * dt);
+      const sp = an.travelSpeed = dt > 0 ? distance / dt : 0;
+      if (sp > 8) {
+        an.travelAngle = Math.atan2(dy, dx);
+        const stride = this.type === 'dog' ? 56 : this.wounded() ? 54 : sp > 125 ? 102 : 75;
+        const next = an.gait + distance / stride;
+        const planted = Math.floor(next * 2) !== Math.floor(an.gait * 2);
+        an.gait = next % 1;
+        if (planted && this.level === G.player.level) {
+          if (this.shownA < .3 && sp > 90 && HP.dist(this.x, this.y, G.player.x, G.player.y) < 430) {
+            this.heardT = G.time; F.ring(this.x, this.y, 16, '255,170,130', this.level, .5);
+          }
+          HP.audio.play('step', this.x, this.y, this.type === 'heavy' ? .5 : .16);
+          if (G.mission.rain && L.at(this.x, this.y).outside) F.splash(this.x, this.y, this.level);
+        }
+      }
       // body follows where he looks, unless walking somewhere else calmly
       const calm = this.state === 'patrol' || this.state === 'return' || this.state === 'investigate' || this.state === 'search' || this.state === 'alarmrun';
       if (calm && sp > 20 && this.pause <= 0 && isFinite(this.moveAng)) this.look(this.moveAng, 5, dt);
@@ -399,19 +416,24 @@
     draw(c) {
       const A = HP.anim, an = this.an, t = this.type, tm = G.time, CH = this.spr; let x = this.x + (this.shakeX || 0), y = this.y, a = this.ang;
       const al = this.shownA * (this.exA == null ? 1 : this.exA); if (al < .03) return; const so = this.shOff || [5, 7];
-      const sp = Math.hypot(this.vx, this.vy), sh = [so[0], so[1], this.noSh ? 0 : .4 * al], o = { sq: an.sq.x * this.sq, flash: an.hurt > 0 ? .55 : 0, alpha: al, sc: this.def.big || 1 };
-      const put = (k, f, ang, px, py) => { A.draw(c, CH, k, f, ang, px, py, { shadow: sh, shadowOnly: true, sc: this.def.big || 1 }); return () => A.draw(c, CH, k, f, ang, px, py, o); };
+      const sp = an.travelSpeed, sh = [so[0], so[1], this.noSh ? 0 : .4 * al], o = { sq: an.sq.x * this.sq, flash: an.hurt > 0 ? .55 : 0, alpha: al, sc: this.def.big || 1 };
+      const put = (k, f, ang, px, py) => {
+        const layer = k.startsWith('l_') ? 'legFacing' : 'bodyFacing';
+        const facing = an[layer] = A.facing(ang, an[layer]);
+        A.draw(c, CH, k, f, ang, px, py, { facing, shadow: sh, shadowOnly: true, sc: o.sc });
+        return () => A.draw(c, CH, k, f, ang, px, py, {...o, facing});
+      };
       if (t === 'dog') {
         let k, f;
         if (this.dead) { k = 'f_death'; f = A.frame(CH, k, this.deadT); a = this.deadAng + Math.PI; o.sq = 1; sh[2] = this.noSh ? 0 : .28; }
         else if (this.lunge > 0) { k = 'f_bite'; f = Math.min(2, Math.floor((1 - this.lunge / .28) * 3)); }
-        else if (sp > 30) { k = 'f_run'; f = Math.floor(((((an.walk * 26 / 52) % 1) + 1) % 1) * 6); }
+        else if (sp > 30) { k = 'f_run'; f = Math.floor(an.gait * 6); }
         else { k = 'f_stand'; f = A.frame(CH, k, tm + this.x * .01); }
         put(k, f, a, x, y)(); return;
       }
       const has = k => HP.animData.chars[CH] && HP.animData.chars[CH][k];
       if (this.dead) { o.sq = 1; sh[0] = 3; sh[1] = 4; sh[2] = this.noSh ? 0 : .3; if (this.pose && has(this.pose[0])) put(this.pose[0], this.pose[1], this.tdFace, x, y)(); else { const dk = this.dk || 'f_death'; put(dk, A.frame(CH, dk, this.deadT), this.deadAng + (dk === 'f_death2' ? 0 : Math.PI), x, y)(); } return; }
-      if (this.held && has('f_held')) { put('f_held', Math.floor((((G.player.an.walk * 30 / 40) % 1) + 1) % 1 * 4), a, x, y)(); return; }
+      if (this.held && has('f_held')) { put('f_held', Math.floor((G.player.an.gait || 0) * 4), a, x, y)(); return; }
       if (this.grabbed) { const p = G.player, q = p.state === 'takedown' && p.victim === this ? p.tdFrame() : null; if (q && has(q[2])) put(q[2], q[3], a, x, y)(); else put('f_hit', 0, a, x, y)(); return; }
       if (this.reelT > 0 && has('f_reel')) { put('f_reel', this.reelT > .5 ? 0 : this.reelT > .25 ? 1 : 2, a, x, y)(); return; }
       if (this.stag > 0 || (this.blind > 0 && this.state !== 'combat')) { put('f_hit', this.stag > .45 ? 0 : 1, a + Math.sin(this.stag * 14) * .2, x, y)(); return; }
@@ -420,7 +442,7 @@
       const run = moving && sp > 125 && has('l_run');
       const wnd = this.wounded(), limp = moving && wnd && has('l_limp');
       let lk = ducked ? 'l_cstand' : moving ? (limp ? 'l_limp' : run ? 'l_run' : 'l_walk') : 'l_stand', la = a, lf = 0;
-      if (moving) { const L = A.legs(a, Math.atan2(this.vy, this.vx), an.walk * 26 / (limp ? 24 : run ? 56 : 33), 8); la = L.ang; lf = L.f; }
+      if (moving) { const L = A.legs(a, an.travelAngle, an.gait, 8); la = L.ang; lf = L.f; }
       const fired = tm - (an.fireAt == null ? -9 : an.fireAt); let uk, uf = 0;
       if (this.reloadT > 0) { an.relMax = Math.max(an.relMax || 0, this.reloadT); uk = 'u_reload'; uf = Math.floor((1 - this.reloadT / an.relMax) * 4); } else an.relMax = 0;
       if (!uk && an.flinch > 0 && !ducked && has('u_flinch')) { uk = 'u_flinch'; uf = Math.min(2, Math.floor((1 - an.flinch / .21) * 3)); }

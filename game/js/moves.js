@@ -77,7 +77,7 @@
   // ---------------- LEDGE: over the edge, hang, shimmy, climb back ----------------
   function startHang(p, e) {
     const soft = p.stance === 'crouch', L = G.levels[p.level], h = hangPos(e, clamp(p.x, e.tx * T + 8, e.tx * T + T - 8), clamp(p.y, e.ty * T + 8, e.ty * T + T - 8));
-    begin(p, 'mvin'); p.mvm = { nx: e.nx, ny: e.ny, via: e.via, tx: e.tx, ty: e.ty, x0: p.x, y0: p.y, px: h.x, py: h.y, soft, sh: 0, v: 0, land: null, pull: null, push: 0 };
+    begin(p, 'mvin'); p.mvm = { nx: e.nx, ny: e.ny, via: e.via, tx: e.tx, ty: e.ty, x0: p.x, y0: p.y, px: h.x, py: h.y, soft, sh: 0, gripPhase: 0, v: 0, land: null, pull: null, push: 0 };
     p.stance = soft ? 'crouch' : 'stand'; p.an.sq.x = .84; HP.audio.play('vault', p.x, p.y, .35, 1.15); G.noise(p.x, p.y, p.level, 34, 'step', p);
     tip('hang', 'HANGING  shimmy with the stick. Only a man right above sees you');
   }
@@ -96,9 +96,9 @@
     // shimmy: hand over hand along the lip, stopping where the edge turns or ends
     let v = mag > .25 && Math.abs(al) > .45 ? Math.sign(al) * 58 * Math.min(1, mag * 1.3) : 0;
     if (v) { const nx = m.px + tx * v * dt, ny = m.py + ty * v * dt, s = Math.sign(v), [hx, hy] = homeAt(m, nx + tx * s * 10, ny + ty * s * 10), e = edgeAt(L, hx, hy, m.nx, m.ny);
-      if (e && e.via === m.via) { m.px = nx; m.py = ny; const b = fl(m.sh / 20); m.sh += Math.abs(v) * dt; if (fl(m.sh / 20) !== b) { HP.audio.play('roll', this.x, this.y, .1, 1.5); this.an.sq.x = 1.05; } } else v = 0; }
+      if (e && e.via === m.via) { m.px = nx; m.py = ny; const b = fl(m.sh / 20); m.sh += Math.abs(v) * dt; m.gripPhase = (m.gripPhase + v * dt / 40 + 1) % 1; if (fl(m.sh / 20) !== b) { HP.audio.play('roll', this.x, this.y, .1, 1.5); this.an.sq.x = 1.05; } } else v = 0; }
     m.v = v; const h = homeAt(m, m.px, m.py); m.tx = h[0]; m.ty = h[1];
-    this.x = m.px + tx * Math.sin(this.st * 1.4) * (v ? 0 : 1.6); this.y = m.py + ty * Math.sin(this.st * 1.4) * (v ? 0 : 1.6); this.ang = Math.atan2(-m.ny, -m.nx) + Math.sin(this.st * 1.1) * .05 + (v ? -Math.sign(al) * .28 : 0);
+    this.x = m.px; this.y = m.py; this.ang = Math.atan2(-m.ny, -m.nx) + Math.sin(this.st * 1.1) * .05 + (v ? -Math.sign(al) * .28 : 0);
     m.land = landOf(this.level, m, m.px, m.py);
     // the man standing at the edge above
     m.pull = null; let bd = m.via ? 106 : 66; for (const e of G.enemies) { if (e.level !== this.level || !victimOk(e)) continue; const d = dist(e.x, e.y, m.px, m.py); if (d > bd) continue; const dn = (e.x - (m.px - m.nx * OUT)) * m.nx + (e.y - (m.py - m.ny * OUT)) * m.ny, dt2 = Math.abs((e.x - m.px) * tx + (e.y - m.py) * ty); if (dn > 0 || dn < -(m.via ? T + 44 : 46) || dt2 > 34) continue; bd = d; m.pull = e; }
@@ -115,7 +115,7 @@
     const m = this.mvm, D = .52, k = Math.min(1, this.st / D); this.vx = this.vy = 0; this.noiseR = 0;
     // sink on the arms (anticipation), heave over the lip (arc), settle in a crouch
     if (k < .22) { const e = E.outQuad(k / .22); this.x = m.x0 + m.nx * 3 * e; this.y = m.y0 + m.ny * 3 * e; this.z = -3 * e; }
-    else { const e = E.inOut((k - .22) / .78); this.x = lerp(m.x0 + m.nx * 3, m.ux, e); this.y = lerp(m.y0 + m.ny * 3, m.uy, e); this.z = Math.sin(e * Math.PI) * 15; if (e > .3 && e < .8) this.an.sq.x = 1.1; }
+    else { const e = E.inOut((k - .22) / .78); this.x = lerp(m.x0 + m.nx * 3, m.ux, e); this.y = lerp(m.y0 + m.ny * 3, m.uy, e); this.z = -3 * (1 - e) + Math.sin(e * Math.PI) * 15; if (e > .3 && e < .8) this.an.sq.x = 1.1; }
     if (k >= 1) { const soft = m.soft; this.x = m.ux; this.y = m.uy; finish(this, 'crouch'); if (!soft && I.move.mag > .5) this.stance = 'stand'; this.an.sq.x = .82; this.an.land = 1; F.dust(this.x, this.y, this.level, 3); G.noise(this.x, this.y, this.level, 30, 'step', this); }
   };
 
@@ -168,10 +168,13 @@
   };
 
   // ---------------- WINDOWS ----------------
-  const glassFar = (c) => ({ x: (c.gx + c.nx + .5) * T - c.nx * 6, y: (c.gy + c.ny + .5) * T - c.ny * 6 });
+  const glassFar = (p, c) => ({
+    x: c.nx ? (c.gx + c.nx + .5) * T - c.nx * 6 : clamp(p.x, c.gx * T + p.r, (c.gx + 1) * T - p.r),
+    y: c.ny ? (c.gy + c.ny + .5) * T - c.ny * 6 : clamp(p.y, c.gy * T + p.r, (c.gy + 1) * T - p.r)
+  });
   function nearLight(L, x, y) { let b = null, bd = 7 * T; for (const l of L.lights) { if (!l.on) continue; const d = dist(l.x, l.y, x, y); if (d < bd) { bd = d; b = l; } } if (!b) return '255,224,180'; const n = parseInt(b.color.slice(1), 16); return (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
   function startBreak(p, c) {
-    const L = G.levels[p.level]; if (!L.P(c.gx, c.gy).glass) return; const f = glassFar(c); begin(p, 'mvbreak');
+    const L = G.levels[p.level]; if (!L.P(c.gx, c.gy).glass) return; const f = glassFar(p, c); begin(p, 'mvbreak');
     p.mvm = { gx: c.gx, gy: c.gy, nx: c.nx, ny: c.ny, x0: p.x, y0: p.y, x1: f.x, y1: f.y, broke: false }; p.ang = Math.atan2(c.ny, c.nx); p.an.sq.x = .84; HP.audio.play('whoosh', p.x, p.y, .7, 1.1); if (p.stance === 'prone') p.stance = 'crouch';
   }
   function smash(p, m, L) {
@@ -193,11 +196,11 @@
     const m = this.mvm, D = .62, k = Math.min(1, this.st / D); this.vx = this.vy = 0; this.ang = Math.atan2(m.ny, m.nx);
     // rock back (anticipation), shoulder through (stretch, the pane goes at the moment of contact), land low (squash)
     if (k < .28) { const e = E.outQuad(k / .28); this.x = m.x0 - m.nx * 11 * e; this.y = m.y0 - m.ny * 11 * e; this.z = 0; this.an.sq.x = .86; }
-    else { const e = E.inOut((k - .28) / .72); this.x = lerp(m.x0 - m.nx * 11, m.x1, e); this.y = lerp(m.y0 - m.ny * 11, m.y1, e); this.z = Math.sin(e * Math.PI) * 15; this.an.sq.x = e < .75 ? 1.2 : .9; if (!m.broke && ((this.x - (m.gx+.5)*T) * m.nx + (this.y - (m.gy+.5)*T) * m.ny >= -T/2 - this.r)) { m.broke = true; smash(this, m, L); this.invuln = Math.max(this.invuln, .35); } }
+    else { const e = E.inOut((k - .28) / .72); this.x = lerp(m.x0 - m.nx * 11, m.x1, e); this.y = lerp(m.y0 - m.ny * 11, m.y1, e); this.z = Math.sin(e * Math.PI) * 15; this.an.sq.x = e < .75 ? 1.2 : .9; if (!m.broke && ((this.x - (m.gx+.5)*T) * m.nx + (this.y - (m.gy+.5)*T) * m.ny >= -this.r)) { m.broke = true; smash(this, m, L); this.invuln = Math.max(this.invuln, .35); } }
     if (k >= 1) { finish(this, 'crouch'); this.an.sq.x = .72; this.an.land = 1; F.dust(this.x, this.y, this.level, 7); HP.audio.play('step', this.x, this.y, .8); }
   };
   function startCut(p, c) {
-    const L = G.levels[p.level]; if (!L.P(c.gx, c.gy).glass) return; const f = glassFar(c); begin(p, 'mvcut'); p.stance = 'crouch';
+    const L = G.levels[p.level]; if (!L.P(c.gx, c.gy).glass) return; const f = glassFar(p, c); begin(p, 'mvcut'); p.stance = 'crouch';
     p.mvm = { gx: c.gx, gy: c.gy, nx: c.nx, ny: c.ny, x0: p.x, y0: p.y, x1: f.x, y1: f.y, hp0: p.hp, tick: 0, sx: c.nx ? (c.nx > 0 ? c.gx * T - p.r - 1 : (c.gx + 1) * T + p.r + 1) : clamp(p.x, c.gx * T + 12, c.gx * T + T - 12), sy: c.ny ? (c.ny > 0 ? c.gy * T - p.r - 1 : (c.gy + 1) * T + p.r + 1) : clamp(p.y, c.gy * T + 12, c.gy * T + T - 12) };
     p.an.sq.x = .9; HP.audio.play('roll', p.x, p.y, .2, 1.6); tip('cut', 'CUTTING GLASS  silent. Pull away to stop', '#7fd0a0');
   }
@@ -237,11 +240,20 @@
   PP.s_perch = function (dt, rdt, L) {
     const m = this.mvm, mag = I.move.mag, l = Math.hypot(I.move.x, I.move.y) || 1, sp = mag > .15 ? 62 * Math.min(1, mag * 1.4) : 0, acc = Math.min(1, dt * 10); this.stance = 'crouch'; this.noiseR = 0; this.sprinting = false; this.firing = false; this.target = null;
     this.vx += (I.move.x / l * sp - this.vx) * acc; this.vy += (I.move.y / l * sp - this.vy) * acc;
-    const ok = (x, y) => climbH(L, fl((x - 7) / T), fl((y - 7) / T)) && climbH(L, fl((x + 7) / T), fl((y - 7) / T)) && climbH(L, fl((x - 7) / T), fl((y + 7) / T)) && climbH(L, fl((x + 7) / T), fl((y + 7) / T));
+    const supported = (x, y) => HGT[climbH(L, fl(x / T), fl(y / T))] === m.h;
+    const ok = (x, y) => supported(x-7, y-7) && supported(x+7, y-7) && supported(x-7, y+7) && supported(x+7, y+7);
+    const x0 = this.x, y0 = this.y;
     const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
     if (ok(nx, ny)) { this.x = nx; this.y = ny; } else if (ok(nx, this.y)) { this.x = nx; this.vy = 0; } else if (ok(this.x, ny)) { this.y = ny; this.vx = 0; } else this.vx = this.vy = 0;
-    const cur = Math.hypot(this.vx, this.vy); if (cur > 12) { this.moveAng = Math.atan2(this.vy, this.vx); this.an.walk += cur * dt / 30; this.ang = HP.turnTo(this.ang, this.moveAng, dt * 8); }
-    this.mvH = lerp(this.mvH || 0, HGT[climbH(L, fl(this.x / T), fl(this.y / T))] || m.h, Math.min(1, dt * 9));
+    const dx = this.x - x0, dy = this.y - y0, distance = Math.hypot(dx, dy);
+    const cur = this.an.groundSpeed = dt > 0 ? distance / dt : 0;
+    if (distance > 0) {
+      this.moveAng = Math.atan2(dy, dx);
+      this.an.gait = ((this.an.gait || 0) + distance / 52) % 1;
+      this.an.walk = (this.an.walk + distance / 30) % HP.TAU;
+      this.ang = HP.turnTo(this.ang, this.moveAng, dt * 8);
+    }
+    this.mvH = m.h;
     // the man below
     m.dk = null; let bd = 1.55 * T; for (const e of G.enemies) { if (e.level !== this.level || !victimOk(e)) continue; const d = dist(e.x, e.y, this.x, this.y); if (d < bd && L.walkable(fl(e.x / T), fl(e.y / T))) { bd = d; m.dk = e; } }
     if (m.dk && cur < 12) this.ang = HP.turnTo(this.ang, Math.atan2(m.dk.y - this.y, m.dk.x - this.x), dt * 5);
@@ -355,8 +367,8 @@
     const st = p.state, m = p.mvm || {}, wk = p.w.up, dive = have('f_' + wk + '_dive') ? 'f_' + wk + '_dive' : 'f_pistol_dive'; let k, t;
     if (st === 'ledge' || st === 'mvpull' || st === 'mvin' || st === 'mvup' || st === 'mvdrop') {
       // hands on the lip
-      if (st === 'ledge' || st === 'mvpull') { const lx = m.px - m.nx * (OUT + 1), ly = m.py - m.ny * (OUT + 1), tx = -m.ny, ty = m.nx, off = m.v ? Math.sin(m.sh / 20 * Math.PI) * 3 : 0; c.fillStyle = 'rgba(12,13,16,.95)'; for (const s of [-1, 1]) { if (st === 'mvpull' && s > 0 && p.st > .15 && p.st < .6) continue; c.beginPath(); c.ellipse(lx + tx * (s * 8 + off * s), ly + ty * (s * 8 + off * s), m.nx ? 3.6 : 2.6, m.nx ? 2.6 : 3.6, 0, 0, 7); c.fill(); } }
-      if (st === 'ledge') { const sh = clip('shimmy'), hg = clip('hang'); if (m.v && have(sh)) return drawAs(p, c, sh, loopF(sh, m.sh / 34), { noSh: 1 }); if (m.v) return drawAs(p, c, 'f_climb', fl(m.sh / 11) % 4, { noSh: 1, z: Math.abs(Math.sin(m.sh / 20 * Math.PI)) * 2 }); k = have(hg) ? hg : 'f_hang'; return drawAs(p, c, k, loopF(k, p.st), { noSh: 1, z: Math.sin(p.st * 2.1) * .8 }); }
+      if ((st === 'ledge' || st === 'mvpull') && !have(clip(st === 'ledge' && m.v ? 'shimmy' : 'hang'))) { const lx = m.px - m.nx * (OUT + 1), ly = m.py - m.ny * (OUT + 1), tx = -m.ny, ty = m.nx, off = m.v ? Math.sin(m.sh / 20 * Math.PI) * 3 : 0; c.fillStyle = 'rgba(12,13,16,.95)'; for (const s of [-1, 1]) { if (st === 'mvpull' && s > 0 && p.st > .15 && p.st < .6) continue; c.beginPath(); c.ellipse(lx + tx * (s * 8 + off * s), ly + ty * (s * 8 + off * s), m.nx ? 3.6 : 2.6, m.nx ? 2.6 : 3.6, 0, 0, 7); c.fill(); } }
+      if (st === 'ledge') { const sh = clip('shimmy'), hg = clip('hang'); if (m.v && have(sh)) return drawAs(p, c, sh, prog(sh, m.gripPhase), { noSh: 1 }); if (m.v) return drawAs(p, c, 'f_climb', fl(m.gripPhase * 4), { noSh: 1, z: Math.abs(Math.sin(m.sh / 20 * Math.PI)) * 2 }); k = have(hg) ? hg : 'f_hang'; return drawAs(p, c, k, loopF(k, p.st), { noSh: 1, z: Math.sin(p.st * 2.1) * .8 }); }
       if (st === 'mvpull') { k = clip('hang'); k = have(k) ? k : 'f_climb'; return drawAs(p, c, k, k === 'f_climb' ? fl(p.st * 9) % 4 : loopF(k, p.st), { noSh: 1 }); }
       if (st === 'mvin') { t = p.st / .44; k = clip('climbup'); if (have(k)) return drawAs(p, c, k, prog(k, 1 - t), { noSh: t > .6 }); return t < .34 ? drawCrouch(p, c) : drawAs(p, c, 'f_vault', prog('f_vault', .25 + (t - .34) * .9), { noSh: t > .6 }); }
       if (st === 'mvup') { t = p.st / .52; k = clip('climbup'); if (have(k)) return drawAs(p, c, k, prog(k, t), { noSh: t < .5 }); return t < .4 ? drawAs(p, c, 'f_climb', fl(t * 10) % 4, { noSh: 1 }) : drawAs(p, c, 'f_vault', prog('f_vault', .35 + (t - .4) * 1.05), {}); }
@@ -398,9 +410,10 @@
       c.save(); c.beginPath(); for (let y = ty0 - R0; y <= ty0 + R0; y++) for (let x = tx0 - R0; x <= tx0 + R0; x++) if (isOpen(Lt, x, y) && Math.hypot(x - tx0, y - ty0) <= R0 + .5) c.rect(x * T - .5, y * T - .5, T + 1, T + 1); c.clip();
       below(c, () => { const sx = Math.max(0, (tx0 - R0 - 1) * T), sy = Math.max(0, (ty0 - R0 - 1) * T), sw = Math.min(Lb.pw, (tx0 + R0 + 2) * T) - sx, sh = Math.min(Lb.ph, (ty0 + R0 + 2) * T) - sy; if (sw <= 0 || sh <= 0) return; c.globalAlpha = K;
         c.drawImage(Lb.floorC, sx, sy, sw, sh, sx, sy, sw, sh); if (G.decals[l.level]) c.drawImage(G.decals[l.level].c, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(Lb.lowC, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(Lb.wallC, sx, sy, sw, sh, sx, sy, sw, sh);
-        for (const e of scoutList(l.level, l)) { const ch = e.spr, D = HP.animData.chars[ch] || {}, o = { alpha: K, sc: e.def.big || 1 }, mv = Math.hypot(e.vx, e.vy) > 18;
-          if (e.type === 'dog') { A.draw(c, ch, mv ? 'f_run' : 'f_stand', mv ? fl(e.an.walk * 2) % 6 : 0, e.ang, e.x, e.y, o); continue; }
-          const lk = mv && D.l_walk ? 'l_walk' : 'l_stand', uk = D.u_low ? 'u_low' : D.u_aim ? 'u_aim' : null; A.draw(c, ch, lk, mv ? fl(e.an.walk / Math.PI * 4 + (e.an.side > 0 ? 4 : 0)) % 8 : 0, mv ? e.moveAng : e.ang, e.x, e.y, { alpha: K, sc: o.sc, shadow: [4, 6, .35 * K] }); if (uk) A.draw(c, ch, uk, 0, e.ang, e.x, e.y, o); } });
+        for (const e of scoutList(l.level, l)) { const ch = e.spr, D = HP.animData.chars[ch] || {}, o = { alpha: K, sc: e.def.big || 1 }, speed = e.an.travelSpeed || 0, gait = e.an.gait || 0;
+          if (e.type === 'dog') { const mv = speed > 30; A.draw(c, ch, mv ? 'f_run' : 'f_stand', mv ? fl(gait * 6) : 0, e.ang, e.x, e.y, o); continue; }
+          const mv = speed > 18, legs = mv ? A.legs(e.ang, e.an.travelAngle, gait, 8) : { f: 0, ang: e.ang };
+          const lk = mv && speed > 125 && D.l_run ? 'l_run' : mv && D.l_walk ? 'l_walk' : 'l_stand', uk = D.u_low ? 'u_low' : D.u_aim ? 'u_aim' : null; A.draw(c, ch, lk, legs.f, legs.ang, e.x, e.y, { alpha: K, sc: o.sc, shadow: [4, 6, .35 * K] }); if (uk) A.draw(c, ch, uk, 0, e.ang, e.x, e.y, o); } });
       c.restore();
     }
   };

@@ -197,7 +197,7 @@
     }
     if (!this.disguised || this.hidden || this.dead || this.state !== 'normal' || this.stance !== 'stand' || this.hostage || this.cover || this.drag || this.reloadT > 0 || this.firing || G.time - (this.an.fireAt == null ? -9 : this.an.fireAt) < .6) return dr0.call(this, c);
     const CH = 'guard', an = this.an; if (!A.get(CH, 'l_stand') || !A.get(CH, 'l_walk') || !A.get(CH, 'u_low')) return dr0.call(this, c);
-    const x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02, a = this.ang, sp = an.groundSpeed || 0, moving = sp > 14, run = moving && sp > 175 && !!A.get(CH, 'l_run');
+    const x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02, a = this.ang, sp = an.groundSpeed || 0, moving = sp > 2, run = moving && an.runGait && !!A.get(CH, 'l_run');
     let lk = moving ? (run ? 'l_run' : 'l_walk') : 'l_stand', la = a, lf = 0; if (moving) { const q = A.legs(a, this.moveAng, an.gait || 0, 8); la = q.ang; lf = q.f; }
     const uf = A.frame(CH, 'u_low', G.time), sh = [5, 7, this.noSh ? 0 : .42], o = { sq: an.sq.x, flash: an.hurt > 0 ? .3 : 0 };
     A.draw(c, CH, lk, lf, la, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, 'u_low', uf, a, x, y, { shadow: sh, shadowOnly: true }); A.draw(c, CH, lk, lf, la, x, y, o); A.draw(c, CH, 'u_low', uf, a, x, y, o);

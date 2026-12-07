@@ -1,5 +1,12 @@
 # Hollow Point roadmap
 
+## Prototype build 0.32
+
+- Wraith accelerates and brakes through stick changes. Walking and running advance the leg animation with ground travel.
+- Window crossings meet the pane before it breaks. Ledge movement follows the direction of travel, and pulling onto a perch preserves height through the transition.
+- Guards and dogs plant their feet at obstacles. Their animation and footstep cues follow the distance they actually move.
+- The portable playtest runner includes stride, patrol and traverse scenarios for these transitions.
+
 ## Prototype build 0.31
 
 All four Provenance debrief marks were earned through real inputs. The Hunter run finished in 1:27 with one guard death, three shots and zero alarms. The portable replay uses the west curb for this approach. Device measurement exports now separate crowded scenes and the first second after floor, viewport, checkpoint and visibility changes.
