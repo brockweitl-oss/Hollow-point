@@ -492,7 +492,7 @@
     get sprintK() { return HP.M.sprint; }
     onFocusButton() {
       if (this.execSeq) return;
-      if (this.focusOn) { const n = (this.tags || []).length; this.focus = Math.min(100, this.focus + n * 9); F.text(this.x, this.y - 30, 'CANCELLED', '#889', this.level); return this.endFocus(false); }
+      if (this.focusOn) { const n = (this.tags || []).length; this.focus = Math.min(100, this.focus + n * 5); F.text(this.x, this.y - 30, 'CANCELLED', '#889', this.level); return this.endFocus(false); }
       if (this.focus >= 15 && this.state !== 'dead') { this.focusOn = true; this.tags = []; HP.audio.play('focus', null, null, .8); F.zoomPunch = .06; if (this.w.ammo <= 0 && this.w.reserve > 0) { const w = this.w, take = Math.min(w.mag, w.reserve); w.ammo = take; w.reserve -= take; this.reloadT = 0; } }
       else F.text(this.x, this.y - 30, 'NO FOCUS', '#889', this.level);
     }
@@ -500,8 +500,8 @@
     tagEnemy(e) {
       if (!this.focusOn || this.execSeq || e.dead) return false;
       if (this.tags.length >= this.tagCap()) { F.text(e.x, e.y - 44, this.w.ammo <= this.tags.length ? 'MAG EMPTY' : 'MAX TAGS', '#889', this.level); return true; }
-      if (this.tags.filter(q => q.e === e).length >= 2) { F.text(e.x, e.y - 44, 'TWO ROUNDS ON HIM', '#889', this.level); return true; } if (this.focus < 9) { F.text(e.x, e.y - 44, 'NO FOCUS', '#889', this.level); return true; }
-      this.tags.push({ e, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 9); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
+      if (this.focus < 5) { F.text(e.x, e.y - 44, 'NO FOCUS', '#889', this.level); return true; }
+      this.tags.push({ e, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 5); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
     }
     endFocus(fire) {
       if (!this.focusOn) return; this.focusOn = false; const t = (this.tags || []).filter(q => !q.e.dead); this.tags = [];
@@ -517,7 +517,7 @@
         const w = this.w, m = this.muzzlePos(); this.ang = Math.atan2(e.y - this.y, e.x - this.x); w.ammo--; G.stats.shots++; G.stats.hits++; this.an.fireAt = G.time;
         F.muzzle(m.x, m.y, this.ang, this.level, w); HP.audio.play(w.snd, m.x, m.y, 1); F.tracer(m.x, m.y, e.x + tg.ox, e.y + tg.oy, this.level, '255,240,210', 2.4); this.an.recoil.v -= 120; F.addShake(4); F.kickCam(this.ang, 5); G.noise(m.x, m.y, this.level, w.noise, 'shot', this);
         if (!e.dead) {
-          let dmg = w.dmg * (w.pellets || 1) * (w.pellets ? 1.6 : 3) * HP.M.focusDmg; if (e.def.frontArmor || e.def.shield) dmg *= .6; if (e.state !== 'combat' && !(e.hostileT > 0)) dmg *= 1.5; if (e.def.boss || e.tag) dmg = Math.min(dmg, (e.maxHp || e.hp) * .12);
+          let dmg = w.dmg * (w.pellets || 1) * (w.pellets ? 1.6 : 3) * HP.M.focusDmg; if (e.def.frontArmor || e.def.shield) dmg *= .6; if (e.state !== 'combat' && !(e.hostileT > 0)) dmg *= 1.5;
           F.blood(e.x, e.y, this.ang, this.level, 2); HP.ui.hitmarker(true, e.hp - dmg <= 0); e.hp -= dmg; e.an.hurt = .2;
           if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260 }); HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
         }

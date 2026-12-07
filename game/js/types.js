@@ -16,7 +16,7 @@
     droneop: { n: 'DRONE OPERATOR', col: '#7fe0ff', g: 'diam', how: 'His drone lights and marks you. Shoot the drone or put him down and it falls.' },
     handler: { n: 'DOG HANDLER', col: '#d9a441', g: 'paw', how: 'The hound smells you through the dark. Drop the handler and the dog loses its lead.' },
     dog: { n: 'HOUND', col: '#d9a441', g: null, how: 'Cannot be killed and smells you in the dark. Stay away, throw a coin, or deal with the handler.' },
-    boss: { n: 'TARGET', col: '#ff4040', g: 'skull', how: 'Heavy health. DEAD EYE does limited damage per round: use cover, flashes and his blind side.' },
+    boss: { n: 'TARGET', col: '#ff4040', g: 'skull', how: 'Heavy health. Heavy health. DEAD EYE him from cover, flash him, and work his blind side.' },
   };
   const key = e => e.def.boss || e.tag ? 'boss' : TY[e.type] ? e.type : e.def.frontArmor ? 'heavy' : e.def.shield ? 'shield' : 'guard';
   HP.gtypeOf = key;
