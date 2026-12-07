@@ -14,11 +14,11 @@
   m.fill(18, 10, 29, 17, 'w').fill(20, 12, 27, 15, 'r');                                           // main salon
   m.fill(31, 10, 36, 17, 'w').s(30, 13, 'D').s(30, 14, 'D');                                       // dining
   m.fill(38, 10, 43, 12, 't').s(37, 11, 'D');                                                      // galley
-  m.fill(38, 14, 43, 17, 'm').s(37, 15, 'D').s(39, 14, 'S').s(43, 14, 'S').s(44, 16, 'D');         // forward lobby: stairs down and up
+  m.fill(38, 14, 43, 17, 'm').s(37, 15, 'D').h(39, 40, 16, 'S').s(42, 14, 'S').s(44, 16, 'D');         // forward lobby: stairs down and up
   m.s(17, 13, 'D').s(17, 14, 'D').s(17, 11, 'g').s(17, 12, 'g').s(17, 15, 'g').s(17, 16, 'g');     // aft doors
   for (const y of [9, 18]) m.h(19, 22, y, 'g').h(32, 35, y, 'g'); m.h(26, 29, 18, 'g');
   m.s(24, 9, 'D').s(24, 18, 'D').s(42, 9, 'D').s(41, 18, 'D');                                     // side doors
-  m.s(15, 8, 'H').s(15, 19, 'H');                                                                  // engine room hatch, sun deck stair
+  m.s(15, 9, 'H').s(16, 18, 'H');                                                                  // engine room hatch, sun deck stair
   m.fill(10, 12, 11, 15, '~');                                                                     // jacuzzi
   m.h(9, 10, 8, '=').h(9, 10, 19, '=').s(13, 10, '=').s(13, 17, '=').v(14, 13, 14, '=').h(12, 13, 20, '=').s(12, 7, '=');   // aft deck seating
   m.fill(6, 10, 7, 11, '=').h(6, 7, 17, '=');                                                      // tender and toys on the swim deck
@@ -32,9 +32,9 @@
   const u = mk(W, H, '~');
   plan(u, [[16, 50, 8, 19], [51, 52, 9, 18], [53, 54, 10, 17], [55, 55, 11, 16]], 'k');
   u.fill(32, 9, 43, 18, '#').fill(33, 10, 42, 17, 'r');                                            // bridge
-  u.v(43, 11, 15, 'g').s(43, 16, 'D').s(32, 13, 'D').s(32, 14, 'D').s(35, 9, 'D').s(35, 18, 'D').h(37, 38, 9, 'g').h(37, 38, 18, 'g').h(40, 41, 18, 'g').s(42, 10, 'S');
+  u.v(43, 11, 15, 'g').s(43, 16, 'D').s(32, 13, 'D').s(32, 14, 'D').s(35, 9, 'D').s(35, 18, 'D').h(37, 38, 9, 'g').h(37, 38, 18, 'g').h(40, 41, 18, 'g').s(42, 14, 'S');
   u.v(41, 12, 14, '=').s(39, 13, '=').h(35, 36, 16, '=').s(33, 10, '=').s(33, 11, '=').h(37, 38, 10, '=').s(33, 17, '=');   // helm, chair, chart table, radio rack
-  u.s(17, 18, 'H');
+  u.s(16, 18, 'H');
   for (const x of [20, 22, 24]) u.v(x, 9, 10, '=').v(x, 17, 18, '=');                              // sun loungers
   u.fill(27, 12, 28, 15, '~').h(18, 19, 13, '=').s(26, 10, '#').s(26, 17, '#').h(29, 30, 16, '=').s(30, 11, '=').s(17, 9, '=');   // plunge pool, bar, vents
   u.fill(45, 10, 51, 17, 'X').fill(47, 11, 49, 15, '=');                                           // helipad and the helicopter on it
@@ -47,12 +47,15 @@
   l.fill(21, 9, 27, 18, '.').s(20, 14, 'D');                                                       // crew mess
   l.fill(29, 13, 45, 14, 'r').s(28, 13, 'D');                                                      // cabin corridor
   for (const x of [29, 34, 39]) { l.fill(x, 9, x + 3, 11, 'w').fill(x, 16, x + 3, 18, 'w').s(x + 2, 12, 'D').s(x + 2, 15, 'D'); }
-  l.fill(44, 9, 45, 12, '.').s(44, 9, 'S').s(45, 9, 'S').fill(44, 15, 45, 18, '.');                // forward stair, linen store
+  l.fill(44, 9, 45, 11, 't').h(44, 45, 9, '=').s(45, 12, 'D').fill(44, 15, 45, 18, '.');          // private head and linen store
   plan(l, [[47, 50, 10, 17], [51, 52, 11, 16], [53, 54, 12, 15]], 'r'); l.v(46, 9, 18, '#').s(46, 13, 'D').s(46, 14, 'D');   // the chairman's cabin
   hull(l);
   l.fill(11, 10, 13, 11, '=').fill(11, 16, 13, 17, '=').fill(15, 16, 16, 17, '=').h(17, 18, 18, '=').v(9, 13, 14, '=').v(19, 10, 12, '=').s(17, 13, '=');   // engines, generator, bench, tanks, control board
   l.v(21, 9, 10, '=').v(23, 9, 10, '=').h(24, 25, 16, '=').v(27, 9, 10, '=').s(21, 18, '=').s(27, 17, '=').s(25, 12, '=');   // bunks, mess table, lockers
-  for (const x of [29, 34, 39]) { l.fill(x, 9, x + 1, 10, '=').s(x + 3, 9, '=').fill(x, 17, x + 1, 18, '=').s(x + 3, 18, '='); }
+  for (const x of [34, 39]) l.fill(x, 9, x + 1, 10, '=').s(x + 3, 9, '=');
+  for (const x of [29, 34]) l.fill(x, 17, x + 1, 18, '=').s(x + 3, 18, '=');
+  l.fill(29, 9, 32, 11, 't').s(29, 9, '=').s(30, 9, '#').s(32, 9, '=');                           // shared guest head
+  l.fill(39, 16, 42, 18, 'm').h(39, 40, 16, 'S');                                                  // forward stair landing
   l.h(44, 45, 18, '=').s(33, 14, '=').s(40, 13, '=');
   l.fill(47, 10, 48, 11, '=').v(52, 13, 14, '=').h(47, 48, 17, '=').s(50, 10, '=').s(50, 17, '=').s(49, 14, '=');   // bed, desk, sofa, cabinets, table
 
@@ -61,19 +64,19 @@
     brief: 'The chairman of the Table lives on the Tableau, forty miles out, where nobody can reach him. You swim. First cut her off: wreck the engines below or smash the radio on the bridge, either one. Then find his cabin on the lower deck and take what is in the desk. Cassius Vane is aboard. He has the helipad, a rifle and all night. He will wait for you to come up.',
     intro: 'M/Y Tableau. 03:30 AM. Forty miles from shore.',
     rain: 0, ambient: [0.13, 0.17, 0.25], outMul: [.9, 1.3, 1.45], visAdd: [.03, .05, .06], base: ['#06080b', '#0b1220', '#0c1424'], levelNames: ['LOWER DECK', 'MAIN DECK', 'UPPER DECK'], grade: 'rgba(30,80,150,.2)',
-    levels: [l.rows(), m.rows(), u.rows()], start: { level: 1, ...c(5, 13.5), ang: 0 }, floors: { 0: ['metal', 'concrete', 'carpet', 'wood'], 1: ['teak', 'wood', 'carpet', 'tile', 'marble'], 2: ['teak', 'carpet', 'roof'] },
+    levels: [l.rows(), m.rows(), u.rows()], start: { level: 1, ...c(5, 13.5), ang: 0 }, floors: { 0: ['metal', 'concrete', 'carpet', 'wood', 'tile', 'marble'], 1: ['teak', 'wood', 'carpet', 'tile', 'marble'], 2: ['teak', 'carpet', 'roof'] },
     links: [
-      { type: 'stairs', a: { level: 1, x: 15.5 * T, y: 8.5 * T }, b: { level: 0, x: 15.5 * T, y: 9.5 * T } },
-      { type: 'stairs', a: { level: 1, x: 39.5 * T, y: 14.5 * T }, b: { level: 0, x: 45 * T, y: 9.5 * T } },
-      { type: 'stairs', a: { level: 1, x: 43.5 * T, y: 14.5 * T }, b: { level: 2, x: 42.5 * T, y: 10.5 * T } },
-      { type: 'stairs', a: { level: 1, x: 15.5 * T, y: 19.5 * T }, b: { level: 2, x: 17.5 * T, y: 18.5 * T } },
+      { type: 'stairs', a: { level: 1, ...c(15, 9) }, b: { level: 0, ...c(15, 9) } },
+      { type: 'stairs', a: { level: 1, ...c(39.5, 16) }, b: { level: 0, ...c(39.5, 16) } },
+      { type: 'stairs', a: { level: 1, ...c(42, 14) }, b: { level: 2, ...c(42, 14) } },
+      { type: 'stairs', a: { level: 1, ...c(16, 18) }, b: { level: 2, ...c(16, 18) } },
     ],
     anchors: [],
     // crew on watch: the steward at the dining-room sideboard, an off-watch deckhand at the mess table
     civs: [[1, 32.5 * T, 11.5 * T, 'idle', -PI / 2], [0, 26.5 * T, 17.5 * T, 'idle', PI]],
     intel: {
       rooms: [
-        { name: 'ENGINE ROOM', level: 0, x: 14, y: 13.2 }, { name: 'CREW MESS', level: 0, x: 24, y: 13.2 }, { name: 'GUEST CABINS', level: 0, x: 36, y: 13.1 }, { name: 'FORWARD STAIR', level: 0, x: 44.5, y: 10.6 }, { name: 'LINEN STORE', level: 0, x: 44.5, y: 16.3 }, { name: "CHAIRMAN'S CABIN", level: 0, x: 50, y: 15.6 },
+        { name: 'ENGINE ROOM', level: 0, x: 14, y: 13.2 }, { name: 'CREW MESS', level: 0, x: 24, y: 13.2 }, { name: 'GUEST CABINS', level: 0, x: 36, y: 13.1 }, { name: 'GUEST HEAD', level: 0, x: 30.8, y: 10.6 }, { name: 'PRIVATE HEAD', level: 0, x: 45, y: 10.8 }, { name: 'FORWARD STAIR', level: 0, x: 40.5, y: 17.5 }, { name: 'LINEN STORE', level: 0, x: 44.5, y: 16.3 }, { name: "CHAIRMAN'S CABIN", level: 0, x: 50, y: 15.6 },
         { name: 'SWIM DECK', level: 1, x: 5.5, y: 15.3 }, { name: 'AFT DECK', level: 1, x: 12, y: 16.2 }, { name: 'MAIN SALON', level: 1, x: 23.5, y: 10 }, { name: 'DINING ROOM', level: 1, x: 33.5, y: 16.2 }, { name: 'GALLEY', level: 1, x: 40.5, y: 12 }, { name: 'FORWARD LOBBY', level: 1, x: 40.5, y: 16 }, { name: 'FOREDECK', level: 1, x: 51, y: 13.2 },
         { name: 'SUN DECK', level: 2, x: 22, y: 13.2 }, { name: 'BRIDGE', level: 2, x: 37.5, y: 13.2 }, { name: 'HELIPAD', level: 2, x: 48, y: 9 },
       ],
@@ -106,7 +109,9 @@
       [2, 'heli', 47, 11, 3, 5, 0], [2, 'yacht_raft', 44, 8, 2, 1, 0], [2, 'crates', 44, 19, 2, 1, 0], [2, 'tank', 52, 10, 1, 1, 0], [2, 'yacht_capstan', 52, 17, 1, 1, 0], [2, 'yacht_helm', 54, 13, 1, 2, 0], [2, 'hvac', 45, 13, 1, 2, 0], [2, 'boxes', 49, 9, 1, 1, 0], [2, 'boxes', 49, 18, 1, 1, 0],
       [0, 'engine', 11, 10, 3, 2, 0], [0, 'engine', 11, 16, 3, 2, 0], [0, 'generator', 15, 16, 2, 2, 0], [0, 'toolbox', 17, 18, 2, 1, 0], [0, 'tank', 9, 13, 1, 1, 0], [0, 'tank', 9, 14, 1, 1, 0], [0, 'panel', 19, 10, 1, 3, 0], [0, 'crates', 17, 13, 1, 1, 0],
       [0, 'hbed', 21, 9, 1, 2, 0], [0, 'hbed', 23, 9, 1, 2, 0], [0, 'dining', 24, 16, 2, 1, 0], [0, 'cabinet', 27, 9, 1, 1, 0], [0, 'cabinet', 27, 10, 1, 1, 0], [0, 'boxes', 21, 18, 1, 1, 0], [0, 'cabinet', 27, 17, 1, 1, 0], [0, 'cart', 25, 12, 1, 1, 0],
-      ...[29, 34, 39].flatMap(x => [[0, 'bed', x, 9, 2, 2, 0], [0, 'cabinet', x + 3, 9, 1, 1, 0], [0, 'bed', x, 17, 2, 2, PI], [0, 'cabinet', x + 3, 18, 1, 1, 0]]),
+      ...[34, 39].flatMap(x => [[0, 'bed', x, 9, 2, 2, 0], [0, 'cabinet', x + 3, 9, 1, 1, 0]]),
+      ...[29, 34].flatMap(x => [[0, 'bed', x, 17, 2, 2, PI], [0, 'cabinet', x + 3, 18, 1, 1, 0]]),
+      [0, 'toilet', 29, 9, 1, 1, 0], [0, 'washbasin', 32, 9, 1, 1, 0], [0, 'toilet', 44, 9, 1, 1, 0], [0, 'washbasin', 45, 9, 1, 1, 0],
       [0, 'shelf', 44, 18, 2, 1, 0], [0, 'bonsai', 33, 14, 1, 1, 0], [0, 'sculpture', 40, 13, 1, 1, 0],
       [0, 'bed', 47, 10, 2, 2, 0], [0, 'desk', 52, 13, 1, 2, 0], [0, 'sofa', 47, 17, 2, 1, PI], [0, 'bookshelf', 50, 10, 1, 1, 0], [0, 'cabinet', 50, 17, 1, 1, 0], [0, 'coffee', 49, 14, 1, 1, 0],
     ],
@@ -118,20 +123,20 @@
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (L.get(tx + dx, ty + dy) !== '~') continue; const pool = (lv === 1 && tx > 8 && tx < 14) || (lv === 2 && tx > 25 && tx < 31 && ty > 10 && ty < 17);
           d.fillStyle = pool ? 'rgba(210,225,230,.55)' : out ? 'rgba(215,222,230,.7)' : 'rgba(0,0,0,0)'; if (dx) d.fillRect(dx > 0 ? x + T - 4 : x, y, 4, T); else d.fillRect(x, dy > 0 ? y + T - 4 : y, T, 4); } }
       d.fillStyle = 'rgba(240,235,215,.55)'; d.font = '700 13px sans-serif'; d.textAlign = 'center';
-      if (lv === 1) { d.fillText('DOWN', 39.5 * T, 15.5 * T); d.fillText('UP', 43.5 * T, 15.5 * T); d.fillText('ENGINE ROOM', 15.5 * T, 9.6 * T); d.fillText('SUN DECK', 15.5 * T, 18.7 * T);
+      if (lv === 1) { d.fillText('DOWN', 40 * T, 17.7 * T); d.fillText('UP', 42.5 * T, 15.7 * T); d.fillText('ENGINE ROOM', 15.5 * T, 10.7 * T); d.fillText('SUN DECK', 16.5 * T, 19.7 * T);
         d.save(); d.translate(4.5 * T, 13.5 * T); d.rotate(-PI / 2); d.font = '800 22px serif'; d.fillStyle = 'rgba(240,235,215,.35)'; d.fillText('TABLEAU', 0, 0); d.restore();
         d.strokeStyle = 'rgba(240,235,215,.25)'; d.lineWidth = 3; for (let i = 0; i < 3; i++) { d.beginPath(); d.moveTo((7.3 + i * .25) * T, 9.2 * T); d.lineTo((7.3 + i * .25) * T, 18.8 * T); d.stroke(); }
         d.strokeStyle = 'rgba(210,170,80,.3)'; d.lineWidth = 3; d.strokeRect(20 * T + 6, 12 * T + 6, 8 * T - 12, 4 * T - 12); }
-      if (lv === 2) { d.fillText('MAIN DECK', 17.5 * T, 17.9 * T); d.fillText('DOWN', 41.6 * T, 11.6 * T); d.fillStyle = 'rgba(240,235,215,.3)'; for (let x = 44.2; x < 52; x += .8) { d.fillRect(x * T, 8.9 * T, 14, 4); d.fillRect(x * T, 19 * T, 14, 4); } }
-      if (lv === 0) { d.fillText('MAIN DECK', 16.6 * T, 9.7 * T); d.fillText('UP', 45 * T, 10.9 * T);
+      if (lv === 2) { d.fillText('MAIN DECK', 16.8 * T, 17.9 * T); d.fillText('DOWN', 42.5 * T, 15.7 * T); d.fillStyle = 'rgba(240,235,215,.3)'; for (let x = 44.2; x < 52; x += .8) { d.fillRect(x * T, 8.9 * T, 14, 4); d.fillRect(x * T, 19 * T, 14, 4); } }
+      if (lv === 0) { d.fillText('MAIN DECK', 16.6 * T, 9.7 * T); d.fillText('UP', 40 * T, 17.7 * T);
         d.save(); d.beginPath(); d.rect(14 * T, 12 * T, 5 * T, 3 * T); d.clip(); d.strokeStyle = 'rgba(225,185,60,.3)'; d.lineWidth = 6; for (let i = -4; i < 14; i++) { d.beginPath(); d.moveTo(14 * T + i * 22, 15 * T); d.lineTo(14 * T + i * 22 + 3 * T, 12 * T); d.stroke(); } d.restore();
         d.fillStyle = 'rgba(6,6,8,.45)'; d.beginPath(); d.ellipse(13.4 * T, 13.4 * T, 70, 30, .3, 0, 7); d.fill();
         d.strokeStyle = 'rgba(210,170,80,.35)'; d.lineWidth = 3; d.strokeRect(47 * T + 8, 12 * T + 8, 4 * T - 16, 4 * T - 16); }
     },
     objectives: [
-      { id: 'cut', text: 'Cut her off: wreck the engines below, or smash the bridge radio', level: 0, x: 19.4 * T, y: 11.5 * T, kind: 'pickup', label: 'ENGINES', verb: 'SABOTAGE',
-        alt: [{ level: 2, x: 33.6 * T, y: 11 * T, label: 'RADIO', verb: 'SMASH', banner: 'RADIO DEAD' }] },
-      { id: 'cabin', text: 'Search the chairman\'s cabin on the lower deck', level: 0, x: 52.4 * T, y: 13.4 * T, kind: 'pickup', label: 'THE CHAIRMAN\'S FILES', lock: 1, after: 'cut' },
+      { id: 'cut', text: 'Cut her off: wreck the engines below, or smash the bridge radio', level: 0, ...c(18, 11), kind: 'pickup', label: 'ENGINES', verb: 'SABOTAGE',
+        alt: [{ level: 2, ...c(34, 11), label: 'RADIO', verb: 'SMASH', banner: 'RADIO DEAD' }] },
+      { id: 'cabin', text: 'Search the chairman\'s cabin on the lower deck', level: 0, ...c(51, 13), kind: 'pickup', label: 'THE CHAIRMAN\'S FILES', lock: 1, after: 'cut' },
       { id: 'vane', text: 'Face Cassius Vane on the helipad', level: 2, x: 51.5 * T, y: 13.5 * T, kind: 'kill', after: 'cabin' },
       { id: 'exfil', text: 'Dive from the swim deck', level: 1, ...c(5, 13.5), kind: 'zone', r: 2 * T, after: 'vane' },
     ],

@@ -36,6 +36,13 @@ async function inspect(page, id) {
         if (link.type === 'stairs' && !link.passage && !g.levels[from.level].at(from.x,from.y).stairs)
           errors.push('stair footprint '+i+' missing at '+describe(from));
         // Use the game's own transfer routine to include the physical landing offset.
+        if (id === 'yacht' && !link.passage && link.type === 'stairs') {
+          const probe = Object.assign(Object.create(g.player), from, { state: 'normal', ctx: null });
+          probe.context();
+          const direction = to.level > from.level ? 'STAIRS UP' : 'STAIRS DOWN';
+          if (probe.ctx?.to !== to || probe.ctx.label !== direction)
+            errors.push('incorrect stair ACT at '+describe(from)+' for '+describe(to));
+        }
         const landing = { st: .71, stairsTo: to };
         HP.Player.prototype.s_stairs.call(landing, 0);
         checkTile('arrival', i, landing);
@@ -80,8 +87,28 @@ async function inspect(page, id) {
           errors.push('no reachable floor beside room label '+name);
         }
       }
+    }
+    if (id === 'yacht') {
+      if (g.levels.length !== 3 || new Set(queue.map(([lv]) => lv)).size !== 3)
+        errors.push('not all three decks are reachable');
+      const midship = g.levels[1].w / 2;
+      for (const otherDeck of [0,2]) {
+        const shafts = m.links.filter(link => !link.passage && link.type === 'stairs' &&
+          ((link.a.level === 1 && link.b.level === otherDeck) || (link.b.level === 1 && link.a.level === otherDeck)));
+        const [aft,forward] = [shafts.some(k => k.a.x/T < midship), shafts.some(k => k.a.x/T > midship)];
+        if (!aft || !forward) errors.push('missing aft or forward stair between main deck and L'+otherDeck);
+      }
+      const heads = m.intel.rooms.filter(room => /\b(?:HEADS?|TOILETS?|WC)\b/i.test(room.name));
+      if (!heads.length) errors.push('missing head on deck plan');
+      for (const head of heads) {
+        const fixtures = m.props.filter(([lv,name,x,y]) => lv === head.level && name === 'toilet' &&
+          Math.hypot(x+.5-head.x,y+.5-head.y) < 5);
+        if (!fixtures.length) errors.push(head.name+' on L'+head.level+' has no toilet fixture');
+      }
+    }
+    if (id === 'metro' || id === 'yacht') {
       const toilets = m.props.filter(([,name]) => name === 'toilet');
-      if (!toilets.length) errors.push('public toilets have no fixtures');
+      if (!toilets.length) errors.push('no physical toilet fixtures');
       for (const [lv,,tx,ty] of toilets) {
         if (!queue.some(([z,x,y]) => z === lv && Math.abs(x-tx)+Math.abs(y-ty) <= 1))
           errors.push('toilet cubicle is inaccessible at '+key([lv,tx,ty]));
@@ -138,9 +165,11 @@ async function inspect(page, id) {
 }
 
 module.exports = async function layout(page) {
-  const id = process.env.HP_LAYOUT_MISSION || 'metro';
-  const r = await inspect(page,id);
-  console.log(id, r.connectedTiles, 'connected tiles;', JSON.stringify(r.counts));
-  if (r.errors.length) throw Error(r.errors.join('\n'));
+  const missions = process.env.HP_LAYOUT_MISSION ? [process.env.HP_LAYOUT_MISSION] : ['metro','yacht'];
+  for (const id of missions) {
+    const result = await inspect(page,id);
+    console.log(id, result.connectedTiles, 'connected tiles;', JSON.stringify(result.counts));
+    if (result.errors.length) throw Error(result.errors.join('\n'));
+  }
 };
 module.exports.inspect = inspect;
