@@ -34,7 +34,7 @@
       this.focus = Math.min(100, Math.max(M.startFocus, M.execStart ? 70 : 0) + M.xFocus); this.focusOn = false; this.nv = false; this.target = null; this.lockT = 0;
       this.invuln = 0; this.painkillers = M.lastStands; this.lsN = 0; this.vanishT = 0; this.vanishCd = 0; this.execReady = false; this.execT = 0; this.streak = 0; this.tags = []; this.drag = null; this.concealed = false;
       this.coins = 0; this.noiseR = 0; this.vis = 0; this.light = 0; this.ctx = null; this.finCd = 0; this.pushT = 0; this.z = 0;
-      this.an = { walk: 0, recoil: { x: 0, v: 0 }, sq: { x: 1, v: 0 }, coat: { x: this.ang, v: 0 }, coatLen: .3, lean: { x: 0, y: 0 }, hurt: 0, flash: 0, spin: 0, stepSide: 1, pop: 0, breath: 0, land: 0 };
+      this.an = { walk: 0, recoil: { x: 0, v: 0 }, sq: { x: 1, v: 0 }, lean: { x: 0, y: 0 }, hurt: 0, flash: 0, spin: 0, stepSide: 1, pop: 0, breath: 0, land: 0 };
       this.util = { flash: 2 + M.xFlash + M.xUtil, frag: 1 + M.xFrag + M.xUtil, smoke: 1 + M.xSmoke + M.xUtil, gas: 1 + M.xUtil, coin: 99, dart: 2, jammer: 1, pick: 1, mine: 1, charge: 1 }; this.utilSel = 'flash'; this.meleeCd = 0; this.aimUtil = null; this.meleeCtx = null;
       this.dead = false; this.sprinting = false; this.comboT = 0; this.shotLight = null; this.onPlat = false;
     }
@@ -82,8 +82,6 @@
       this.concT = (this.concT || 0) - dt; if (this.concT <= 0) { this.concT = .2; let cz = false; if (this.ducked()) for (const e of G.enemies) { if (e.dead || e.level !== this.level) continue; const d = HP.dist(e.x, e.y, this.x, this.y); if (d < 70 || d > 700) continue; if (L.los(e.x, e.y, this.x, this.y) && !L.los(e.x, e.y, this.x, this.y, true)) { cz = true; break; } } this.concealed = cz; this.gearTick(L); }
       // animation springs
       HP.spring(an.recoil, 0, 260, 17, dt); HP.spring(an.sq, 1, 220, 13, dt);
-      const back = sp > 30 ? Math.atan2(-this.vy, -this.vx) : this.ang + Math.PI; an.coat.x += HP.angDiff(an.coat.x, back) * Math.min(1, dt * 7);
-      an.coatLen = HP.lerp(an.coatLen, this.stance === 'stand' ? .26 + Math.min(1, sp / 260) * .5 : .5, Math.min(1, dt * 6));
       an.breath += dt; an.pop = HP.lerp(an.pop, this.peekT > 0 ? 1 : 0, Math.min(1, dt * 13)); an.land = Math.max(0, an.land - dt * 4);
       this.context();
       this.pickups(dt);
@@ -792,7 +790,7 @@
       setTimeout(() => { if (G.player === this && this.dead && !G.done) HP.endMission(false); }, 1600);
     }
     // ------------------------------------------------------------------
-    // RIG: shadow -> legs -> coat (follow-through) -> torso (recoil, breath) ; pose sprites for crouch/prone/roll
+    // RIG: shadow -> legs -> torso (recoil, breath) ; pose sprites for crouch/prone/roll
     draw(c) {
       const A = HP.anim, an = this.an, st = this.state, CH = 'hero', wk = this.w.up, tm = G.time, a = this.ang;
       let x = this.x + an.lean.x * .02, y = this.y + an.lean.y * .02 - this.z * .7; const sp = st === 'normal' ? (an.groundSpeed || 0) : Math.hypot(this.vx, this.vy);

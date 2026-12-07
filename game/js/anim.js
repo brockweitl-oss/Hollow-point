@@ -3,12 +3,14 @@
 (function () {
   const D = HP.animData || { scale: 1, chars: {} }; const A = HP.anim = { img: {}, sh: {}, sheet: {}, scale: D.scale, chars: D.chars, pending: 0 };
   const key = (ch, k) => ch + '_' + k;
+  // Installed copies may still have coat-era pixels under these filenames.
+  const heroRevision = '?rig=38';
   function loadAtlas(id) {
     const im = A.img[id] = new Image();
     A.pending++;
     im.onload = () => { A.pending--; im.ok = true; };
     im.onerror = () => { A.pending--; };
-    im.src = 'assets/anim/' + id + '.webp';
+    im.src = 'assets/anim/' + id + '.webp' + (id.startsWith('hero_') ? heroRevision : '');
     return im;
   }
   // lazy loading: an atlas is fetched the first time it is asked for; A.preload warms the common ones
@@ -21,7 +23,7 @@
         A.pending--; sh.failed = true;
         for (const done of sh.wait) done();
         sh.wait = null;
-      }; sh.src = 'assets/sheets/' + fn; }
+      }; sh.src = 'assets/sheets/' + fn + (ch === 'hero' ? heroRevision : ''); }
       const done = () => { if (sh.failed) { loadAtlas(id); return; } im.src = sh; im.ok = true; };
       if (sh.ok || sh.failed) done(); else sh.wait.push(done); }
     if (!im) im = loadAtlas(id);

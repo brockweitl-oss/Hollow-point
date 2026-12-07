@@ -11,7 +11,7 @@
   // =====================================================================================================
   // Suits recolour the hero sprite. `tint` multiplies the pixel's own luminance per channel, `gain` scales it; no suit adds light of its own.
   HP.SUITS = {
-    charcoal: { name: 'Charcoal', cost: 0, sw: '#2c2f36', desc: 'The working suit. Wet wool and gun oil.' },
+    charcoal: { name: 'Charcoal', cost: 0, sw: '#2c2f36', desc: 'Close-cut charcoal field suit with a low-profile harness.' },
     midnight: { name: 'Midnight Blue', cost: 300, sw: '#1d2a48', tint: [.68, .86, 1.4], gain: 1.04, desc: 'Reads black until a lamp finds it.' },
     olive: { name: 'Olive Field', cost: 400, sw: '#343a22', tint: [.92, 1.02, .66], gain: 1, desc: 'Waxed cotton. Made for hedges and long waits.' },
     oxblood: { name: 'Oxblood', cost: 500, sw: '#47191c', tint: [1.34, .7, .72], gain: .98, desc: 'A dark red that hides what lands on it.' },

@@ -517,12 +517,8 @@
       for (const e of list) { const star = e === S.v ? sk : 0, a0 = Math.max(star * .92, e.dead ? 0 : .3) * (e.shownA > .5 ? 1 : 0); if (a0 < .03) continue;
         const hit = Math.min(1, Math.max(0, e.an.hurt * 7));
         if (star > .05 || hit > .05) { sil(e, hit > .05 ? '#ffb085' : '#e9c7a0'); rim(e, Math.max(.55 * star, .65 * hit)); } e.noSh = true; e.exA = a0; e.draw(c); e.exA = null; e.noSh = false; }
-      // the Wraith must always read: a floor of exposure on his own sprite and a thin cold rim along his edges. light on him, not a pool around him
-      if (p.state !== 'dead') { const k = Math.max(sk, HP.clamp(1 - p.light * 1.3, .3, 1)); sil(p, p.nv ? '#d8ffe0' : '#a9bcd8');
-        // smear: fast moves leave two fading silhouettes behind, so the arc of the motion is seen as well as the pose
-        const G2 = R.ghosts || (R.ghosts = { a: [], t: 0 }), fast = p.state === 'takedown' || p.state === 'melee' || p.state === 'dive' || p.state === 'slide' || p.state === 'vault' || p.state === 'roll';
-        c.globalCompositeOperation = 'lighter'; for (const g of G2.a) { g.t += rdt; if (g.t < .2) { c.globalAlpha = .2 * (1 - g.t / .2); c.drawImage(g.cv, g.x - 65, g.y - 65, 130, 130); } } c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-        G2.t -= rdt; if (fast && G2.t <= 0 && R.quality) { G2.t = .05; let g = G2.a.length < 4 ? null : G2.a.shift(); if (!g) { g = { cv: document.createElement('canvas') }; g.cv.width = g.cv.height = 130; } const gx = g.cv.getContext('2d'); gx.globalCompositeOperation = 'copy'; gx.drawImage(hC, 0, 0, 130, 130); g.x = p.x; g.y = p.y; g.t = 0; G2.a.push(g); }
+      // Lift only the current pose above the dark lightmap so the silhouette stays readable in motion.
+      if (p.state !== 'dead') { const k = Math.max(sk, HP.clamp(1 - p.light * 1.3, .3, 1));
         p.noSh = true; c.globalAlpha = .55 + .3 * k; p.draw(c); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .2 * k; p.draw(c); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; p.noSh = false; }
     }
     // ---------- 10. emissive (unlit) ----------

@@ -1,5 +1,9 @@
 # Hollow Point roadmap
 
+## Prototype build 0.38
+
+Wraith wears a fitted graphite field suit with a low zip collar, close harness, knee and elbow protection, and his existing compact night optics. Removed the two flared cloth panels from his Blender rig and the trailing silhouette copies from fast actions. The eight-facing animations, standalone fallback atlases and both Wraith portraits come from the revised model. When rebaking into an old frame directory, run the hero render with `--force` to replace the coat-era source PNGs.
+
 ## Prototype build 0.36
 
 - Linked stair tiles form one directional flight, with a landing, recessed treads, handrails, an open throat and a painted stair sign on clear approaches. Rooftop hatches open onto the steps. ACT uses the authored connector name for ladders and shafts. The stairs fixture checks 48 footprints and both directions of travel.

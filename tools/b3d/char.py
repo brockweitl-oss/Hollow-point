@@ -195,6 +195,11 @@ class Char:
         s.add(loft('torso', [(cx, cy, z, rx * w * k * tk, ry * k * tk) for cx, cy, z, rx, ry in tr], top, fold=.02), 'C', 'U')
         for sx in (1, -1): s.add(ball('delt%d' % sx, .074 * w * k * tk, .088 * k * tk, .06 * k, top, at=(sx * .212 * w * k, 0, .25 * k)), 'C', 'U'); s.add(box('epaul%d' % sx, .11 * k, .045, .012, strap, bev=.004), 'C', 'U', T(sx * .17 * w * k * tk, 0, .301 * k * tk))
         s.add(capsule('neck', .052 * k, .05 * k, .08 * k, skin if not sp.get('balaclava') else vest), 'C', 'U', T(0, .008, .3 * k))
+        if sp.get('stealth_suit'):
+            # Fitted collar and a shallow reinforced back yoke sit inside the shoulder line.
+            s.add(loft('zip_neck', [(0, .006, .27 * k, .087 * k, .083 * k), (0, .006, .34 * k, .068 * k, .066 * k)], vest, seg=16, solid=.005), 'C', 'U')
+            s.add(loft('back_yoke', [(0, -.095 * k, .1 * k, .10 * w * k, .044 * k), (0, -.087 * k, .22 * k, .156 * w * k, .059 * k), (0, -.054 * k, .276 * k, .134 * w * k, .052 * k)], vest, n=2.6), 'C', 'U')
+            s.add(box('yoke_tab', .041 * k, .019 * k, .032 * k, polymer, at=(0, -.145 * k, .195 * k)), 'C', 'U')
         if sp.get('collar'):   # popped coat collar: open at the front
             s.add(loft('collar', [(0, -.005, .28 * k, .105 * k, .096 * k), (0, -.014, .33 * k, .125 * k, .108 * k), (0, -.026, .38 * k, .152 * k, .128 * k)], top, seg=14, arc=(pi / 2 + .75, 5 * pi / 2 - .75), sub=1, solid=.012), 'C', 'U')
             for sx in (1, -1):   # lapels
@@ -868,8 +873,10 @@ def civ_cower(S, i, n):
 
 # ------------------------------------------------------------------ specs
 SPECS = {
- 'hero': dict(col=dict(top=(.022, .023, .027), pant=(.02, .02, .024), vest=(.02, .021, .024), skin=(.62, .42, .33), hair=(.018, .016, .016)),
-              skirt=(.62, 1.5), collar=True, harness=True, hair='messy', nvg=True, holster=True, watch=True, wet=.75, weapons=['pistol', 'smg', 'shotgun', 'rifle'], props=True),
+ 'hero': dict(col=dict(top=(.026, .034, .037), pant=(.018, .022, .024), vest=(.022, .030, .032), skin=(.62, .42, .33), hair=(.018, .016, .016)),
+              stealth_suit=True, harness=True, hair='cropped', nvg=True, holster=True, watch=True, earpiece=True,
+              kneepad=True, elbowpad=True, top_rough=.7, top_bump=145, wet=.16,
+              weapons=['pistol', 'smg', 'shotgun', 'rifle'], props=True),
  'guard': dict(col=dict(top=(.035, .036, .042), pant=(.032, .033, .038), vest=(.03, .03, .034), skin=(.6, .42, .34), hair=(.025, .02, .018), glove=(.5, .36, .3)),
                skirt=(.2, 1.12), shirt=(.55, .56, .6), hair='slick', earpiece=True, armband=True, wet=.4, top_bump=220, weapons=['pistol']),
  'vip': dict(col=dict(top=(.3, .29, .27), pant=(.28, .27, .25), vest=(.3, .3, .3), skin=(.6, .42, .34), hair=(.45, .45, .46), glove=(.6, .42, .34)),
