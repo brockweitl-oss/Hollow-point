@@ -130,7 +130,34 @@
   const RELTAG = { mag: 'MAG', drum: 'DRUM', shells: 'SHELLS', cylinder: 'CYLINDER', belt: 'BELT', bolt: 'BOLT', string: 'BOLT' };
   const bar = (v, col) => `<span class="gf-b"><span style="width:${Math.round(v * 100)}%;background:${col}"></span></span>`;
   HP.handlingLine = w => { try { const s = scores(w), H = hOf(w); return `<span class="gf-hl" title="${H.fam}"><span>CONTROL${bar(s.control, '#8fd0ff')}</span><span>RELOAD${bar(s.reload, '#7fd0a0')}<span class="gf-t">${RELTAG[H.rel] || 'MAG'}</span></span><span>NOISE${bar(s.noise, '#ff9a6a')}</span></span>`; } catch (e) { return ''; } };
-  { const st = document.createElement('style'); st.textContent = '.gf-hl{display:block;margin-top:3px;font-size:9px;line-height:1.5;letter-spacing:.08em;color:#7c8794;text-transform:uppercase}.gf-hl>span{display:inline-block;white-space:nowrap;margin-right:8px}.gf-b{display:inline-block;width:26px;height:5px;margin:0 0 0 4px;background:rgba(255,255,255,.12);vertical-align:middle;overflow:hidden}.gf-b>span{display:block;height:100%}.gf-t{color:#b9c2cd;margin-left:4px}'; document.head.appendChild(st); }
+  {
+    const style = document.createElement('style');
+    style.textContent = `
+      #sf-body .sf-card .gf-hl {
+        display: grid; gap: 2px; margin-top: 5px; color: #b5c2cc;
+        font: 10px/1.35 ui-monospace, Consolas, monospace; letter-spacing: 0; text-transform: uppercase;
+      }
+      .sf-card .gf-hl > span {
+        display: grid; grid-template-columns: 7ch minmax(16px, 1fr) 8ch;
+        align-items: center; column-gap: 4px;
+      }
+      .gf-hl .gf-b { height: 5px; background: rgba(255,255,255,.17); }
+      .gf-hl .gf-b > span { display: block; height: 100%; }
+      .gf-hl .gf-t { color: #d0d9df; }
+      @media (orientation: portrait) and (max-width: 480px) {
+        #scr-safe #sf-body[data-tab=armory] {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: minmax(100px, 34%) minmax(0, 1fr);
+        }
+        #sf-body[data-tab=armory] .pz-list .sf-arm {
+          grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+        }
+        #sf-body .pz-chips { grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); }
+        #sf-body .pz-slot button { flex: 1 1 78px; overflow-wrap: normal; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
   HP.gunfeel = { TABLE, of: hOf, scores, reloadTime, byShell };
 
   // ---------------- 2. economy ----------------
