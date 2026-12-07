@@ -1,6 +1,6 @@
 'use strict';
 
-async function inspect(page, id) {
+async function inspectStaticLayout(page, id) {
   return page.evaluate(id => {
     const g = HP.game, T = HP.T;
     const m = HP.missions[id];
@@ -164,11 +164,104 @@ async function inspect(page, id) {
   },id);
 }
 
+async function verifyCasino(page, useCard) {
+  const proof = await page.evaluate(useCard => {
+    const g = HP.game, m = HP.missions.casino, I = HP.input, T = HP.T;
+    g.start(m);
+    HP.ui.show('play');
+    const p = g.player, dt = 1/60, route = useCard ? 'pit boss keycard' : 'security code';
+    const check = (v, message) => {
+      if (!v) throw Error('Casino '+route+': '+message+' at L'+p.level+'/'+Math.floor(p.x/T)+'/'+Math.floor(p.y/T));
+    };
+    const tick = () => { g.time += dt; g.updateDoors(dt); p.update(dt,dt); g.updateBullets(dt); };
+    const stop = () => Object.assign(I.move,{ x: 0, y: 0, mag: 0 });
+    const walk = (goal,radius=12) => {
+      check(p.level === goal.level, 'incorrect deck for waypoint');
+      const L=g.levels[p.level], path=L.path(p.x,p.y,goal.x,goal.y,null);
+      check(path && L.walkable(Math.floor(goal.x/T),Math.floor(goal.y/T)), 'no floor path to '+JSON.stringify([goal.x/T,goal.y/T]));
+      let next=0;
+      for (let n=0; n<2200; n++) {
+        if (Math.hypot(p.x-goal.x,p.y-goal.y)<radius) { stop(); return; }
+        while (next<path.length-1 && Math.hypot(p.x-path[next].x,p.y-path[next].y)<12) next++;
+        const q=path[next] || goal, a=Math.atan2(q.y-p.y,q.x-p.x);
+        Object.assign(I.move,{ x:Math.cos(a),y:Math.sin(a),mag:.67 });
+        tick();
+      }
+      check(false,'movement stalled going to '+[goal.x/T,goal.y/T]+' via '+JSON.stringify(path[next]));
+    };
+    const act = (label,kind) => {
+      p.context();
+      check(p.ctx?.label === label && (!kind || p.ctx.kind === kind), 'expected '+label+', got '+p.ctx?.label);
+      p.doAction();
+      g.updateSecurity(dt);
+    };
+    const stairs = m.links.find(l => l.type === 'stairs' && !l.passage);
+    const transfer = () => {
+      const [from,to]=stairs.a.level===p.level ? [stairs.a,stairs.b] : [stairs.b,stairs.a];
+      walk(from,30);
+      act(to.level>from.level?'STAIRS UP':'STAIRS DOWN','stairs');
+      for(let i=0;i<60 && p.state==='stairs';i++) tick();
+      check(p.level===to.level,'stairs transfer');
+    };
+    const [access,vault,ledgers,exit] = m.objectives;
+    const gate = m.gates.find(q => q.obj === vault.id), L = g.levels[gate.level];
+    const closed = () => gate.tiles.every(([x,y]) => !L.walkable(x,y));
+    const through = () => L.path(vault.x,vault.y,ledgers.x,ledgers.y,null);
+    check(closed() && !through(), 'vault should physically isolate ledger before opening');
+    if (useCard) {
+      const boss=g.enemies.find(e=>e.tag==='pitboss');
+      check(boss && HP.carriesKeycard(boss),'missing card carrier');
+      walk(boss,60);
+      // Fire at the stationed officer through the live bullet solver, then use the body's ACT.
+      const aim=Math.atan2(boss.y-p.y,boss.x-p.x);
+      I.mode='twin'; Object.assign(I.aim,{active:true,x:Math.cos(aim),y:Math.sin(aim),mag:1});
+      I.held.fire=true;
+      for(let i=0;i<400 && !boss.dead;i++) tick();
+      I.held.fire=false;
+      check(boss.dead,'pit boss survived controlled encounter');
+      walk(boss,32);
+      p.context();
+      check(p.ctx?.kind==='loot' && p.ctx.e===boss,'body search unavailable: '+p.ctx?.label);
+      p.doAction();
+      if (HP.bag.open) HP.bag.close();
+      g.updateSecurity(dt);
+      check(p.keycard && g.obj[access.id].done,'card search did not unlock access');
+    } else {
+      walk(access,25);
+      act('COPY CODE','grab');
+      check(!p.keycard && g.obj[access.id].done,'code was not copied');
+    }
+    check(g.dir.unlocked[vault.id] && closed() && !through(),'credentials alone should not move the vault door');
+    transfer();
+    walk(vault,30);
+    act('OPEN','grab');
+    check(g.obj[vault.id].done && gate.tiles.every(([x,y])=>L.walkable(x,y)) && through(),'opened gate has no floor path');
+    walk(ledgers,25);
+    act('GRAB','grab');
+    check(g.obj[ledgers.id].done && g.objective()?.id===exit.id,'ledger ACT did not select exfil');
+    transfer();
+    walk(exit,exit.r*.8);
+    check(g.done && g.result && g.obj[exit.id].done,'loading-dock extraction');
+    return {route,gate:gate.tiles,ledger:[Math.floor(ledgers.x/T),Math.floor(ledgers.y/T)],exit:[p.level,Math.floor(p.x/T),Math.floor(p.y/T)]};
+  },useCard);
+  console.log('Casino '+proof.route+' opened '+JSON.stringify(proof.gate)+', collected ledger '+proof.ledger+' and extracted at '+proof.exit);
+  return proof;
+}
+
+async function inspect(page,id) {
+  if (id !== 'casino') return inspectStaticLayout(page,id);
+  // A fresh floor graph cannot prove a path through the closed vault.
+  // Exercise both access grants and rebuild the live path after OPEN.
+  const code = await verifyCasino(page,false);
+  const card = await verifyCasino(page,true);
+  return { id, routes: [code,card], errors: [] };
+}
+
 module.exports = async function layout(page) {
-  const missions = process.env.HP_LAYOUT_MISSION ? [process.env.HP_LAYOUT_MISSION] : ['metro','yacht'];
+  const missions = process.env.HP_LAYOUT_MISSION ? [process.env.HP_LAYOUT_MISSION] : ['metro','yacht','casino'];
   for (const id of missions) {
     const result = await inspect(page,id);
-    console.log(id, result.connectedTiles, 'connected tiles;', JSON.stringify(result.counts));
+    if (result.counts) console.log(id, result.connectedTiles, 'connected tiles;', JSON.stringify(result.counts));
     if (result.errors.length) throw Error(result.errors.join('\n'));
   }
 };
