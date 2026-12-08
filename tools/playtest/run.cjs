@@ -6,10 +6,12 @@ const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
   pace: require('./pace.cjs'), careers: require('./careers.cjs'),
+  'utility-flight': require('./utility-flight.cjs'),
   wheel: require('./wheel.cjs'),
   nodogs: require('./nodogs.cjs'),
   jobs: require('./jobs.cjs'),
   feel: require('./feel.cjs'),
+  'docks-room': require('./docks-room.cjs'),
   'decision-rooms': require('./decision-rooms.cjs'),
   'grid-aisle': require('./grid-aisle.cjs'),
   dispersion: require('./dispersion.cjs'),

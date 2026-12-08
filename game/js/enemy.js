@@ -147,7 +147,7 @@
       if (this.grabbed) return;
       if (this.blind > 0) this.blind -= dt;
       if (this.reelT > 0) this.reelT -= dt;
-      if (this.stag > 0) { this.stag -= dt; this.vx *= Math.exp(-6 * dt); this.vy *= Math.exp(-6 * dt); this.x += this.vx * dt; this.y += this.vy * dt; L.collide(this); this.perceive(dt, L); return; }
+      if (this.stag > 0) { this.stag -= dt; if (this.stag <= 0) this.risePose = null; this.vx *= Math.exp(-6 * dt); this.vy *= Math.exp(-6 * dt); this.x += this.vx * dt; this.y += this.vy * dt; L.collide(this); this.perceive(dt, L); return; }
       this.perceive(dt, L); if (this.radioT > 0) this.radioT -= dt;
       // point blank: he stops shooting and swings the weapon at you
       if (this.meleeT > 0) { const was = this.meleeT, p = G.player; this.meleeT -= dt; this.vx *= .6; this.vy *= .6; if (was > .17 && this.meleeT <= .17 && !p.dead && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 56) { p.hurtMelee(this.type === 'heavy' ? 20 : this.type === 'striker' ? 14 : 10, Math.atan2(p.y - this.y, p.x - this.x)); this.an.rec.v += 220; } }
@@ -410,9 +410,9 @@
         const p = G.player; this.aim = b.a + Math.PI; if (this.canSee(p, G.levels[this.level]) > 0 || HP.dist(this.x, this.y, p.x, p.y) < 240) { this.sus = 1; this.spot(); } else { this.alertTo({ x: this.x - Math.cos(b.a) * 200, y: this.y - Math.sin(b.a) * 200 }, true); this.radio({ x: this.x, y: this.y, level: this.level }, 420); }
       }
     }
-    stagger(t, ang) { if (this.dead) return; if (this.def.boss && !this.crash) { t = Math.min(t, .2); ang = null; } this.stag = Math.max(this.stag, t); if (this.token) { this.token = false; G.tokens--; } this.burstN = 0; this.aimT = 0; this.an.sq.x = .75; if (ang != null) { this.vx += Math.cos(ang) * 150; this.vy += Math.sin(ang) * 150; } }
+    stagger(t, ang) { if (this.dead) return; this.risePose = null; if (this.def.boss && !this.crash) { t = Math.min(t, .2); ang = null; } this.stag = Math.max(this.stag, t); if (this.token) { this.token = false; G.tokens--; } this.burstN = 0; this.aimT = 0; this.an.sq.x = .75; if (ang != null) { this.vx += Math.cos(ang) * 150; this.vy += Math.sin(ang) * 150; } }
     kill(o) {
-      if (this.dead) return; this.dead = true; this.hp = 0; this.grabbed = false; if (this.token) { this.token = false; G.tokens--; } if (G.alarm.runner === this) G.alarm.runner = null;
+      if (this.dead) return; this.risePose = null; this.dead = true; this.hp = 0; this.grabbed = false; if (this.token) { this.token = false; G.tokens--; } if (G.alarm.runner === this) G.alarm.runner = null;
       this.byTakedown = !!o.takedown && !!G.player.tdStealth; this.tdFace = this.ang; this.pose = o.pose || (this.byTakedown ? ['f_choked', 5] : null); this.reelT = 0; this.held = false; { const cd = HP.animData.chars[this.spr]; this.dk = !this.pose && cd && cd.f_death2 && o.ang != null && Math.cos(HP.angDiff(o.ang, this.ang)) > .45 ? 'f_death2' : 'f_death'; const p = G.player; if (p && !o.silent && HP.dist(p.x, p.y, this.x, this.y) < 130) p.finCd = Math.min(p.finCd, .2); } this.deadT = 0; this.deadAng = (o.ang != null ? o.ang : this.ang) + HP.rand(-.4, .4); this.spinV = o.takedown ? 0 : HP.rand(-5, 5); this.pool = o.takedown ? 1 : 0; this.noBlood = !!o.takedown; this.flash = false; this.role = null; this.blind = 0;
       const f = o.force || 0; this.vx = Math.cos(o.ang || 0) * f; this.vy = Math.sin(o.ang || 0) * f; this.sq = o.takedown ? .9 : .7;
       if (this.weapon && !o.takedown) F.dropGun(this.x, this.y, o.ang != null ? o.ang : this.ang, this.level, this.spr !== 'guard' && this.spr !== 'vip' && this.spr !== 'officer' && this.spr !== 'shield');
@@ -460,8 +460,29 @@
       if (this.held && has('f_held')) { put('f_held', Math.floor((G.player.an.gait || 0) * 4), a, x, y)(); return; }
       if (this.grabbed) { const p = G.player, q = p.state === 'takedown' && p.victim === this ? p.tdFrame() : null; if (q && has(q[2])) put(q[2], q[3], a, x, y)(); else put('f_hit', 0, a, x, y)(); return; }
       if (this.reelT > 0 && has('f_reel')) { put('f_reel', this.reelT > .5 ? 0 : this.reelT > .25 ? 1 : 2, a, x, y)(); return; }
+      const rise = this.risePose;
+      if (rise && this.stag > 0 && !this.blind && has(rise.key)) {
+        const remaining = HP.clamp(this.stag / 1.6, 0, 1);
+        const f = A.half(CH, rise.key, rise.frame * remaining);
+        put(rise.key, f, rise.angle + HP.angDiff(rise.angle, a) * (1 - remaining), x, y)();
+        return;
+      }
       if (this.stag > 0 || (this.blind > 0 && this.state !== 'combat')) { put('f_hit', this.stag > .45 ? 0 : 1, a + Math.sin(this.stag * 14) * .2, x, y)(); return; }
       if (this.meleeT > 0 && has('f_melee')) { put('f_melee', Math.min(3, Math.floor((1 - this.meleeT / .36) * 4)), a, x, y)(); return; }
+      const check = this.state === 'inspectBody' && !this.gdSurr && this.bodyCheck;
+      if (check && (check.phase === 'wake' || check.phase === 'examine' || check.phase === 'radio' && check.elapsed < .32) && has('f_kneel')) {
+        // The middle keys kneel and reach forward. The last two belong to the fall.
+        const reaching = check.phase === 'wake' ? .5 * (1 - Math.cos(check.elapsed * 4.5)) : .5;
+        const frame = check.phase === 'radio' ? 2.5 * (1 - check.elapsed / .32)
+          : Math.min(check.elapsed * 6, 2 + reaching);
+        put('f_kneel', A.half(CH, 'f_kneel', frame), a, x, y)();
+        return;
+      }
+      if (check && check.phase === 'radio' && A.get(CH, 'radio')) {
+        const legs = put('l_stand', 0, a, x, y);
+        const handset = put('radio', A.frame(CH, 'radio', check.elapsed - .32), a, x, y);
+        legs(); handset(); return;
+      }
       const ducked = this.ducked(), moving = sp > 18 && !ducked;
       const run = moving && sp > 125 && has('l_run');
       const wnd = this.wounded(), limp = moving && wnd && has('l_limp');

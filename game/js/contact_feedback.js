@@ -83,6 +83,11 @@
   function wake(b) {
     const e = b.e, i = G.bodies.indexOf(b);
     if (i < 0 || !e.dead || !e.gko) return;
+    // Start the assisted rise on the exact frame and facing that were on the floor.
+    const fallen = e.dk || 'f_death';
+    e.risePose = e.pose && HP.anim.has(e.spr,e.pose[0])
+      ? {key:e.pose[0], frame:e.pose[1], angle:e.tdFace}
+      : {key:fallen, frame:HP.anim.frame(e.spr,fallen,e.deadT), angle:e.deadAng + (fallen === 'f_death2' ? 0 : Math.PI)};
     G.bodies.splice(i,1);
     Object.assign(e,{dead:false, gko:false, hp:Math.max(20,e.maxHp*.5), pose:null, deadT:0, stag:1.6,
       sus:.8, hostileT:30, flash:true, dest:{x:e.x,y:e.y}, searchN:3});
@@ -120,7 +125,7 @@
     }
     if (!b.e?.dead || b.stash || b.e.hidden || b.e.gdStash || G.player.drag === b.e) return end();
     if (HP.dist(this.x,this.y,b.x,b.y) >= 40 || !L.los(this.x,this.y,b.x,b.y)) {
-      job.elapsed=0;
+      job.phase='approach'; job.elapsed=0;
       this.goTo(b,this.def.walk,dt,L);
       return;
     }

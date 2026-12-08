@@ -1032,11 +1032,14 @@
       // legs follow the travel direction (walk cycle is distance-driven so feet do not slide); torso follows the aim
       const run = !crouch && (st === 'normal' ? an.runGait : sp > 175) && !!A.get(CH, 'l_run');
       let lk = crouch ? (moving ? 'l_cwalk' : 'l_cstand') : (moving ? (run ? 'l_run' : 'l_walk') : 'l_stand'), la = a, lf = 0;
-      if (moving) { const L = A.legs(a, this.moveAng, an.gait || 0, 8); la = L.ang; lf = L.f; }
+      if (moving) {
+        const legs = A.legs(a, this.moveAng, an.gait || 0, 8, an.steppingBack);
+        la = legs.ang; lf = legs.f; an.steppingBack = legs.back;
+      } else an.steppingBack = undefined;
       const pre = (crouch ? 'uc_' : 'u_') + wk + '_', fired = tm - (an.fireAt == null ? -9 : an.fireAt); let uk, uf;
       if (this.reloadT > 0) { uk = 'reload'; uf = Math.floor((1 - this.reloadT / this.w.reload) * 4); }
       else if (fired < .125) { uk = 'fire'; uf = Math.floor(fired * 24); }
-      else if (this.target || (I.touchAimMode && I.aim.active) || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
+      else if (this.target || (!I.touchAimMode && I.mouse.used) || ((I.touchAimMode || I.mode === 'twin') && I.aim.active) || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
       else if (run && this.sprinting) { uk = 'run'; uf = (lf >> 1) % 4; }
       else { uk = 'low'; uf = A.frame(CH, pre + 'low', tm); }
       if (this.drag) {

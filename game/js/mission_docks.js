@@ -19,6 +19,10 @@
   fill(43, 7, 49, 12, 'w'); fill(42, 7, 42, 13, '#'); fill(42, 13, 49, 13, '#'); s(42, 10, 'D'); s(46, 13, 'D'); fill(46, 8, 48, 8, '=');
   // Dispatch washroom and access aisle beside the manifest office.
   fill(44, 7, 44, 8, '#'); s(43, 9, 'D'); s(43, 7, '=');
+  // A freight clerk can reach dispatch from the east apron without crossing the loading bay.
+  s(50, 15, 'D'); s(50, 10, 'D');
+  // A tall filing rack breaks the office sightline. Leave its north end open beside the safe.
+  fill(48, 10, 48, 11, '#'); s(47, 10, '#');
   // storage aisles
   fill(26, 8, 26, 12, '#'); fill(30, 9, 30, 13, '#'); fill(34, 8, 34, 12, '#'); fill(38, 9, 38, 13, '#');
   fill(24, 15, 27, 15, '='); fill(31, 15, 33, 15, '=');
@@ -28,7 +32,7 @@
   HP.missions = HP.missions || {};
   HP.missions.docks = {
     id: 'docks', name: 'DEAD FREIGHT', act: 'ACT I',
-    brief: 'Pier 9 moves the syndicate\'s guns. Take the shipping manifest from the warehouse office, then put down the man who runs the pier: Kessler. Marksmen watch the long lanes. Their lasers show you where.',
+    brief: 'Pier 9 moves the syndicate\'s guns. Take the shipping manifest from the warehouse office, then put down the man who runs the pier: Kessler. The dispatch officer walks out to inspect the bay. Slip in behind him or take the receiving doors on the east apron. Marksmen watch the yard.',
     intro: 'Insertion: by water. 03:40 AM. Pier 9.',
     rain: 1, ambient: [0.2, 0.25, 0.28], outMul: [1.25], visAdd: [.06], base: ['#1a222d'], levelNames: ['PIER 9'],
     levels: [g.map(a => a.join(''))],
@@ -46,7 +50,7 @@
       [0, 'crates', 4, 20, 2, 1, 0], [0, 'boxes', 17, 15, 1, 1, 0], [0, 'boxes', 18, 15, 1, 1, 0], [0, 'crates', 12, 32, 2, 1, 0], [0, 'crates', 22, 33, 2, 1, 0], [0, 'crates', 32, 28, 2, 1, 0],
       [0, 'toolbox', 40, 33, 1, 1, 0], [0, 'generator', 50, 28, 1, 1, 0], [0, 'crates', 18, 9, 2, 1, 0],
       [0, 'crates', 24, 15, 2, 1, 0], [0, 'crates', 26, 15, 2, 1, 0], [0, 'boxes', 31, 15, 1, 1, 0], [0, 'crates', 32, 15, 2, 1, 0], [0, 'crates', 31, 21, 2, 1, 0], [0, 'crates', 38, 24, 2, 1, 0],
-      [0, 'crates', 44, 16, 2, 1, 0], [0, 'boxes', 24, 24, 1, 1, 0], [0, 'boxes', 25, 24, 1, 1, 0], [0, 'crates', 47, 24, 2, 1, 0], [0, 'desk', 46, 8, 3, 1, 0],
+      [0, 'crates', 44, 16, 2, 1, 0], [0, 'boxes', 24, 24, 1, 1, 0], [0, 'boxes', 25, 24, 1, 1, 0], [0, 'crates', 47, 24, 2, 1, 0], [0, 'desk', 46, 8, 3, 1, 0], [0, 'bookshelf', 48, 10, 1, 2, 0], [0, 'boxes', 47, 10, 1, 1, 0],
     ],
     decor: [],
     objectives: [
@@ -62,7 +66,7 @@
       rooms: [
         { name: 'NORTH QUAY', level: 0, x: 30, y: 4 }, { name: 'CONTAINER YARD', level: 0, x: 8, y: 14 }, { name: 'FUEL STORE', level: 0, x: 17, y: 18 }, { name: 'WATERFRONT', level: 0, x: 8, y: 33.5 },
         { name: 'STORAGE AISLES', level: 0, x: 31, y: 10.5 }, { name: 'WASHROOM', level: 0, x: 43.5, y: 6.2 }, { name: 'DISPATCH OFFICE', level: 0, x: 46.5, y: 11 }, { name: 'LOADING BAY', level: 0, x: 34, y: 19.5 },
-        { name: 'TRUCK APRON', level: 0, x: 40, y: 27.1 }, { name: 'YARD GATE', level: 0, x: 49, y: 31.5 },
+        { name: 'DISPATCH RECEIVING', level: 0, x: 51.5, y: 14 }, { name: 'TRUCK APRON', level: 0, x: 40, y: 27.1 }, { name: 'YARD GATE', level: 0, x: 49, y: 31.5 },
       ],
     },
     power: [{ level: 0, x: 30.5 * T, y: 7.14 * T, sx: 30.5 * T, sy: 8.3 * T, fix: 1 }, { level: 0, x: 10.5 * T, y: 3.14 * T, sx: 10.5 * T, sy: 4.3 * T }],
@@ -85,7 +89,7 @@
       [0, 'guard', 28, 8, [[28, 8], [28, 12], [32, 13.4], [32, 8], [36, 7.4], [36, 12]], {}],
       [0, 'rifle', 24, 10, null, { face: 0 }],
       [0, 'shield', 41, 10, null, { face: Math.PI }],
-      [0, 'officer', 45, 9.6, null, { face: Math.PI / 2 }],
+      [0, 'officer', 45, 9.6, [[45, 9.6], [46, 11], [46, 14], [43, 14], [46, 14], [46, 11]], { face: Math.PI / 2, fixedDuty: true, keep: true }],
       [0, 'striker', 30, 24, null, { face: 0 }],
       [0, 'heavy', 34, 24, null, { face: Math.PI / 2 }],
       [0, 'rifle', 26, 21, [[26, 21], [26, 17], [34, 17], [34, 22]], {}],

@@ -729,7 +729,24 @@
         c.restore();
       }
     }
-    if (p.aimUtil) { const a = p.aimUtil, u = HP.UTIL[a.kind], mx = (p.x + a.x) / 2, my = (p.y + a.y) / 2 - HP.dist(p.x, p.y, a.x, a.y) * .22; c.strokeStyle = `rgba(${u.col},.75)`; c.lineWidth = 1.6; c.setLineDash([6, 5]); c.lineDashOffset = -R.t * 30; c.beginPath(); c.moveTo(p.x, p.y); c.quadraticCurveTo(mx, my, a.x, a.y); c.stroke(); c.beginPath(); c.arc(a.x, a.y, u.r, 0, 7); c.stroke(); c.setLineDash([]); c.fillStyle = `rgba(${u.col},.08)`; c.beginPath(); c.arc(a.x, a.y, u.r, 0, 7); c.fill(); c.fillStyle = `rgba(${u.col},.9)`; c.beginPath(); c.arc(a.x, a.y, 3, 0, 7); c.fill(); }
+    if (p.aimUtil) {
+      const a = p.aimUtil, u = HP.UTIL[a.kind], flight = G.previewThrow(p, a);
+      const target = flight || a;
+      c.strokeStyle = `rgba(${u.col},.85)`; c.lineWidth = 1.6;
+      c.setLineDash([6, 5]); c.lineDashOffset = -R.t * 30;
+      c.beginPath(); c.moveTo(p.x, p.y - 14);
+      if (flight) for (const point of flight.points) c.lineTo(point.x, point.y);
+      c.lineTo(target.x, target.y); c.stroke();
+      c.beginPath(); c.arc(target.x, target.y, u.r, 0, 7); c.stroke(); c.setLineDash([]);
+      c.fillStyle = `rgba(${u.col},.08)`; c.fill();
+      c.fillStyle = `rgb(${u.col})`; c.beginPath(); c.arc(target.x, target.y, 3, 0, 7); c.fill();
+      if (flight?.bank) {
+        const { x, y } = flight.bank;
+        c.strokeStyle = '#171b21'; c.lineWidth = 4;
+        c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 4, y); c.lineTo(x, y + 4); c.lineTo(x - 4, y); c.closePath(); c.stroke();
+        c.fill();
+      }
+    }
     for (const a of G.anchors) if (p.level === (a.level == null ? 1 : a.level) && onS(a.x, a.y)) { const pl = .5 + Math.sin(R.t * 4) * .5; c.strokeStyle = `rgba(160,220,255,${.3 + pl * .4})`; c.lineWidth = 1.5; c.beginPath(); c.arc(a.x, a.y, 16 + pl * 5, 0, 7); c.stroke(); }
     // ---------- 11. weather + screen FX ----------
     c.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);

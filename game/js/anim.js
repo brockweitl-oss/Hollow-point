@@ -81,5 +81,11 @@
   // Lateral weight transfer follows the planted foot and fades at low speed.
   A.shoulderShift = (cycle, speed) => Math.sin(cycle * Math.PI * 2) * Math.min(1, speed / 130) * 1.4;
   // legs must never moonwalk: if the body faces away from the travel direction the walk cycle plays backwards
-  A.legs = (faceAng, moveAng, cyc, n) => { const back = Math.abs(HP.angDiff(faceAng, moveAng)) > Math.PI * .58; const f = Math.floor((((cyc % 1) + 1) % 1) * n); return { ang: back ? moveAng + Math.PI : moveAng, f: back ? (n - 1 - f) : f }; };
+  A.legs = (faceAng, moveAng, cyc, n, wasBack) => {
+    // Keep the planted foot through small aim corrections while strafing.
+    const threshold = wasBack == null ? .58 : wasBack ? .53 : .63;
+    const back = Math.abs(HP.angDiff(faceAng, moveAng)) > Math.PI * threshold;
+    const f = Math.floor((((cyc % 1) + 1) % 1) * n);
+    return { ang: back ? moveAng + Math.PI : moveAng, f: back ? n - 1 - f : f, back };
+  };
 })();

@@ -40,6 +40,10 @@
   G.canSeePoint = (p, x, y) => { const d = HP.dist(p.x, p.y, x, y); if (d > G.fog.range) return false; const L = G.levels[p.level], thermal = p === G.player && p.nv && HP.M.eyes === 'thermal' && d < 330; return d < 70 || (L.los(p.x, p.y, x, y) && (thermal || !G.smokeBlocks(p.level, p.x, p.y, x, y))); };   // heat reads through smoke: pop one, switch the monocle on, and you are the only one who can see
 
   // ---------- thrown utility ----------
+  function thrownState(owner, kind, tx, ty) {
+    const d = HP.clamp(HP.dist(owner.x, owner.y, tx, ty), 70, 380), a = Math.atan2(ty - owner.y, tx - owner.x), tf = .38 + d / 620, g = 520, z0 = 14;
+    return { kind, level: owner.level, x: owner.x + Math.cos(a) * 14, y: owner.y + Math.sin(a) * 14, vx: Math.cos(a) * d / tf, vy: Math.sin(a) * d / tf, z: z0, vz: (.5 * g * tf * tf - z0) / tf, fuse: kind === 'coin' ? tf + .03 : Math.max(UT[kind].fuse, tf + .3), owner, team: owner.team, t: 0, spin: 0 };
+  }
   G.throwUtil = (owner, kind, tx, ty) => {
     const L = G.levels[owner.level];
     const refund = message => { owner.util[kind]++; HP.ui.addFeed(message, '#c5cdd8'); };
@@ -68,8 +72,9 @@
       else target.kill({ silent: true, ko: true, ang: target.ang, force: 0 });
       F.ring(target.x, target.y, 22, UT.dart.col, L.idx, .3); return;
     }
-    const d = HP.clamp(HP.dist(owner.x, owner.y, tx, ty), 70, 380), a = Math.atan2(ty - owner.y, tx - owner.x), tf = .38 + d / 620, g = 520, z0 = 14;
-    G.nades.push({ kind, level: owner.level, x: owner.x + Math.cos(a) * 14, y: owner.y + Math.sin(a) * 14, vx: Math.cos(a) * d / tf, vy: Math.sin(a) * d / tf, z: z0, vz: (.5 * g * tf * tf - z0) / tf, fuse: kind === 'coin' ? tf + .03 : Math.max(UT[kind].fuse, tf + .3), owner, team: owner.team, t: 0, spin: HP.rand(0, 6) });
+    const projectile = thrownState(owner, kind, tx, ty);
+    projectile.spin = HP.rand(0, 6);
+    G.nades.push(projectile);
     HP.audio.play('whoosh', owner.x, owner.y, .5); if (owner.an && owner.an.sq) owner.an.sq.x = 1.14;
   };
   function detonate(n) {
@@ -99,7 +104,8 @@
       G.noise(x, y, lv, 950, 'blast', n.owner);
     } else if (n.kind === 'flash') {
       const R = UT.flash.r; HP.audio.play('flashbang', x, y, 1) || HP.audio.play('shot', x, y, 1); G.blasts.push({ x, y, level: lv, t: 0, life: .3, r: 150, col: '255,255,255' }); F.ring(x, y, R, '255,255,255', lv, .35);
-      if (here) { F.flash = Math.max(F.flash, 1); F.addShake(7); }
+      const exposure = here && L.los(x, y, p.x, p.y) ? Math.max(0, 1 - HP.dist(x, y, p.x, p.y) / R) : 0;
+      if (exposure > 0) { F.flash = Math.max(F.flash, exposure); F.addShake(7 * exposure); }
       for (const e of G.enemies) { if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; if (n.owner === p) G.stats.combat = true; const full = Math.cos(HP.angDiff(e.aim, Math.atan2(y - e.y, x - e.x))) > -.15, k = (full ? 1 : .35) * (1 - d / R * .55) * (n.owner === p ? HP.M.flashK : 1); e.blind = Math.max(e.blind || 0, 5 * k); e.deafT = G.time + 3 + 4 * k; e.stagger(full ? 1.2 : .45, Math.atan2(e.y - y, e.x - x)); e.vx *= .2; e.vy *= .2; e.bfT = HP.rand(.5, 1); F.text(e.x, e.y - 40, full ? 'BLINDED' : 'DAZED', '#fff', lv); }   // like a real bang: look at it and you are out of the fight; turn away and you only lose a beat
       if (here && !p.dead) { const d = HP.dist(x, y, p.x, p.y); if (d < R * .8 && L.los(x, y, p.x, p.y)) { const facing = Math.cos(HP.angDiff(p.ang, Math.atan2(y - p.y, x - p.x))) > -.3 ? 1 : .4; G.whiteout = Math.max(G.whiteout, 2.2 * facing * (1 - d / (R * .8)) + .3); } }
       G.noise(x, y, lv, 620, 'blast', n.owner);
@@ -117,14 +123,51 @@
       G.smokes.push({ x, y, level: lv, r: 0, max: UT.smoke.r, t: 0, life: 16 * (n.owner === p ? HP.M.smokeLife : 1), seed: Math.random() * 100 }); HP.audio.play('whoosh', x, y, .8, .5); G.noise(x, y, lv, 160, 'impact', n.owner);
     }
   }
+  function blocksThrow(L, x, y, height) {
+    const tx = Math.floor(x / T), ty = Math.floor(y / T), tile = L.P(tx, ty);
+    return L.blocksShot(tx, ty) || (tile.low && height < 7 && !tile.anchor);
+  }
+  function advanceThrow(n, L, dt, live) {
+    let nx = n.x + n.vx * dt, ny = n.y + n.vy * dt;
+    const hitX = blocksThrow(L, nx, n.y, n.z);
+    if (hitX) { n.vx *= -.4; nx = n.x; }
+    const hitY = blocksThrow(L, nx, ny, n.z);
+    if (hitY) { n.vy *= -.4; ny = n.y; }
+    if (live && (hitX || hitY)) HP.audio.play('impact', n.x, n.y, .3);
+    n.x = nx; n.y = ny; n.vz -= 520 * dt; n.z += n.vz * dt;
+    if (n.z <= 0) {
+      n.z = 0;
+      if (n.vz < -90) {
+        n.vz *= -.3; n.vx *= .55; n.vy *= .55;
+        if (live) {
+          HP.audio.play('impact', n.x, n.y, .35);
+          if (n.team === 0) G.noise(n.x, n.y, n.level, 90, 'impact', n.owner);
+        }
+      } else {
+        n.vz = 0;
+        const drag = Math.exp(-7 * dt);
+        n.vx *= drag; n.vy *= drag;
+      }
+    }
+    return hitX || hitY;
+  }
+  G.previewThrow = (owner, aim) => {
+    if (UT[aim.kind].fuse === undefined) return null;
+    const n = thrownState(owner, aim.kind, aim.x, aim.y), L = G.levels[n.level];
+    const points = [{ x: n.x, y: n.y - n.z * .7 }];
+    let bank = null;
+    for (let frame = 1; n.fuse > 0; frame++) {
+      n.fuse -= 1 / 60;
+      const hit = advanceThrow(n, L, 1 / 60, false);
+      if (hit && !bank) bank = { x: n.x, y: n.y - n.z * .7 };
+      if (hit || frame % 6 === 0) points.push({ x: n.x, y: n.y - n.z * .7 });
+    }
+    return { points, bank, x: n.x, y: n.y };
+  };
   function updateNades(dt) {
     for (let i = G.nades.length - 1; i >= 0; i--) {
       const n = G.nades[i], L = G.levels[n.level]; n.t += dt; n.fuse -= dt; n.spin += dt * 14;
-      const solid = (x, y) => { const tx = Math.floor(x / T), ty = Math.floor(y / T), q = L.P(tx, ty); return L.blocksShot(tx, ty) || (q.low && n.z < 7 && !q.anchor); };
-      let nx = n.x + n.vx * dt, ny = n.y + n.vy * dt;
-      if (solid(nx, n.y)) { n.vx *= -.4; nx = n.x; HP.audio.play('impact', n.x, n.y, .3); } if (solid(nx, ny)) { n.vy *= -.4; ny = n.y; HP.audio.play('impact', n.x, n.y, .3); }
-      n.x = nx; n.y = ny; n.vz -= 520 * dt; n.z += n.vz * dt;
-      if (n.z <= 0) { n.z = 0; if (n.vz < -90) { n.vz = -n.vz * .3; n.vx *= .55; n.vy *= .55; HP.audio.play('impact', n.x, n.y, .35); if (n.team === 0) G.noise(n.x, n.y, n.level, 90, 'impact', n.owner); } else { n.vz = 0; const k = Math.exp(-7 * dt); n.vx *= k; n.vy *= k; } }
+      advanceThrow(n, L, dt, true);
       if (n.kind === 'mine' && n.fuse <= 0 && !G.enemies.some(e => !e.dead && e.level === n.level && HP.dist(e.x, e.y, n.x, n.y) < 65 && L.los(n.x, n.y, e.x, e.y))) continue;
       if (n.fuse <= 0) { detonate(n); G.nades.splice(i, 1); }
     }

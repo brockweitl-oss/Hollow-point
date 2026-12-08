@@ -76,7 +76,7 @@
     floors: { 0: ['wood', 'concrete', 'marble', 'carpet', 'roof'], 1: ['roof'] },
     // links between levels
     links: [
-      { type: 'stairs', a: { level: 0, ...c(5.5, 5.5) }, b: { level: 1, ...c(5, 5) } },
+      { type: 'stairs', a: { level: 0, ...c(5, 5) }, b: { level: 1, ...c(5, 5) } },
     ],
     anchors: [ // roof anchor -> where the rope ends on level 0. hang:true means hang outside glass (breach)
       { tx: 3, ty: 15, dir: Math.PI, land: { ...c(1.6, 15) }, hang: true, breach: { ...c(4.6, 15) }, glass: [3, 15] },

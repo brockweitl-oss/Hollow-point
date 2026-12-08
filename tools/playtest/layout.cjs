@@ -133,7 +133,11 @@ async function inspectStaticLayout(page, id) {
     }
     for (const [i,event] of (m.events || []).entries()) {
       if (event.spawn && event.at) checkTile('reinforcement',event.on || i,event.at);
-      if (event.to) checkTile('rally',event.on || i,event.to);
+      if (event.to) {
+        const target = event.flee && g.enemies.find(e => e.tag === event.flee);
+        const level = event.to.level ?? target?.level ?? event.at?.level ?? m.reinforce?.level;
+        checkTile(event.flee ? 'flee destination' : 'rally', event.on || i, { ...event.to, level });
+      }
     }
     for (const [i,[lv,x,y]] of (m.civs || []).entries()) checkTile('authored civilian',i,pos(lv,x,y));
     for (const [i,c] of (g.civs || []).entries()) checkTile('civilian',i,c);
@@ -258,7 +262,7 @@ async function inspect(page,id) {
 }
 
 module.exports = async function layout(page) {
-  const missions = process.env.HP_LAYOUT_MISSION ? [process.env.HP_LAYOUT_MISSION] : ['metro','yacht','casino'];
+  const missions = process.env.HP_LAYOUT_MISSION ? [process.env.HP_LAYOUT_MISSION] : ['tower','audit','docks','metro','club','villa','yacht','casino'];
   for (const id of missions) {
     const result = await inspect(page,id);
     if (result.counts) console.log(id, result.connectedTiles, 'connected tiles;', JSON.stringify(result.counts));

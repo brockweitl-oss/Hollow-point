@@ -1,10 +1,12 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { deploy } = require('./contracts.cjs');
 
 module.exports = async function bodyReport(page) {
   for (const variant of ['wake','interrupt','dead','retry']) {
     await deploy(page,'tower');
-    const result = await page.evaluate(variant => {
+    const result = await page.evaluate(async variant => {
       const g=HP.game, p=g.player, L=g.levels[0], T=HP.T;
       const make = (floor,x,y) => new HP.Enemy('guard',floor,x*T,y*T,null,{});
       for (let x=9; x<19; x++) for (let y=11; y<14; y++) L.set(x,y,'.');
@@ -17,8 +19,37 @@ module.exports = async function bodyReport(page) {
       remote.weapon=null; // A living unarmed guard on a different floor still hears the threat notice.
       g.enemies=[victim]; g.cams=[]; g.civs=[]; g.bodies=[];
       p.level=1; p.vanishT=999;
+      const samples=[];
+      const A=HP.anim;
+      if (variant==='wake') {
+        A.preload(helper.spr);
+        for (let i=0; A.pending && i<500; i++) await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      function capture(label, actor, key) {
+        const canvas=document.createElement('canvas');
+        canvas.width=104; canvas.height=72;
+        const ctx=canvas.getContext('2d'), draws=[];
+        ctx.translate(34-helper.x,38-helper.y);
+        const draw=A.draw;
+        A.draw=function(ctx,ch,k,f,angle,x,y,opts) {
+          const drawn=draw.apply(this,arguments);
+          if (drawn && !opts?.shadowOnly) draws.push({k,f});
+          return drawn;
+        };
+        try {
+          for (const e of [victim,helper]) {
+            draws.length=0;
+            const alpha=e.shownA;
+            e.shownA=1;
+            try { e.draw(ctx); } finally { e.shownA=alpha; }
+            if (e===actor && !draws.some(d=>d.k===key)) throw Error(label+' missing '+key+' '+JSON.stringify(draws));
+          }
+        } finally { A.draw=draw; }
+        if (!ctx.getImageData(0,0,104,72).data.some((v,i)=>i%4===3 && v>120)) throw Error('Empty frame '+label);
+        samples.push({label,canvas});
+      }
       const ko=variant==='wake' || variant==='retry';
-      victim.kill({ko,takedown:ko,silent:true,ang:0});
+      victim.kill({ko,takedown:ko,silent:true,ang:0,pose:ko?['f_choked',5]:null});
       const b=g.bodies.find(b=>b.e===victim);
       g.enemies.push(helper,remote);
       L.lights.push({x:b.x,y:b.y,r:6*T,int:1,on:true,f:1,flicker:false,level:0,color:'#ffffff'});
@@ -34,6 +65,8 @@ module.exports = async function bodyReport(page) {
         g.time+=.05;
         helper.update(.05);
         g.updateSecurity(.05);
+        if (variant==='wake' && helper.bodyCheck?.phase==='wake' && helper.bodyCheck.elapsed>.6 && !samples.length)
+          capture('Assess',helper,'f_kneel');
         if (helper.bodyCheck?.phase === 'wake') wakeLabel ||= HP.contactFeedback.label(helper)==='WAKING GUARD';
       }
       inspectedAt=HP.dist(helper.x,helper.y,b.x,b.y);
@@ -45,14 +78,40 @@ module.exports = async function bodyReport(page) {
         if (helper?.bodyCheck?.phase!=='radio' || victim.dead) throw Error('Pending report after revival was lost on retry');
         g.player.vanishT=999;
       }
+      if (variant==='wake') capture('Wake',victim,'f_choked');
       const before=!!g.stats.threatReported, otherKnew=!!remote.gknow;
       if (variant==='interrupt') helper.kill({ko:true,takedown:true,silent:true,ang:0});
-      for (let i=0;i<38;i++) { g.time+=.05; helper.update(.05); g.updateSecurity(.05); }
-      return { observed:!!g.stats.bodyDiscovered, foundKO:!!g.stats.foundKO, foundDead:!!g.stats.foundDead,
+      for (let i=0;i<38;i++) {
+        g.time+=.05; helper.update(.05); g.updateSecurity(.05);
+        if (variant==='wake') {
+          victim.update(.05);
+          if(i===12) capture('Transmit',helper,'radio');
+          if(i===22) capture('Rising',victim,'f_choked');
+        }
+      }
+      let film;
+      if(samples.length) {
+        const strip=document.createElement('canvas');
+        strip.width=samples.length*208; strip.height=164;
+        const ctx=strip.getContext('2d');
+        ctx.fillStyle='#454d53'; ctx.fillRect(0,0,strip.width,strip.height);
+        samples.forEach(({canvas,label},i)=>{
+          ctx.drawImage(canvas,i*208,0,208,144);
+          ctx.fillStyle='#fff'; ctx.font='16px sans-serif'; ctx.fillText(label,i*208+12,155);
+        });
+        film=strip.toDataURL('image/png');
+      }
+      return { film, observed:!!g.stats.bodyDiscovered, foundKO:!!g.stats.foundKO, foundDead:!!g.stats.foundDead,
         wakeLabel, awake:!victim.dead, before, after:!!g.stats.threatReported,
         remoteAlert:remote.hostileT>0, remoteKnows:otherKnew || !!remote.gknow,
         report:g.rt.history.some(h=>h.kind==='body-report'), alarms:g.stats.alarms };
     },variant);
+    if (result.film) {
+      const dir=process.env.HP_TEST_OUTPUT || path.join(require('node:os').tmpdir(),'hollow-point-playtests');
+      fs.mkdirSync(dir,{recursive:true});
+      fs.writeFileSync(path.join(dir,'body-investigation.png'),Buffer.from(result.film.split(',')[1],'base64'));
+    }
+    delete result.film;
     const ko = variant==='wake' || variant==='retry';
     assert.deepEqual(result,{
       observed:true, foundKO:ko,foundDead:!ko,

@@ -2,6 +2,17 @@
 
 Design recommendations for prototype 0.29. Wraith is one person with different loadouts. The best contract gives the player time to understand a place, makes an interruption interesting to play, and lets the building settle into a believable state afterward.
 
+## Build 0.40 gameplay and animation audit
+
+| Area | What the player can now see or do | Evidence and remaining work |
+| --- | --- | --- |
+| Encounter design | At Pier 9 dispatch, watch the officer leave the office or approach the locked manifest safe through receiving. The filing rack and the desk beside the lock break sightlines. Rehearse it from the Docks briefing with campaign equipment. | Three consecutive muted portrait touch rehearsals unlocked and collected the manifest without a shot. Full-contract Ghost consistency remains open. |
+| Controls and locomotion | Wraith raises the weapon when manually covering an empty doorway. A small aim correction while strafing keeps the planted foot and gait direction stable. | WASD and mouse captures plus gait checks at 30, 60 and 120 Hz. A physical controller and phone grip study remain open. |
+| Stealth AI and animation | A responder kneels to check a fallen guard, reaches to help, then stands to report. A revived guard rises from the pose and direction in which they fell. | Body-report regression covers interruption, recovery and checkpoint retry. The pose fixture checks 702 rendered cases. |
+| Gadgets and effects | A throw preview follows the airborne gadget, marks its first bank and places the radius at the predicted activation point. A flashbang behind a solid wall or outside its radius leaves the player's view clear. | Open and banked smoke throws land within 5 px of the preview at 30, 60 and 90 Hz in the fixture. The outline shows maximum radius. Walls and target-specific rules still determine who is affected. |
+| Navigation | Glass Ceiling and its Audit variant now put both ends of the roof stairs on the marked tile. The map checker reads fleeing targets' destinations on their actual floor. | Scanned all 14 campaign definitions. The alignment check still flags the two hospital stairs, one museum link, two Cold Row links and three Whiteout links. Inspect the landings alongside both floor plans before moving them. Cold Row camera 3 occupies a blocked tile on level 1 at (33,26). Its mounting position and the separate camera visibility test answer different questions. |
+| Presentation and performance | Existing atlases supply the new acting. No new sheets or controls are required. | 39 sheets, 499 atlases and 20,776 visible poses checked. The largest sheet on disk is about 3 MB. In the short Chromium device fixture the quiet opening sampled 6 ms median and 327 ms p95, while the alarm scene sampled 6 ms and 12 ms. Startup hitching merits a longer trace. Decoding and frame pacing on a physical mid-range phone, and a listening pass on phone speakers, remain open. |
+
 ## Room decisions after Cold Row
 
 | Area | In this pass | Remaining playtest or design work |
