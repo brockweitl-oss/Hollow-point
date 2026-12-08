@@ -11,7 +11,7 @@
   U.addFeed = (s, col) => { U.feed.unshift({ s, col: col || '#cfd6de', t: 0 }); if (U.feed.length > 5) U.feed.pop(); };
   const near = (list, r) => list.some(o => o.level === G.player.level && !o.dead && HP.dist(G.player.x, G.player.y, o.x != null ? o.x : o.x0, o.y != null ? o.y : o.y0) < r);
   const TIPS = [
-    ['blindfire', () => !!G.player.cover, 'Push the stick into cover and hold FIRE to blind fire. Release the stick for an aimed shot.'],
+    ['blindfire', () => !!G.player.cover, 'From cover, drag AIM toward a visible guard to peek and shoot. Release AIM to duck back.'],
     ['finisher', () => G.player.meleeCtx && G.player.meleeCtx.kind === 'finish', 'FINISH is ready. Tap MELEE beside a staggered, blinded or weakened guard.'],
     ['move', () => true, 'Push the stick to its edge to sprint.'],
     ['hide', () => G.player.ctx && G.player.ctx.kind === 'hide', 'Lockers hide you completely. A guard searching beside one will open it if he stays.'],
@@ -29,10 +29,10 @@
     ['cam', () => near(G.cams, 420), 'CAMERA: stay out of its wedge, tap it to shoot it, or ACT beside it to loop the feed.'],
     ['laser', () => near(G.lasers, 300), 'TRIPWIRE: crawl under it prone, or wait for the beam to drop.'],
     ['panel', () => near(G.panels, 260), 'Cut an ALARM PANEL with ACT and nobody can call reinforcements from it.'],
-    ['lamp', () => G.player.light > .5, 'Tap a lamp to shoot it out. A breaker box kills every light and camera.'],
+    ['lamp', () => G.player.light > .5, 'Tap a lamp or pane of glass to shoot it. A close shotgun blast can breach a closed door.'],
     ['throw', () => G.alert >= 1, 'Tap THROW to change item, hold to aim. A COIN pulls guards off their post.'],
     ['floor', () => G.player.surf === 'marble' || G.player.surf === 'carpet', 'Marble is loud, carpet is quiet. Thunder covers everything.'],
-    ['mark', () => G.enemies.some(e => !e.dead && e.shownA > .5) && G.player.focus >= 15, 'DEAD EYE: tap enemies to paint shots while time crawls, then press it again to fire them all.'],
+    ['mark', () => G.enemies.some(e => !e.dead && e.shownA > .5) && G.player.focus >= 15, 'Tap DEAD EYE, tap guards to mark them, then tap SHOOT to execute the marks.'],
     ['dark', () => G.player.light < .15 && !G.player.nv && !G.player.torch, 'No glow in the dark now. Tap LIGHT for your flashlight (they will see it) or NV for goggles.'],
     ['combo', () => !!G.player.meleeCtx && G.player.meleeCtx.kind === 'strike', 'Tap MELEE three times for a combo: whip, hook, kick.'],
     ['grab', () => !!G.player.ctx && G.player.ctx.kind === 'seize', 'ACT grabs him as a human shield. ACT again to interrogate, MELEE to put him down.'],
@@ -44,7 +44,7 @@
     ['sniper', () => G.enemies.some(e => e.def.beh === 'sniper' && !e.dead), 'A red beam is a marksman. Cross his lane in the dark.'],
     ['boss', () => G.enemies.some(e => e.def.boss && !e.dead && e.state === 'combat'), 'Red lane: the boss is charging. Sidestep so he hits a wall.'],
     ['officer', () => G.enemies.some(e => e.def.officer && !e.dead && e.state === 'combat'), 'Gold chevrons: an OFFICER. Drop him first.'],
-    ['roll', () => G.alert >= 3, 'Tap ROLL to roll through fire. Hold it and the roll opens into a slow-motion DIVE. COVER slides you to a wall: hold FIRE to pop out, let go to duck.'],
+    ['roll', () => G.alert >= 3, 'Tap ROLL to roll through fire. Hold it and the roll opens into a slow-motion DIVE. From cover, aim toward a guard to peek and shoot.'],
   ];
   U.tipSeen = HP.load('tips', {}); U.tipsOff = HP.load('tipsOff', false);
 
@@ -53,12 +53,12 @@
     nv: 'NV changes your view in dark rooms. Guards still see by the light around you.',
     torch: 'LIGHT illuminates the space ahead. Guards can see the beam.',
     laser: 'The laser tightens your aim. A visible beam can give you away.',
-    twinAim: 'Drag the free stick to aim. Hold FIRE to shoot, or drag FIRE to turn while shooting.',
+    twinAim: 'Drag AIM toward a guard. Wraith fires while your aim crosses them. Release to stop.',
     swap: 'Tap the weapon readout to switch between your two equipped guns.',
     stance: 'Tap CROUCH to lower your stance. Hold it to go prone.',
     prone: 'Prone lets you crawl under tripwires. Stand up to move faster.',
     sig: 'Your class ability uses the chip beside LIGHT. Its countdown shows when it is ready again.',
-    opts: 'Settings contains the left-handed layout, aim mode, and touch button editor.',
+    opts: 'Settings contains the left-handed layout and touch control editor.',
     map: 'The map shows objectives by floor. Choose another floor to inspect it.',
     bagOpen: 'Tap a bag item to use, drop, or split it. A consumable can go in your quick slot.',
     utilsel: 'Choose a gadget, then hold THROW to aim and release to use it.',
@@ -102,18 +102,46 @@
 
   // world taps: mark enemies, shoot out lights, pause
   U.enemyAt = (x, y) => { if (U.screen !== 'play') return null; const p = G.player, wp = HP.screenToWorld(x, y); let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } } return be; };
+  // A surface tap fires one ordinary round. Tile collisions decide whether it breaks.
+  U.surfaceAt = (x, y) => {
+    if (U.screen !== 'play' || !I.touchAimMode || HP.bag?.open || U.enemyAt(x, y)) return null;
+    const p = G.player, point = HP.screenToWorld(x, y);
+    const tx = Math.floor(point.x / HP.T), ty = Math.floor(point.y / HP.T);
+    const tile = G.levels[p.level].P(tx, ty);
+    return tile.glass || (tile.door && p.w.kind === 'shotgun') ? { tx, ty, level: p.level } : null;
+  };
+  U.tapSurface = ({ tx, ty, level }) => {
+    const p = G.player;
+    if (!p || U.screen !== 'play' || HP.bag?.open || !I.touchAimMode || p.level !== level ||
+        p.dead || p.hidden || p.focusOn || p.execSeq || p.shotLight || p.cover?.go || I.aim.active ||
+        !(p.state === 'normal' || p.state === 'hang') ||
+        (p.stance === 'prone' && Math.hypot(p.vx, p.vy) > 30)) return;
+    const L = G.levels[level], tile = L.P(tx, ty), door = tile.door && p.w.kind === 'shotgun';
+    if (!tile.glass && !door) return;
+    const x = (tx + .5) * HP.T, y = (ty + .5) * HP.T;
+    const angle = Math.atan2(y - p.y, x - p.x), range = door ? Math.min(3 * HP.T, p.w.range) : p.w.range;
+    let reachable = false;
+    L.ray(p.x, p.y, angle, range, (col, row) => {
+      if (!L.blocksShot(col, row)) return false;
+      reachable = col === tx && row === ty;
+      return true;
+    });
+    if (!reachable || G.smokeBlocks(level, p.x, p.y, x, y)) return;
+    p.ang = angle;
+    p.tryShoot(null, { x, y });
+  };
   U.hudTap = (x, y) => {
     if (U.screen !== 'play') return false; const w = HP.render.w;
     if (U.pauseR && x >= U.pauseR[0] && x <= U.pauseR[2] && y >= U.pauseR[1] && y <= U.pauseR[3]) { HP.pause(); return true; }
     { const r = U.wpR, n = U.nvR, pl = G.player; if (r && x > r[0] && x < r[2] && y > r[1] && y < r[3]) { U.hintOnUse('swap'); pl.swap(); return true; } for (const q of (U.chips || [])) { const n = q.r; if (x > n[0] && x < n[2] && y > n[1] && y < n[3]) { U.hintOnUse(q.id); if (q.id === 'sig') HP.sigUse(); else if (q.id === 'nv') pl.toggleNV(); else if (q.id === 'torch') pl.toggleTorch(); else pl.toggleLaser(); return true; } } }
     const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
     let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } }
-    if (I.desktop && p.focusOn) {
+    if (p.focusOn) {
       if (be) p.tagEnemy(be);
       return true;
     }
-    if (I.desktop && be) return false;
-    if (be) { if (!p.focusOn && !p.execSeq) p.onFocusButton(); if (p.focusOn) p.tagEnemy(be); return true; }   // tap a man: time slows and he is tagged
+    if (be) return false;
+
     for (const cm of G.cams) if (!cm.dead && cm.level === p.level && HP.dist(cm.x, cm.y, wp.x, wp.y) < 34) { if (HP.dist(p.x, p.y, cm.x, cm.y) < p.w.range * 1.2 && L.los(p.x, p.y, cm.x, cm.y)) p.shotLight = cm; else F.text(cm.x, cm.y - 14, 'NO SHOT', '#889', p.level); return true; }
     for (const l of L.lights) if (l.on && l.breakable && HP.dist(l.x, l.y, wp.x, wp.y) < 34) { if (HP.dist(p.x, p.y, l.x, l.y) < p.w.range * 1.2 && L.los(p.x, p.y, l.x, l.y)) { p.shotLight = l; } else F.text(l.x, l.y - 14, 'NO SHOT', '#889', p.level); return true; }
     return false;
@@ -132,6 +160,32 @@
     action: 'M-7 0h11M0 -4l5 4l-5 4'
   }).map(([id, path]) => [id, new Path2D(path)]));
   function txt(c, s, x, y, size, col, align, weight) { c.font = `${weight || 700} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = align || 'left'; c.fillStyle = col; c.fillText(s, x, y); }
+  function drawAimPad(c, button, aim, linedUp, opacity) {
+    const { x, y, rr: r } = button;
+    const color = linedUp ? '#ffa579' : '#adc7cf';
+    c.save();
+    c.globalAlpha = opacity;
+    c.translate(x, y);
+    c.fillStyle = 'rgba(10,19,25,.75)';
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, r, 0, HP.TAU); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(189,215,223,.55)';
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      c.beginPath(); c.moveTo(0, -r * .84); c.lineTo(0, -r * .7); c.stroke();
+      c.rotate(Math.PI / 2);
+    }
+    const reach = r * .56, nx = aim.x * reach, ny = aim.y * reach;
+    c.fillStyle = linedUp ? '#fb9b70' : aim.active ? '#c5d9dd' : '#718998';
+    c.beginPath(); c.arc(nx, ny, r * .23, 0, HP.TAU); c.fill();
+    if (!aim.active) {
+      c.fillStyle = '#f4f8f9'; c.textAlign = 'center';
+      c.font = '700 ' + HP.clamp(r * .31, 10, 15) + 'px system-ui,sans-serif';
+      c.fillText('AIM', 0, r * .58);
+    }
+    c.restore();
+  }
   function keyPrompt(c, key, label, x, y, viewportWidth, s) {
     c.font = '700 ' + 11 * s + 'px system-ui';
     const width = Math.min(c.measureText(label).width + 29 * s, viewportWidth - 16 * s);
@@ -199,7 +253,7 @@
         const tags = p.tags.length + ' / ' + p.tagCap();
         const instruction = I.desktop
           ? (p.tags.length ? tags + ' MARKED · F to execute · Backspace to cancel' : 'Click to mark · F to cancel')
-          : (p.tags.length ? tags + ' SHOTS · FIRE to shoot · DEAD EYE to cancel' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS');
+          : (p.tags.length ? tags + ' MARKED · SHOOT to execute · CANCEL to clear' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS');
         txt(c, instruction, W / 2, portrait && !I.desktop ? Math.min(...I.buttons.filter(b => !b.hidden).map(b => b.y - b.rr)) - 12 : H * .84, 10 * s, '#ffd0a0', 'center', 800);
       } }
     // status stack under the objective line: alarm, power, countdown, boss bar, then the approach tier line (routes.js) and the banner.
@@ -274,7 +328,7 @@
       }
       c.fillStyle = 'rgba(220,232,238,.18)'; c.beginPath(); c.arc(x, y, r * .24, 0, HP.TAU); c.fill(); c.restore();
     }
-    if (!I.desktop) for (const st of I.sticks) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.beginPath(); c.arc(st.ox, st.oy, 62 * s, 0, 7); c.stroke(); c.fillStyle = st.kind === 'aim' ? 'rgba(255,120,100,.35)' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(st.x, st.y, 26 * s, 0, 7); c.fill(); }
+    if (!I.desktop) for (const st of I.sticks) { if (st.pad) continue; c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.beginPath(); c.arc(st.ox, st.oy, 62 * s, 0, 7); c.stroke(); c.fillStyle = st.kind === 'aim' ? 'rgba(255,120,100,.35)' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(st.x, st.y, 26 * s, 0, 7); c.fill(); }
     if (!I.desktop) for (const b of I.buttons) {
       if (b.id === 'action') b.hidden = !p.ctx;
       if (b.hidden) continue; let label = b.label, on = !!I.held[b.id], col = '255,255,255', dim = false;
@@ -288,8 +342,14 @@
         else if (I.coverGesture || I.move.mag > .28) label = p.coverChoice(G.levels[p.level]) ? 'SWITCH' : 'NO LINK';
         else label = 'LEAVE';
       }
-      if (b.id === 'focus') { const ex = p.focusOn && p.tags.length; label = p.focusOn ? 'CANCEL' : 'DEAD EYE'; if (p.focusOn) col = '255,190,140'; dim = !p.focusOn && p.focus < 15; }
-      if (b.id === 'fire') { col = '255,110,90'; label = p.focusOn && p.tags.length ? 'FIRE ' + p.tags.length : 'FIRE'; }
+      if (b.id === 'focus') { label = p.focusOn ? 'CANCEL' : 'DEAD EYE'; if (p.focusOn) col = '255,190,140'; dim = !p.focusOn && p.focus < 15; }
+      if (b.id === 'fire') {
+        if (!p.focusOn) {
+          drawAimPad(c, b, I.aim, !!(p.touchTarget && I.aim.active), I.btnAlpha ?? 1);
+          continue;
+        }
+        col = '255,110,90'; dim = !p.tags.length; label = p.tags.length ? 'SHOOT ' + p.tags.length : 'SHOOT';
+      }
       if (p.focusOn && b.id !== 'fire' && b.id !== 'focus') dim = true;
       if (b.id === 'reload') { const w = p.w; dim = w.ammo >= w.mag || p.reloadT > 0 || w.reserve <= 0; if (!dim && w.ammo <= w.mag * .3) col = '255,110,90'; }
       c.globalAlpha = I.btnAlpha ?? 1;
@@ -354,7 +414,7 @@
   function wrap(c, s, x, y, maxW, lh, col) { c.textAlign = 'center'; c.fillStyle = col; if (c.measureText(s).width <= maxW) { c.fillText(s, x, y); return; } const words = s.split(' '); let line = '', lines = []; for (const w of words) { if (c.measureText(line + w).width > maxW && line) { lines.push(line); line = ''; } line += w + ' '; } lines.push(line); lines.forEach((l, i) => c.fillText(l.trim(), x, y - (lines.length - 1) * lh + i * lh)); }
   // ---------- DOM menus ----------
   const $ = id => document.getElementById(id);
-  U.show = (name) => { if (U.screen === 'play' && name !== 'play') I.clearDesktopControls(); U.screen = name; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 'scr-' + name); };
+  U.show = (name) => { if (U.screen === 'play' && name !== 'play') { I.clearDesktopControls(); I.cancelTouchAim(); } U.screen = name; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 'scr-' + name); };
   U.modeButtons = () => { for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('sel', b.dataset.mode === I.mode); for (const b of document.querySelectorAll('[data-snd]')) b.textContent = 'SOUND ' + (HP.audio.on ? 'ON' : 'OFF'); for (const b of document.querySelectorAll('[data-mus]')) b.textContent = 'MUSIC ' + (HP.audio.musicOn ? 'ON' : 'OFF'); for (const b of document.querySelectorAll('[data-tips]')) b.textContent = 'TIPS ' + (U.tipsOff ? 'OFF' : 'ON'); };
   U.bind = () => {
     document.body.addEventListener('click', e => {

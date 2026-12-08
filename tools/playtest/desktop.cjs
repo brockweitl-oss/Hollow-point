@@ -71,7 +71,7 @@ module.exports = async function desktop(page) {
       }
       return { labels: [...labels], cursor: getComputedStyle(canvas).cursor };
     });
-    assert.equal(state.labels.includes('FIRE'), !desktop, 'Touch fire control visibility');
+    assert.equal(state.labels.includes('AIM'), !desktop, 'Touch aim stick visibility');
     if (desktop) {
       assert.equal(state.cursor, 'crosshair');
       assert.ok(state.labels.some(label => label.includes('[G]')), 'Expected gadget keyboard hint');

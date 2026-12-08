@@ -76,7 +76,7 @@
       levels: [b.rows()], start: { level: 0, x: 3.5 * T, y: 5.5 * T, ang: 0 }, lights: [[0, 5, 6, 5, '#ffe6c0', .8, 1], [0, 21, 6, 6, '#ffb35c', .7, 1]],
       props: [[0, 'crates', 10, 3, 1, 3, 0], [0, 'crates', 10, 6, 1, 3, 0]], pickups: [['ammo', 0, 4.5, 9.5]],
     }, [
-      st({ obj: 'Shoot the man by the crates', pcTip: 'Aim with the mouse and hold the left button to fire. Unsuppressed shots are loud.', tip: 'Aim where you face. Hold FIRE (mouse). Every shot is loud unless suppressed.', at: [15, 2], cp: [3, 5, 0], enter(S) { S.g = spawn('guard', 15, 2, { face: 0 }); }, tick: S => S.g.dead ? (S.g.trHit.silent && !S.g.trKo || 'reset') : false }),
+      st({ obj: 'Shoot the man by the crates', pcTip: 'Aim with the mouse and hold the left button to fire. Unsuppressed shots are loud.', tip: 'Drag AIM toward the guard by the crates. Keep the sight on him to fire your suppressed pistol.', at: [15, 2], cp: [3, 5, 0], enter(S) { S.g = spawn('guard', 15, 2, { face: 0 }); }, tick: S => S.g.dead ? (S.g.trHit.silent && !S.g.trKo || 'reset') : false }),
       st({ obj: 'Take cover', pcTip: 'Press Q to take the marked cover. Hold a direction and press Q to switch positions.', tip: 'Tap COVER to take the marked position. From cover, swipe the button toward another position and release.', at: [9, 5], cp: [6, 5, 0], tick: () => !!G.player.cover }),
       st({ obj: 'Roll', tip: 'ROLL (Space) while moving. Nothing hits you mid-roll.', at: [6, 8], cp: [8, 5, 0], tick: S => latch(S, 'r', /roll|dive|slide/.test(G.player.state)) }),
       st({ obj: 'Win the firefight', tip: 'SWAP to the loud SMG. Fire from cover and watch how far its noise ring travels.', at: [9, 5], cp: [8, 5, 0],
@@ -96,7 +96,7 @@
         tick(S) { const p = G.player; if (p.focus < 30 && !p.focusOn) p.focus = 100; return p.focusOn && (p.tags || []).length >= 2; } }),
       st({ obj: 'Cancel DEAD EYE', pcTip: 'Press Backspace to cancel the marks and recover focus.', tip: 'Press DEAD EYE (F) again to CANCEL. The tags drop and most of the focus comes back.', at: [18, 6], cp: [4, 5, 0],
         tick(S) { const p = G.player; latch(S, 'w', p.focusOn); return S.w && !p.focusOn; } }),
-      st({ obj: 'DEAD EYE all three', pcTip: 'Press F, click each of the three guards, then press F again to execute the marks.', tip: 'DEAD EYE (F), TAG them, then FIRE: one round goes to every tag, fast. Kills refill focus.', at: [18, 6], cp: [4, 5, 0],
+      st({ obj: 'DEAD EYE all three', pcTip: 'Press F, click each of the three guards, then press F again to execute the marks.', tip: 'Tap DEAD EYE, mark all three guards, then tap SHOOT. Each mark gets one round.', at: [18, 6], cp: [4, 5, 0],
         enter(S) { G.player.focus = 100; S.es = (L.e3 || []).filter(e => !e.dead); if (!S.es.length) S.es = [spawn('guard', 20, 3, { face: 0 }), spawn('guard', 21, 6, { face: 0 })]; }, tick: S => S.es.every(e => e.dead) }),
       st({ obj: 'Knock him out with your fists', tip: 'MELEE (V) is instant: strike, strike again for a combo. A beaten man is KNOCKED OUT, not dead.', at: [15, 6], cp: [10, 6, 0], fail: 'THAT KILLED HIM',
         enter(S) { S.g = hunt(spawn('guard', 15, 6, { hp: .35 })); }, tick: S => S.g.dead ? (S.g.trKo ? true : 'reset') : false }),
@@ -336,7 +336,7 @@
       lights: [[0, 5, 5, 4, '#7fe0a0', .7, 1], [0, 23, 4, 5, '#cfe3ff', .85, 1], [0, 22, 13, 4, '#ffa067', .55, 1]],
       props: [[0, 'crates', 18, 3, 1, 3, 0], [0, 'boxes', 20, 15, 3, 1, 0]]
     }, [{ obj: 'Practice freely · return to the green mat to reset', at: [5, 5], cp: [5, 5, 0],
-      tip: 'North bay: COVER, DEAD EYE and FIRE. South bay: MELEE then drag to the locker. Pause to leave.',
+      tip: 'North bay: practice aiming and Dead Eye. South bay: use melee and hide a body. Pause to leave.',
       enter: resetRange,
       tick(S) {
         if (!near(5, 5, 3*T)) S.away = true;

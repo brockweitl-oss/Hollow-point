@@ -12,7 +12,7 @@
   };
   const BTN = I.buttons = [
     // id, label, rel x (from right), rel y (from bottom), radius, group
-    { id: 'fire', label: 'FIRE', rx: 96, ry: 96, r: 50 },
+    { id: 'fire', label: 'AIM', rx: 96, ry: 96, r: 50 },
     { id: 'melee', label: 'MELEE', rx: 206, ry: 66, r: 34 },
     { id: 'roll', label: 'ROLL', rx: 184, ry: 156, r: 32 },
     { id: 'cover', label: 'COVER', rx: 98, ry: 206, r: 32 },
@@ -80,12 +80,13 @@
   function press(id) { if (!I.held[id]) { if (HP.ui?.screen === 'play') HP.ui.hintOnUse?.(id); I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; }
   function release(id) { I.held[id] = Math.max(0, (I.held[id] || 1) - 1); if (!I.held[id]) { I.released[id] = true; } }
   function stickUpdate(st, x, y) {
-    const max = 62 * (I.uiScale || 1);
+    const max = st.radius || 62 * (I.uiScale || 1);
     let dx = x - st.ox, dy = y - st.oy; const d = Math.hypot(dx, dy);
     if (d > max) { // drag the base along (floating stick)
-      st.ox += dx / d * (d - max); st.oy += dy / d * (d - max); dx = x - st.ox; dy = y - st.oy;
+      if (st.kind === 'aim') { dx *= max / d; dy *= max / d; }
+      else { st.ox += dx / d * (d - max); st.oy += dy / d * (d - max); dx = x - st.ox; dy = y - st.oy; }
     }
-    st.x = x; st.y = y;
+    st.x = st.ox + dx; st.y = st.oy + dy;
     const m = Math.min(1, Math.hypot(dx, dy) / max);
     const tgt = st.kind === 'move' ? I.move : I.aim;
     const dz = .12;
@@ -96,13 +97,16 @@
     if (st.kind === 'aim') I.aim.active = m > .35;
   }
   let coverFinger = null;
+  let surfaceTap = null;
   function aimCover(touch, contact) {
     const x = touch.clientX - contact.x0, y = touch.clientY - contact.y0;
     const d = Math.hypot(x, y);
     I.coverGesture = d >= 14 ? { x: x / d, y: y / d, mag: 1 } : null;
   }
   I.onTouchStart = e => {
+    surfaceTap = null;
     I.clearDesktopControls();
+    I.touchAimMode = true;
     I.desktop = I.mouse.used = false;
     if (HP.ui && HP.ui.onTap && HP.ui.blocking()) { for (const t of e.changedTouches) HP.ui.onTap(t.clientX, t.clientY); e.preventDefault(); return; }
     for (const t of e.changedTouches) {
@@ -111,11 +115,11 @@
       const movePad = I.portraitMove;
       const onMovePad = movePad && !HP.bag?.open && Math.hypot(x - movePad.x, y - movePad.y) <= movePad.r;
       // In portrait, explicit controls and the movement pad take precedence over world targets.
-      if (!movePad || (!b && !onMovePad)) {
+      if ((!b || b.id !== 'fire') && (!movePad || (!b && !onMovePad))) {
         const p = HP.game?.player;
         if (p?.focusOn && !p.execSeq) {
           const enemy = HP.ui?.enemyAt?.(x, y);
-          if (enemy && !p.tags.some(q => q.e === enemy)) { p.tagEnemy(enemy); continue; }
+          if (enemy && (!b || !p.tags.some(q => q.e === enemy))) { p.tagEnemy(enemy); continue; }
         }
       }
       if (b) {
@@ -130,15 +134,23 @@
           }
           continue;
         }
-        if (b.id === 'fire' && I.mode === 'twin' && !I.sticks.some(st => st.kind === 'aim')) {
-          contact.st = { kind: 'aim', ox: x, oy: y, x, y };
-          I.sticks.push(contact.st);
+        if (b.id === 'fire' && !HP.game.player?.focusOn) {
+          if (I.sticks.some(st => st.kind === 'aim')) continue;
+          const st = { kind: 'aim', pad: true, radius: b.rr, ox: x, oy: y, x, y };
+          I.sticks.push(st);
+          touches.set(t.identifier, { kind: 'stick', st });
+          HP.ui?.hintOnUse?.('twinAim');
+          continue;
         }
         touches.set(t.identifier, contact); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue;
       }
       I.hudContact = t.identifier;
       const tappedHud = !onMovePad && HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y); I.hudContact = null;
       if (tappedHud) continue;
+      if (!onMovePad && e.touches.length === 1) {
+        const tile = HP.ui?.surfaceAt?.(x, y);
+        if (tile) surfaceTap = { tile, x, y, id: t.identifier, since: performance.now() };
+      }
       const W = innerWidth;
       if (I.lefty ? x > W * .55 : x < W * .45) {
         if (I.sticks.some(st => st.kind === 'move')) continue;
@@ -154,6 +166,7 @@
   I.onTouchMove = e => {
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
+      if (surfaceTap?.id === t.identifier && Math.hypot(t.clientX - surfaceTap.x, t.clientY - surfaceTap.y) > 8) surfaceTap = null;
       if (o.kind === 'cover-choice') aimCover(t, o);
       else if (o.st) stickUpdate(o.st, t.clientX, t.clientY);
       else if (o.kind === 'pan') {
@@ -168,9 +181,15 @@
   };
   I.onTouchEnd = e => {
     // A browser can release both thumbs in one event, in either contact order.
+    const tap = surfaceTap;
+    surfaceTap = null;
     const releaseMove = I.move.mag > .28 ? { ...I.move } : null;
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
+      if (tap?.id === t.identifier && e.type === 'touchend' && HP.ui?.screen === 'play' && !HP.bag?.open &&
+          performance.now() - tap.since <= 350 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) <= 8) {
+        HP.ui.tapSurface(tap.tile);
+      }
       if (o.kind === 'cover-choice') {
         coverFinger = null;
         if (e.type !== 'touchcancel' && HP.ui.screen === 'play' && HP.game.player?.cover === o.from) {
@@ -209,7 +228,23 @@
   const panButtons = new Set();
   const inField = () => HP.ui?.screen === 'play' && !HP.story?.cs?.open && !HP.game?.done;
   I.desktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  I.touchAimMode = !I.desktop;
+  I.cancelTouchAim = () => {
+    surfaceTap = null;
+    for (const [finger, contact] of touches) {
+      if (contact.st?.kind !== 'aim') continue;
+      touches.delete(finger);
+      const index = I.sticks.indexOf(contact.st);
+      if (index >= 0) I.sticks.splice(index, 1);
+      Object.assign(I.aim, {x: 0, y: 0, mag: 0, active: false});
+    }
+  };
+  I.useManualFire = () => {
+    if (I.touchAimMode) I.cancelTouchAim();
+    I.touchAimMode = false;
+  };
   function mousePosition(e) {
+    I.useManualFire();
     I.desktop = true;
     I.mouse.used = true;
     I.mouse.x = e.clientX;
@@ -229,8 +264,8 @@
     I.mouse.down = I.mouse.rdown = false;
     panButtons.clear();
   };
-  addEventListener('blur', I.clearDesktopControls);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) I.clearDesktopControls(); });
+  addEventListener('blur', () => { I.clearDesktopControls(); I.cancelTouchAim(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { I.clearDesktopControls(); I.cancelTouchAim(); } });
   addEventListener('keydown', e => {
     if (e.isComposing || e.ctrlKey || e.metaKey || (e.altKey && e.code === 'Tab') ||
         e.target.closest?.('input,textarea,select,[contenteditable="true"]') || HP.story?.cs?.open) return;
@@ -252,6 +287,7 @@
     e.preventDefault();
     if (keys.has(code) || e.repeat) return;
     keys.add(code);
+    I.useManualFire();
     I.desktop = true;
     if (actions[code]) press(actions[code]);
     if (zoom) { I.zoom = HP.clamp(I.zoom * (code === 'Minus' ? .87 : 1.15), .5, 1.7); HP.save('zoom', I.zoom); }

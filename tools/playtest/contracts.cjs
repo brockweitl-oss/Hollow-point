@@ -145,12 +145,11 @@ async function basePlay(page, c, id, style) {
     raises++;
     const foe = s.foes.find((f) => f.visible && f.near < 520);
     if (foe) await c.press('fire', 900);
-    else if (raises % 4 === 0 && s.foes[0]) await c.walk(Math.floor(s.foes[0].at[0]), Math.floor(s.foes[0].at[1]), 'run', 2200);
-    else {
-      await c.press('fire', 260);
-      await c.wait(700);
-    }
-    if (raises > 60) throw Error('Nobody answered the gunfire near ' + s.pos.map(Math.floor).join(','));
+    else if (s.foes[0]) {
+      const [x,y] = s.foes[0].at;
+      await c.walk(Math.floor(x), Math.floor(y), 'run', 2200);
+    } else await c.wait(700);
+    if (raises > 60) throw Error('Could not engage a guard near ' + s.pos.map(Math.floor).join(','));
   };
   const exterior = [
     [5, 11],

@@ -67,6 +67,7 @@ module.exports = async page => {
     check(p.ctx.o===obj,'objective lost priority');G.objective=getObjective;
 
     G.enemies=[];p.cover=null;p.x=2*T;p.y=2*T;p.ang=0;input.mode='twin';
+    const wasTouch=input.touchAimMode;input.touchAimMode=false;
     input.mouse.used=false;input.held.fire=0;p.w.ammo=p.w.mag;
     Object.assign(input.aim,{x:0,y:1,mag:.45,active:true}); const ammo=p.w.ammo;
     p.aimAndFire(.1,.1,room);check(p.w.ammo===ammo,'aim-only input fired');
@@ -76,7 +77,7 @@ module.exports = async page => {
     p.aimAndFire(.1,.1,room);check(p.w.ammo===ammo,'full aim input fired');
     input.held.fire=1;p.aimAndFire(.1,.1,room);check(p.w.ammo===ammo-1,'manual FIRE failed');
     input.held.fire=0;
-    input.aim.active=false; input.mode='hold';
+    input.aim.active=false; input.mode='hold';input.touchAimMode=wasTouch;
     p.state='roll';p.st=.2;p.focus=0;p.rollDir=0;p.x=3*T;p.y=3.5*T;input.held.roll=1;
     p.s_roll(.016,.016,room);check(p.state==='dive' && p.diveLand.x+p.r<=4*T,'dive preview crosses door');
     input.held.roll=0;
@@ -108,26 +109,6 @@ module.exports = async page => {
   if(!held[0] || held[1])throw Error('finger slipped from ACT onto MELEE ' + JSON.stringify(held));
   await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
   if(await page.evaluate(()=>HP.input.held.action))throw Error('cancelled contact still held');
-  // A right-stick drag can acquire and keep a heading with the trigger released.
-  const setup=await page.evaluate(()=>{
-    HP.input.mode='twin';HP.render.resize();const p=HP.game.player;
-    p.w.ammo=p.w.mag;p.fireCd=0;p.reloadT=0;p.shotLight=null;
-    const fire=HP.input.buttons.find(b=>b.id==='fire');
-    return {stick:{x:innerWidth*.57,y:innerHeight*.56,id:1},fire:{x:fire.x,y:fire.y,id:2},ammo:p.w.ammo};
-  });
-  const send=(type,points)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:points});
-  const step=()=>page.evaluate(()=>{
-    const p=HP.game.player;p.aimAndFire(.1,.1,HP.game.levels[p.level]);
-    return {ammo:p.w.ammo,aim:HP.input.aim.active,held:!!HP.input.held.fire,heading:p.manualHeading};
-  });
-  await send('touchStart',[setup.stick]);
-  await send('touchMove',[{...setup.stick,x:setup.stick.x+75}]);
-  const aiming=await step();if(!aiming.aim || aiming.held || aiming.ammo!==setup.ammo)throw Error('free aim fired or failed to acquire a heading');
-  await send('touchEnd',[]);const released=await step();
-  if(Math.abs(released.heading-aiming.heading)>.01)throw Error('right thumb lost its heading on release');
-  await send('touchStart',[setup.fire]);await send('touchMove',[{...setup.fire,y:setup.fire.y-65}]);
-  const fired=await step();if(!fired.aim || !fired.held || fired.ammo!==setup.ammo-1)throw Error('dragging FIRE did not aim and fire');
-  await send('touchEnd',[]);if((await step()).held)throw Error('trigger stuck on release');
   await client.detach();
-  console.log('72 paired sequences, eight facing boundaries, wall and door collision, ACT priority, manual fire, dive landing, planted feet, thumb ownership and cancellation');
+  console.log('72 paired sequences, eight facing boundaries, wall and door collision, ACT priority, dive landing, planted feet, thumb ownership and cancellation');
 };

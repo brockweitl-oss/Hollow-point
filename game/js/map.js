@@ -73,10 +73,10 @@
       const dx = Math.cos(ang), dy = Math.sin(ang);
       let tx = Math.floor(x0 / T), ty = Math.floor(y0 / T);
       const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
-      const tdx = Math.abs(T / (dx || 1e-9)), tdy = Math.abs(T / (dy || 1e-9));
-      let mx = dx > 0 ? ((tx + 1) * T - x0) / dx : (x0 - tx * T) / -(dx || -1e-9);
-      let my = dy > 0 ? ((ty + 1) * T - y0) / dy : (y0 - ty * T) / -(dy || -1e-9);
-      if (!isFinite(mx)) mx = 1e9; if (!isFinite(my)) my = 1e9;
+      const tdx = Math.abs(T / dx), tdy = Math.abs(T / dy);
+      // A ray parallel to a grid line never crosses that axis.
+      let mx = dx === 0 ? Infinity : ((tx + (dx > 0 ? 1 : 0)) * T - x0) / dx;
+      let my = dy === 0 ? Infinity : ((ty + (dy > 0 ? 1 : 0)) * T - y0) / dy;
       let d = 0;
       for (let i = 0; i < 400; i++) {
         if (mx < my) { d = mx; mx += tdx; tx += sx; } else { d = my; my += tdy; ty += sy; }

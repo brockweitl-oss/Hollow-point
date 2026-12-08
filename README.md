@@ -7,6 +7,10 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 
 Prototype build, version 0.x.
 
+## Playing on touch
+
+Move with one thumb and drag **AIM** with the other. Wraith fires while your aim crosses a visible hostile in range. Center the stick or lift your thumb to stop. For Dead Eye, tap **DEAD EYE**, tap the targets in order, then tap **SHOOT**.
+
 ## Playing on PC
 
 Move with WASD or the arrow keys while aiming with the mouse. Hold Shift to sprint or Alt to walk quietly. Left-click to fire. Press F to enter Dead Eye, click to mark targets, then press F to execute or Backspace to cancel. E uses the current interaction, V uses melee, and M opens the tactical map. The briefing's controls reference lists the remaining keys.

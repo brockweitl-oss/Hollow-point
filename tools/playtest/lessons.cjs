@@ -35,8 +35,16 @@ async function tr4(c) {
     await c.walk(26, 6, 'run');
     await c.wait(120);
   }
-  await c.tag();
-  await c.press('fire', 800);
+  const until = Date.now() + 35000;
+  while ((await c.state()).phase === 3) {
+    if (Date.now() > until) throw Error('Radio guard did not go down during the drill');
+    // After a radio reset the guard starts below the landscape viewport.
+    // Advance into the lane and keep aiming until the drill confirms the kill.
+    await c.walk(26, 9, 'run', 900);
+    await c.press('fire', 720);
+    if ((await c.state()).phase === 3) await c.tag(0, 2);
+  }
+  if ((await c.state()).phase !== 4) throw Error('Did not reach the exfil reset panel');
   await c.walk(27, 2, 'run');
   await c.press('action');
   await c.walk(27, 3);

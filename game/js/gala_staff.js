@@ -237,7 +237,7 @@
   X.witnesses = () => on() ? (G.civs || []).filter(carrying) : [];
   const outfit = p => p.disguised ? (p.disguiseRank || 'guard') + ' uniform' : 'evening clothes';
   function aiming(p) {
-    if (I.mode === 'twin' && I.aim && I.aim.active) return true;
+    if ((I.touchAimMode || I.mode === 'twin') && I.aim && I.aim.active) return true;
     return G.time - (p.an && p.an.fireAt != null ? p.an.fireAt : -9) < 1.2;
   }
   function move(v, L, dt) {

@@ -25,7 +25,33 @@ async function controls(page) {
       return b && { x: b.x, y: b.y };
     }, id);
     if (!button) throw Error('Missing touch control ' + id);
-    await tap(button, duration);
+    if (id !== 'fire' || await page.evaluate(() => HP.game.player.focusOn)) {
+      await tap(button, duration);
+      return;
+    }
+    // Point the physical aiming stick at a guard and track the guard while the thumb is down.
+    const until = Date.now() + (duration || 180);
+    await touch(2, button);
+    try {
+      do {
+        const point = await page.evaluate(button => {
+          const g = HP.game, p = g.player, level = g.levels[p.level];
+          const origin = p.cover?.peek || p;
+          const guards = g.enemies.filter(e => !e.dead && !e.grabbed && !e.gdSurr && e.type !== 'dog' &&
+            e.level === p.level && e.shownA > .3 && level.los(origin.x, origin.y, e.x, e.y));
+          guards.sort((a,b) => HP.dist(p.x,p.y,a.x,a.y) - HP.dist(p.x,p.y,b.x,b.y));
+          const target = guards[0];
+          if (!target) return button;
+          const angle = Math.atan2(target.y-p.y, target.x-p.x);
+          const radius = HP.input.buttons.find(b => b.id === 'fire').rr * .86;
+          return { x:button.x+Math.cos(angle)*radius, y:button.y+Math.sin(angle)*radius };
+        }, button);
+        await touch(2, point);
+        await wait(55);
+      } while (Date.now() < until);
+    } finally {
+      await touch(2, null);
+    }
   }
   const stick = await page.evaluate(() => ({
     x: innerWidth * 0.2,

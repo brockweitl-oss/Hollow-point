@@ -21,6 +21,8 @@ async function measure(page) {
       const weapon = unique ? HP.makeUnique(unique) : HP.makeWeapon(id, 0, null);
       p.weapons = [weapon, null];
       p.wi = 0;
+      // Measure the manual gamepad trigger independently of touch target acquisition.
+      input.touchAimMode = false;
       input.mode = 'twin';
       Object.assign(input.aim, { active: true, x: 1, y: 0, mag: 1 });
       const tick = () => {

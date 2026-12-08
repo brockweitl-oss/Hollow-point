@@ -364,7 +364,7 @@
     if (R.prevLevel !== p.level) { if (R.prevLevel >= 0) { R.blend = 1; R.blendLevel = R.prevLevel; } R.prevLevel = p.level; }
     R.blend = Math.max(0, R.blend - rdt * 2.2);
     // camera: leads toward the fight (staging), eased follow
-    const tg = p.target; let lx = Math.cos(p.ang) * 46, ly = Math.sin(p.ang) * 46; if (tg && !tg.dead) { lx = (tg.x - p.x) * .3; ly = (tg.y - p.y) * .3; }
+    const tg = p.target; let lx = Math.cos(p.ang) * 46, ly = Math.sin(p.ang) * 46; if (tg && !tg.dead && !HP.input.touchAimMode) { lx = (tg.x - p.x) * .3; ly = (tg.y - p.y) * .3; }
     const I = HP.input, panned = Math.hypot(I.pan.x, I.pan.y) > 6, pz = cam.zoom || 1, pnx = HP.clamp(I.pan.x / pz, -1300, 1300), pny = HP.clamp(I.pan.y / pz, -1300, 1300); I.pan.x = pnx * pz; I.pan.y = pny * pz; if (panned) { lx = ly = 0; }
     // showcase: a takedown, finisher or strike takes the camera and the light. it eases in fast, and holds a beat after so the fall is seen
     const S = R.show || (R.show = { k: 0, v: null, hold: 0, w: 0 }); { const td = p.state === 'takedown' && p.victim, on = td || (p.state === 'melee' && p.victim);
@@ -600,8 +600,29 @@
     { const tl = p.execSeq ? p.execSeq.list.slice(p.execSeq.i) : p.tags, base = p.execSeq ? p.execSeq.i : 0; if (tl && tl.length) { let px = p.x, py = p.y; c.lineCap = 'round';
       tl.forEach((q, i) => { const x = q.e.x + q.ox, y = q.e.y + q.oy; c.strokeStyle = 'rgba(255,60,40,.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke(); px = x; py = y; });
       tl.forEach((q, i) => { const x = q.e.x + q.ox, y = q.e.y + q.oy, r = 6.5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); c.strokeStyle = '#ff3a28'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = '#fff'; c.font = '800 9px system-ui'; c.textAlign = 'left'; c.fillText(base + i + 1, x + 9, y - 7); }); c.lineCap = 'butt'; } }
-    // auto-aim reticle
-    if (tg && !tg.dead && tg.level === p.level) { const s = 17 + Math.sin(R.t * 8) * 1.5 + (p.bloom || 0) * 11; c.strokeStyle = tg.state === 'combat' ? 'rgba(255,90,70,.9)' : 'rgba(235,240,250,.7)'; c.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + R.t * 1.2; c.beginPath(); c.arc(tg.x, tg.y, s, a + .25, a + Math.PI / 2 - .25); c.stroke(); } }
+    // Keep the touch sight on the thumb's bearing even when a guard crosses it.
+    if (I.touchAimMode && I.aim.active && !p.focusOn && !p.execSeq && p.state === 'normal' && !p.hidden) {
+      const bearing = Math.atan2(I.aim.y, I.aim.x);
+      const contact = p.touchTarget;
+      const linedUp = contact && !contact.dead && contact.level === p.level;
+      const distance = linedUp
+        ? Math.max(22, (contact.x - p.x) * Math.cos(bearing) + (contact.y - p.y) * Math.sin(bearing))
+        : 83;
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(bearing);
+      c.beginPath(); c.moveTo(23, 0); c.lineTo(Math.min(distance - 9, 58), 0);
+      c.strokeStyle = 'rgba(202,222,229,.55)'; c.lineWidth = 1.5; c.stroke();
+      c.translate(distance, 0);
+      const gap = linedUp ? 4 : 7;
+      c.beginPath();
+      for (let i = 0; i < 4; i++) {
+        c.moveTo(gap, 0); c.lineTo(gap + 4, 0); c.rotate(Math.PI / 2);
+      }
+      c.strokeStyle = 'rgba(10,17,20,.85)'; c.lineWidth = 4; c.stroke();
+      c.strokeStyle = linedUp ? '#ffaf82' : '#d6eaef'; c.lineWidth = 1.7; c.stroke();
+      c.restore();
+    } else if (!I.touchAimMode && tg && !tg.dead && tg.level === p.level) { const s = 17 + Math.sin(R.t * 8) * 1.5 + (p.bloom || 0) * 11; c.strokeStyle = tg.state === 'combat' ? 'rgba(255,90,70,.9)' : 'rgba(235,240,250,.7)'; c.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + R.t * 1.2; c.beginPath(); c.arc(tg.x, tg.y, s, a + .25, a + Math.PI / 2 - .25); c.stroke(); } }
     // popup text
     for (const t of F.texts) { if (t.level !== p.level) continue; const kk = t.t / t.life; const pop = HP.ease.outBack(Math.min(1, kk * 5)); c.globalAlpha = 1 - kk * kk; c.font = `${t.big ? 900 : 700} ${(t.big ? 15 : 11) * pop}px system-ui`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(t.s, t.x, t.y - kk * 26); c.fillStyle = t.color; c.fillText(t.s, t.x, t.y - kk * 26); } c.globalAlpha = 1;
     // interact prompt beacons: breaker boxes, bodies worth searching, usable cover, throw preview

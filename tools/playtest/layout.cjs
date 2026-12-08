@@ -214,7 +214,7 @@ async function verifyCasino(page, useCard) {
       walk(boss,60);
       // Fire at the stationed officer through the live bullet solver, then use the body's ACT.
       const aim=Math.atan2(boss.y-p.y,boss.x-p.x);
-      I.mode='twin'; Object.assign(I.aim,{active:true,x:Math.cos(aim),y:Math.sin(aim),mag:1});
+      I.touchAimMode=false; I.mode='twin'; Object.assign(I.aim,{active:true,x:Math.cos(aim),y:Math.sin(aim),mag:1});
       I.held.fire=true;
       for(let i=0;i<400 && !boss.dead;i++) tick();
       I.held.fire=false;

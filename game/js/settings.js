@@ -77,7 +77,7 @@
   // ---------- settings screen ----------
   const ROWS = [
     ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
-    ['h', 'CONTROLS'], ['c', 'mode', 'Fire control', [['hold', 'Fire button'], ['twin', 'Twin-stick']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'CONTROLS'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
     ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];
@@ -202,7 +202,7 @@
       up0(dt); let pad = null; try { for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) if (g && g.connected) { pad = g; break; } } catch (e) { }
       if (!pad) { if (I.padOn) { I.padOn = false; I.move.x = I.move.y = I.move.mag = 0; I.aim.active = false; } return; }
       const dz = v => Math.abs(v) < .18 ? 0 : v, lx = dz(pad.axes[0] || 0), ly = dz(pad.axes[1] || 0), rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0), lm = Math.min(1, Math.hypot(lx, ly)), rm = Math.min(1, Math.hypot(rx, ry));
-      if (lm || rm > .3 || pad.buttons.some(b => b.pressed || b.value > .45)) I.desktop = I.mouse.used = false;
+      if (lm || rm > .3 || pad.buttons.some(b => b.pressed || b.value > .45)) { I.useManualFire(); I.desktop = I.mouse.used = false; }
       if (lm > 0 || I.padMove) { I.move.x = lx; I.move.y = ly; I.move.mag = lm; I.padMove = lm > 0; I.padOn = true; }
       if (rm > .3) { I.aim.x = rx / rm; I.aim.y = ry / rm; I.aim.mag = rm; I.aim.active = true; I.padAim = true; I.padOn = true; } else if (I.padAim) { I.padAim = false; I.aim.active = false; I.aim.mag = 0; }
       for (const k in GP) { const b = pad.buttons[k], on = !!(b && (b.pressed || b.value > .45)), id = GP[k]; if (on && !gpHeld[k]) { gpHeld[k] = true; I.padOn = true; if (!I.held[id]) { I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; } else if (!on && gpHeld[k]) { gpHeld[k] = false; I.held[id] = Math.max(0, (I.held[id] || 1) - 1); if (!I.held[id]) I.released[id] = true; } }

@@ -78,11 +78,11 @@ module.exports = async function portraitControls(page) {
       await send('touchStart',[base]);
       await send('touchMove',[steer]);
       await until(() => HP.input.move.y < -.1);
-      const shots = await page.evaluate(() => HP.game.stats.shots);
       await send('touchStart',[steer,finger(2,buttons.fire)]);
-      await until(n => HP.game.stats.shots > n && HP.input.move.mag > 0, shots);
+      await send('touchMove',[steer,finger(2,{x:buttons.fire.x+buttons.fire.r*.82, y:buttons.fire.y})]);
+      await until(() => HP.input.aim.active && HP.input.move.mag > 0);
       await send('touchEnd',[finger(2,buttons.fire)]);
-      await until(() => !HP.input.held.fire && HP.input.move.mag > 0);
+      await until(() => !HP.input.aim.active && HP.input.move.mag > 0);
       await send('touchStart',[steer,finger(2,buttons.roll)]);
       await until(() => HP.input.held.roll && HP.input.move.mag > 0);
       await send('touchEnd',[finger(2,buttons.roll)]);
@@ -136,5 +136,5 @@ module.exports = async function portraitControls(page) {
     await send('touchCancel',[]).catch(()=>{});
     await client.detach();
   }
-  console.log('Portrait thumb layouts mirrored at 320, 390 and 430px. 44px targets, simultaneous movement with fire, roll, gadget and stair ACT, cancellation and rotation passed.');
+  console.log('Portrait thumb layouts mirrored at 320, 390 and 430px. 44px targets, simultaneous movement with aim, roll, gadget and stair ACT, cancellation and rotation passed.');
 };

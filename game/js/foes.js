@@ -133,7 +133,7 @@
     const L = G.levels[op.level], pts = [];
     if (op.patrol && op.patrol.length > 1) for (const q of op.patrol) pts.push({ x: q.x, y: q.y });
     else { for (let i = 0; i < 40 && pts.length < 4; i++) { const a = rand(0, TAU), r = rand(170, 420), x = op.home.x + Math.cos(a) * r, y = op.home.y + Math.sin(a) * r, tx = Math.floor(x / T), ty = Math.floor(y / T); if (!L.walkable(tx, ty) || pts.some(q => dist(q.x, q.y, x, y) < 150)) continue; const pa = L.path(op.x, op.y, x, y, null); if (pa && pa.length) pts.push({ x: (tx + .5) * T, y: (ty + .5) * T }); } pts.push({ x: op.home.x, y: op.home.y }); }
-    const d = { x: op.x, y: op.y - 18, level: op.level, hp: 30, op, pts, pi: 0, vx: 0, vy: 0, ang: 0, see: 0, cd: 0, track: 0, goal: null, goalT: 0, path: null, pk: 0, pT: 0, pd: null, a: 0, t: rand(0, 9), dead: false, fall: 0, spin: 0, wait: 0, tapT: 0, marks: 0, R: 92 };
+    const d = { x: op.x, y: op.y - 18, level: op.level, hp: 30, op, pts, pi: 0, vx: 0, vy: 0, ang: 0, see: 0, cd: 0, track: 0, goal: null, goalT: 0, path: null, pk: 0, pT: 0, pd: null, a: 0, t: rand(0, 9), dead: false, fall: 0, spin: 0, wait: 0, marks: 0, R: 92 };
     op.drone = d; G.drones.push(d); return d;
   };
   const mark = (d) => {
@@ -168,7 +168,6 @@
         b.dist = 1e9; d.hp -= b.dmg; d.vx += Math.cos(b.a) * 70; d.vy += Math.sin(b.a) * 70; F.sparks(d.x, d.y, b.a + Math.PI, d.level, 6); HP.audio.play('hit_armor', d.x, d.y, .7, 1.3); U.hitmarker(false, d.hp <= 0); F.text(d.x + rand(-8, 8), d.y - 18, String(Math.round(b.dmg)), '#e8ecf0', d.level); G.stats.hits++;
         if (d.hp <= 0) { down(d, true); break; } }
       if (d.dead) continue;
-      if (d.tapT > 0) { d.tapT -= dt; if (!p.shotLight && !p.dead && p.level === d.level && dist(p.x, p.y, d.x, d.y) < p.w.range * 1.2 && L.los(p.x, p.y, d.x, d.y)) p.shotLight = d; }
       // where to: the loop, the last noise, or the man it has just marked
       d.cd -= dt; if (d.goalT > 0) { d.goalT -= dt; if (d.goalT <= 0) d.goal = null; }
       if (d.track > 0) { d.track -= dt; if (p.level === d.level && !p.dead && !p.hidden) { d.goal = { x: p.x, y: p.y }; d.goalT = 3; } }
@@ -188,13 +187,6 @@
     return nz0(x, y, level, radius, kind, src);
   };
   const la0 = G.lightAt; G.lightAt = (level, x, y) => { let v = la0(level, x, y); if (G.drones && G.drones.length) for (const d of G.drones) if (!d.dead && d.level === level) { const q = dist(d.x, d.y, x, y); if (q < d.R && G.levels[level].los(d.x, d.y, x, y)) v += .85 * (1 - q / d.R * .6); } return Math.min(1, v); };
-  // tap a drone to shoot it, exactly like a lamp or a camera
-  const tap0 = U.hudTap; U.hudTap = (x, y) => {
-    if (!HP.input.desktop && U.screen === 'play' && G.drones && G.drones.length) { const w = HP.render.w, hit = r => r && x > r[0] && x < r[2] && y > r[1] && y < r[3];
-      if (!hit(U.pauseR) && !hit(U.wpR) && !(U.chips || []).some(q => hit(q.r))) { const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
-        for (const d of G.drones) if (!d.dead && d.level === p.level && d.a > .3 && dist(d.x, d.y, wp.x, wp.y) < 36) { if (dist(p.x, p.y, d.x, d.y) < p.w.range * 1.2 && L.los(p.x, p.y, d.x, d.y)) { p.shotLight = d; d.tapT = 2.5; } else F.text(d.x, d.y - 18, 'NO SHOT', '#889', p.level); return true; } } }
-    return tap0(x, y);
-  };
   // ---------------- THE SURGEON ----------------
   const flank = (e, L, p) => {
     const base = Math.atan2(e.y - p.y, e.x - p.x), opts = [];

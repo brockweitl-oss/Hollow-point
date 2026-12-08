@@ -76,7 +76,7 @@
       if (this.bloom > 0) this.bloom = Math.max(0, this.bloom - dt * (this.stance === 'stand' ? 2.4 : 3.4) * HP.M.bloomRec);
       if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const w = this.w, cap = w.mag + (this.chambered && w.kind !== 'shotgun' ? 1 : 0), take = Math.min(cap - w.ammo, w.reserve); if (w.id === 'shotgun') {
         if (take > 0) { w.ammo++; w.reserve--; HP.audio.play('reload', this.x, this.y, .35, 1.25); }
-        if (w.ammo < cap && w.reserve > 0 && !I.held.fire) this.reloadT = .42;
+        if (w.ammo < cap && w.reserve > 0 && !(I.touchAimMode ? this.touchShotRequested(L) : I.held.fire)) this.reloadT = .42;
       } else { w.ammo += take; w.reserve -= take; } } }   // a round left in the chamber stays there: mag + 1
       // light / visibility
       this.light = G.lightAt(this.level, this.x, this.y);
@@ -234,7 +234,7 @@
       if (I.held.util || (I.mouse.used && I.pressed.util && this.util[this.utilSel] > 0)) {
         let tx, ty; const tg = this.target;
         if (I.mouse.used) { const w = HP.screenToWorld(I.mouse.x, I.mouse.y); tx = w.x; ty = w.y; }
-        else if (I.mode === 'twin' && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
+        else if ((I.touchAimMode || I.mode === 'twin') && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
         else if (I.drag.util && Math.hypot(I.drag.util.x, I.drag.util.y) > 14) { const k = 4.4 / (HP.render.cam.zoom || 1); tx = this.x + I.drag.util.x * k; ty = this.y + I.drag.util.y * k; this.utilDragged = true; }
         else if (tg) { tx = tg.x; ty = tg.y; }
         else if (I.move.mag > .25) { tx = this.x + I.move.x / I.move.mag * 250; ty = this.y + I.move.y / I.move.mag * 250; }
@@ -383,10 +383,65 @@
       }
       return best;
     }
+    // Test the stick ray against visible hit circles; never turn the shot toward a target.
+    touchAimHit(L, origin, angle) {
+      if (G.whiteout > 1.1) return null;
+      const ax = Math.cos(angle), ay = Math.sin(angle), range = this.w.range;
+      let nearest = L.ray(origin.x, origin.y, angle, range, (tx, ty) => L.blocksShot(tx, ty));
+      let hit = null;
+      const consider = (actor, radius, eligible) => {
+        if (actor.dead || actor.level !== this.level) return;
+        const dx = actor.x - origin.x, dy = actor.y - origin.y;
+        const along = dx * ax + dy * ay, side = dx * ay - dy * ax;
+        if (along <= 0 || Math.abs(side) > radius) return;
+        const entry = Math.max(0, along - Math.sqrt(radius * radius - side * side));
+        if (entry >= nearest) return;
+        nearest = entry;
+        hit = null;
+        if (!eligible) return;
+        const screen = HP.worldToScreen(actor.x, actor.y), pad = radius * HP.render.cam.zoom;
+        if (screen.x < -pad || screen.y < -pad || screen.x > HP.render.w + pad || screen.y > HP.render.h + pad) return;
+        if (L.los(origin.x, origin.y, actor.x, actor.y, actor.ducked?.()) &&
+            !G.smokeBlocks(this.level, origin.x, origin.y, actor.x, actor.y)) hit = actor;
+      };
+      for (const e of G.enemies) consider(e, e.hitR || e.r, e.shownA > .3 && !(e.invuln > 0) && !e.grabbed && !e.gdSurr && e.type !== 'dog');
+      for (const d of G.drones || []) consider(d, 14, d.a > .3);
+      for (const c of G.civs || []) if (c.state !== 'dead') consider(c, c.r, false);
+      return hit;
+    }
+    touchShotRequested(L) {
+      if (!I.aim.active || this.dead || this.focusOn || this.execSeq || this.cover?.go ||
+          !['normal', 'dive', 'slide', 'hang'].includes(this.state)) return false;
+      return !!this.touchAimHit(L, this, Math.atan2(I.aim.y, I.aim.x));
+    }
     aimAndFire(dt, rdt, L) {
       const w = this.w, twin = I.mode === 'twin';
-      const cursor = I.mouse.used ? HP.screenToWorld(I.mouse.x, I.mouse.y) : null;
-      if (cursor) {
+      const touch = I.touchAimMode, aiming = touch && I.aim.active;
+      const stickAngle = aiming ? Math.atan2(I.aim.y, I.aim.x) : this.ang;
+      const cursor = !touch && I.mouse.used ? HP.screenToWorld(I.mouse.x, I.mouse.y) : null;
+      let stickHit = null;
+      if (touch) {
+        const cover = this.cover, home = cover?.home || this;
+        if (cover) cover.peek = null;
+        if (aiming && !this.focusOn && !this.execSeq && !this.shotLight) {
+          if (cover && !cover.low && !cover.go) {
+            // Lean to inspect the aimed lane even before a hidden guard becomes visible.
+            const lane = (p) => L.ray(p.x, p.y, stickAngle, this.w.range, (tx, ty) => L.blocksShot(tx, ty));
+            const straight = lane(home);
+            if (straight < T) {
+              let best = straight;
+              for (const peek of this.coverPeeks(L, home.x, home.y)) {
+                const reach = lane(peek);
+                if (reach > best + 1) { best = reach; cover.peek = peek; }
+              }
+            }
+          }
+          stickHit = this.touchAimHit(L, this, stickAngle);
+        }
+        this.touchTarget = stickHit;
+        this.target = stickHit && !stickHit.op ? stickHit : null;
+        this.lockT = 0;
+      } else if (cursor) {
         const enemy = HP.ui.enemyAt(I.mouse.x, I.mouse.y);
         const cover = this.cover;
         if (cover && !cover.low && !cover.go) {
@@ -406,15 +461,18 @@
       if (cursor) {
         const dx = cursor.x - this.x, dy = cursor.y - this.y;
         want = Math.hypot(dx, dy) > 4 ? Math.atan2(dy, dx) : this.ang;
+      } else if (touch) {
+        want = aiming ? stickAngle : I.move.mag > .1 ? this.moveAng : this.ang;
       } else if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
       else if (twin && this.manualHeading != null) want = this.manualHeading;
       else if (tg) { want = Math.atan2(tg.y - this.y, tg.x - this.x); turn = 14; }
       else if (this.cover) want = Math.atan2(-this.cover.ny, -this.cover.nx) + Math.PI; // back to wall
       if (this.shotLight) { want = Math.atan2(this.shotLight.y - this.y, this.shotLight.x - this.x); turn = 18; }
-      this.ang = cursor ? want : HP.turnTo(this.ang, want, turn * dt * (this.focusOn ? 2.2 : 1));
+      this.ang = cursor || aiming && !this.shotLight ? want : HP.turnTo(this.ang, want, turn * dt * (this.focusOn ? 2.2 : 1));
       // decide to fire
       let fire = false; const aimed = Math.abs(HP.angDiff(this.ang, want)) < .09;
       if (this.shotLight) { fire = aimed; }
+      else if (touch) fire = !!stickHit;
       else if (cursor) fire = !this.focusOn && !!(I.held.fire || I.pressed.fire);
       else if (twin) fire = !!I.held.fire;
       else if (this.focusOn) fire = false;   // dead eye: you are choosing shots, not taking them
@@ -431,12 +489,12 @@
         if (flanked && !cv.flanked) HP.ui.addFeed('FLANKED  change cover', '#ff976e');
         cv.flanked = flanked;
       }
-      this.blindFire = !!(cv && !cv.go && !cv.home && I.move.mag > .4 && I.move.x * cv.nx + I.move.y * cv.ny < -.5 && I.held.fire && !this.focusOn && !this.shotLight);
+      this.blindFire = !!(!touch && cv && !cv.go && !cv.home && I.move.mag > .4 && I.move.x * cv.nx + I.move.y * cv.ny < -.5 && I.held.fire && !this.focusOn && !this.shotLight);
       if (cv && this.blindFire) { cv.fire = false; fire = true; }
-      else if (cv) { cv.fire = fire && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
+      else if (cv) { cv.fire = (fire || (aiming && !this.focusOn && !this.execSeq && (cv.low || cv.peek))) && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
       if (tg && !aimed && !twin && !this.blindFire) fire = false;
       if (this.stance === 'prone' && Math.hypot(this.vx, this.vy) > 30) fire = false;
-      if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight); }
+      if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight || (stickHit?.op ? stickHit : null)); }
     }
     muzzlePos() { const lg = this.w.up !== 'pistol', d = this.stance === 'prone' ? (lg ? 54 : 50) : this.w.up === 'pistol' ? 38 : this.w.up === 'smg' ? 37 : 43; return { x: this.x + Math.cos(this.ang) * d, y: this.y + Math.sin(this.ang) * d }; }
     tryShoot(tg, light) {
@@ -446,7 +504,9 @@
       if (this.cover && !this.blindFire) this.peekT = Math.max(this.peekT, .2);
       const m = this.muzzlePos(); const L = G.levels[this.level];
       // muzzle inside a wall (hugging it) -> fire from the body
-      if (L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T))) { m.x = this.x; m.y = this.y; }
+      const pointed = I.touchAimMode && (tg || light);
+      if (L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T)) ||
+          (pointed && HP.dist(this.x, this.y, pointed.x, pointed.y) < HP.dist(this.x, this.y, m.x, m.y))) { m.x = this.x; m.y = this.y; }
       const sp = Math.hypot(this.vx, this.vy); this.spreadMul = (this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1) * (1 + sp / 400) * (this.focusOn || this.state === 'dive' ? .35 : 1) * HP.M.spread * (this.laserLive() ? .65 : 1);
       this.critBonus = tg && tg.state !== 'combat' && !(tg.hostileT > 0) ? .75 : (this.state === 'dive' ? .25 : 0); // unaware targets: near-certain headshot
       if (tg && HP.dist(this.x, this.y, tg.x, tg.y) < 95) { this.critBonus = Math.max(this.critBonus, .55); this.fireCd *= .72; }   // point blank: faster follow-up shots, and they go to the head
@@ -692,7 +752,7 @@
     }
     // tap an enemy while time is slow: one more round with his name on it
     tagEnemy(e) {
-      if (!this.focusOn || this.execSeq || e.dead) return false;
+      if (!this.focusOn || this.execSeq || e.dead || e.type === 'dog') return false;
       if (this.tags.length >= this.tagCap()) { F.text(e.x, e.y - 44, this.w.ammo <= this.tags.length ? 'MAG EMPTY' : 'MAX TAGS', '#889', this.level); return true; }
       if (this.focus < 5) { F.text(e.x, e.y - 44, 'NO FOCUS', '#889', this.level); return true; }
       this.tags.push({ e, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 5); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
@@ -928,7 +988,7 @@
       const pre = (crouch ? 'uc_' : 'u_') + wk + '_', fired = tm - (an.fireAt == null ? -9 : an.fireAt); let uk, uf;
       if (this.reloadT > 0) { uk = 'reload'; uf = Math.floor((1 - this.reloadT / this.w.reload) * 4); }
       else if (fired < .125) { uk = 'fire'; uf = Math.floor(fired * 24); }
-      else if (this.target || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
+      else if (this.target || (I.touchAimMode && I.aim.active) || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
       else if (run && this.sprinting) { uk = 'run'; uf = (lf >> 1) % 4; }
       else { uk = 'low'; uf = A.frame(CH, pre + 'low', tm); }
       if (this.drag) {

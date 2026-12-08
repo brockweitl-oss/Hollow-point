@@ -145,7 +145,7 @@
       return;
     }
     S.dim = 0;
-    { const w = this.w, firing = I.held.fire; if (!w || w.ammo > 0 || w.reserve > 0) this.s2dry = 0; else if (!firing) this.s2dry = 1; }
+    { const w = this.w, firing = I.touchAimMode ? I.aim.active : I.held.fire; if (!w || w.ammo > 0 || w.reserve > 0) this.s2dry = 0; else if (!firing) this.s2dry = 1; }
     const c = this.ctx; if (I.pressed.action && c && c.s2 && this.state === 'normal' && !this.s2dress) { delete I.pressed.action; act(this, c); if (this.s2vent) return; }
     const d = this.s2dress;
     if (d) {

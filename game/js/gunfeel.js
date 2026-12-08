@@ -106,7 +106,7 @@
   { const u0 = PP.update; PP.update = function (dt, rdt) {
       const w = this.w, H = hOf(w), b0 = this.bloom || 0, a0 = w ? w.ammo : 0;
       // a shell in the hand can be dropped: FIRE breaks off a shell-by-shell reload as long as the tube holds a round
-      if (w && this.reloadT > 0 && byShell(w) && I.held.fire && w.ammo > 0 && !this.focusOn && !this.dead) { this.reloadT = 0; this.fireCd = Math.max(this.fireCd, .16); this.gfRel = null; AU.play('reload', this.x, this.y, .32, 1.75); }
+      if (w && this.reloadT > 0 && byShell(w) && w.ammo > 0 && (I.touchAimMode ? this.touchShotRequested(G.levels[this.level]) : I.held.fire) && !this.focusOn && !this.dead) { this.reloadT = 0; this.fireCd = Math.max(this.fireCd, .16); this.gfRel = null; AU.play('reload', this.x, this.y, .32, 1.75); }
       u0.call(this, dt, rdt);
       const b1 = this.bloom || 0; if (b1 < b0) this.bloom = Math.max(0, b0 - (b0 - b1) * H.rec);
       if (this.gfHeat > 0 && w) { const idle = G.time - (this.gfLast || 0) > 1.6 / w.rof; this.gfHeat = Math.max(0, this.gfHeat - (idle ? Math.max(6, w.rof * .9) : w.rof * .35) * dt); }
