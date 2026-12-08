@@ -77,9 +77,9 @@
       props: [[0, 'crates', 10, 3, 1, 3, 0], [0, 'crates', 10, 6, 1, 3, 0]], pickups: [['ammo', 0, 4.5, 9.5]],
     }, [
       st({ obj: 'Shoot the man by the crates', pcTip: 'Aim with the mouse and hold the left button to fire. Unsuppressed shots are loud.', tip: 'Drag AIM toward the guard by the crates. Keep the sight on him to fire your suppressed pistol.', at: [15, 2], cp: [3, 5, 0], enter(S) { S.g = spawn('guard', 15, 2, { face: 0 }); }, tick: S => S.g.dead ? (S.g.trHit.silent && !S.g.trKo || 'reset') : false }),
-      st({ obj: 'Take cover', pcTip: 'Press Q to take the marked cover. Hold a direction and press Q to switch positions.', tip: 'Tap COVER to take the marked position. From cover, swipe the button toward another position and release.', at: [9, 5], cp: [6, 5, 0], tick: () => !!G.player.cover }),
+      st({ obj: 'Take cover', pcTip: 'Press Q to take the marked cover. Hold a direction and press Q to switch positions.', tip: 'Tap COVER to take the marked position. Drag COVER toward the next position. The ring marks your landing and arrows mark the peek. Release to go or drag back to stay.', at: [9, 5], cp: [6, 5, 0], tick: () => !!G.player.cover }),
       st({ obj: 'Roll', tip: 'ROLL (Space) while moving. Nothing hits you mid-roll.', at: [6, 8], cp: [8, 5, 0], tick: S => latch(S, 'r', /roll|dive|slide/.test(G.player.state)) }),
-      st({ obj: 'Win the firefight', tip: 'SWAP to the loud SMG. Fire from cover and watch how far its noise ring travels.', at: [9, 5], cp: [8, 5, 0],
+      st({ obj: 'Win the firefight', tip: 'Swap to the loud SMG. Watch the brackets widen as you fire. Pause between bursts to tighten them.', at: [9, 5], cp: [8, 5, 0],
         enter(S) { S.shots = G.stats.shots; S.es = [hunt(spawn('guard', 23, 3)), hunt(spawn('guard', 23, 8))]; }, tick(S) { if (!G.player.w.suppressed && G.stats.shots > S.shots) S.loud = true; S.shots = G.stats.shots; return S.es.every(e => e.dead) && (S.loud || 'reset'); } }),
       st({ obj: 'Reload', tip: 'RELOAD (R) between fights, never in the middle of one.', at: [9, 5], cp: [8, 5, 0],
         enter() { const w = G.player.w; if (w.ammo >= w.mag) w.ammo = Math.max(1, Math.floor(w.mag / 3)); if (w.reserve < w.mag) w.reserve = w.mag * 2; }, tick: S => latch(S, 'r', G.player.reloadT > 0) }),
@@ -391,7 +391,7 @@
     show.apply(this, arguments);
     if (name !== 'pause') return;
     const button = $('ps-skiptut');
-    if (button) button.textContent = G.mission && G.mission.training ? 'Leave training' : 'Skip tutorial';
+    if (button) button.textContent = G.mission?.returnBrief ? 'Leave rehearsal' : G.mission?.training ? 'Leave training' : 'Skip tutorial';
   };
   const retry = Tut().fail;
   Tut().fail = function () {
@@ -445,7 +445,9 @@
       if (w === 'training') { if (U.screen !== 'training' && U.screen !== 'play') from = U.screen === 'safe' ? 'safe' : 'title'; openCourse(); return; }
       if (w === 'trainback') { if (from === 'campaign') HP.go('brief'); else go0(from === 'safe' ? 'safe' : 'title'); return; }
       if (w === 'skiptut' && G.mission && G.mission.training) {
-        const origin = from; G.done = true; leave(); go0('title');
+        const origin = from, briefing = G.mission.returnBrief;
+        G.done = true; leave(); go0('title');
+        if (briefing) { HP.profile.mission = briefing; HP.go('brief'); return; }
         HP.go('training'); from = origin;
         $('tr-exit').textContent = from === 'campaign' ? 'Continue campaign' : 'Done';
         return;

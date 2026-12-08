@@ -101,7 +101,13 @@
   function aimCover(touch, contact) {
     const x = touch.clientX - contact.x0, y = touch.clientY - contact.y0;
     const d = Math.hypot(x, y);
-    I.coverGesture = d >= 14 ? { x: x / d, y: y / d, mag: 1 } : null;
+    if (d >= 14) {
+      contact.directed = true;
+      I.coverGesture = { x: x / d, y: y / d, mag: 1 };
+    } else if (contact.directed) {
+      // A returned swipe overrides the other thumb until this finger releases.
+      I.coverGesture = { x: 0, y: 0, mag: 0 };
+    }
   }
   I.onTouchStart = e => {
     surfaceTap = null;
@@ -194,8 +200,10 @@
         coverFinger = null;
         if (e.type !== 'touchcancel' && HP.ui.screen === 'play' && HP.game.player?.cover === o.from) {
           aimCover(t, o);
-          if (!I.coverGesture) I.coverGesture = releaseMove;
-          I.pressed.cover = true;
+          if (I.coverGesture?.mag !== 0) {
+            if (!I.coverGesture) I.coverGesture = releaseMove;
+            I.pressed.cover = true;
+          }
         } else I.coverGesture = null;
         touches.delete(t.identifier);
         continue;
@@ -231,6 +239,11 @@
   I.touchAimMode = !I.desktop;
   I.cancelTouchAim = () => {
     surfaceTap = null;
+    if (coverFinger !== null) {
+      touches.delete(coverFinger);
+      coverFinger = null;
+      I.coverGesture = null;
+    }
     for (const [finger, contact] of touches) {
       if (contact.st?.kind !== 'aim') continue;
       touches.delete(finger);

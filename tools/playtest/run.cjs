@@ -5,6 +5,8 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
+  'grid-aisle': require('./grid-aisle.cjs'),
+  dispersion: require('./dispersion.cjs'),
   'touch-aim': require('./touch-aim.cjs'),
   'cover-transfer': require('./cover-transfer.cjs'),
   'portrait-editor': require('./portrait-editor.cjs'),

@@ -13,6 +13,20 @@ module.exports = async function coverTransfer(page) {
     const g = HP.game, p = g.player, L = g.levels[p.level];
     g.enemies = [];
     const run = window.coverTest = { blocked: false, maxExcess: 0 };
+    const canvas = document.querySelector('canvas');
+    const ctx = canvas.getContext('2d'), arc = ctx.arc;
+    ctx.arc = function (x, y, radius, ...rest) {
+      const end = p.coverPreview?.pick?.go;
+      if (HP.input.coverGesture?.mag && end && radius === 6 && x === end.x && y === end.y)
+        run.landing = {x,y};
+      return arc.call(this,x,y,radius,...rest);
+    };
+    const peeks = p.coverPeeks;
+    p.coverPeeks = function (level,x,y,face) {
+      const points = peeks.call(this,level,x,y,face);
+      if (face && HP.input.coverGesture?.mag) run.peek = points;
+      return points;
+    };
     const update = p.update;
     p.update = function (dt, rdt) {
       const x = this.x, y = this.y;
@@ -83,7 +97,15 @@ module.exports = async function coverTransfer(page) {
     await page.evaluate(() => { coverTest.before = HP.game.player.cover; });
     await send('touchStart',[button]);
     await send('touchMove',[{...button,x:button.x+44}]);
+    await page.waitForFunction(() => !!coverTest.landing);
     await send('touchCancel',[]);
+    await send('touchStart',[button]);
+    await send('touchMove',[{...button,x:button.x+44}]);
+    await send('touchMove',[button]);
+    await page.waitForFunction(() => HP.input.coverGesture?.mag === 0);
+    assert.equal(await page.evaluate(() => HP.game.player.coverChoice(HP.game.levels[HP.game.player.level])), null,
+      'Returning to center must clear the preview');
+    await send('touchEnd',[]);
     await send('touchStart',[button]);
     await send('touchMove',[{...button,y:button.y+40}]);
     await send('touchEnd',[]);
@@ -105,6 +127,23 @@ module.exports = async function coverTransfer(page) {
     await arrived(10,9,0,1);
     await page.touchscreen.tap(button.x,button.y); await uncovered();
 
+    // The west corner of the high wall is open; its east neighbour closes the other lean.
+    await setup([[10,9,'#'],[12,9,'#'],[13,9,'#']], [10.5,11.35]);
+    await page.touchscreen.tap(button.x,button.y); await arrived(10,9,0,1);
+    await page.evaluate(() => { coverTest.landing=null; coverTest.peek=null; });
+    await send('touchStart',[button]);
+    await send('touchMove',[{...button,x:button.x+44}]);
+    await page.waitForFunction(() => coverTest.landing && coverTest.peek);
+    const preview = await page.evaluate(() => ({ end:coverTest.landing, peeks:coverTest.peek }));
+    assert.equal(preview.peeks.length,1,'Preview marked a blocked peek or missed the clear side');
+    assert.ok(preview.peeks[0].x < preview.end.x,'Preview indicated the wrong end of the wall');
+    await send('touchEnd',[]);
+    await arrived(12,9,0,1);
+    const landing = await page.evaluate(() => ({x:HP.game.player.x,y:HP.game.player.y}));
+    assert.ok(Math.hypot(landing.x-preview.end.x,landing.y-preview.end.y)<1,
+      'Transfer did not stop on the displayed landing');
+    await page.touchscreen.tap(button.x,button.y); await uncovered();
+
     // Move around the solid corner of an isolated crate; the chord between its faces is blocked.
     await setup([[10,9,'=']], [10.5,11.35]);
     await page.touchscreen.tap(button.x,button.y); await arrived(10,9,0,1);
@@ -116,5 +155,5 @@ module.exports = async function coverTransfer(page) {
     await send('touchCancel',[]).catch(()=>{});
     await touch.detach();
   }
-  console.log('  Reachable cover, keyboard and two-thumb transfers, COVER swipe, corner clearance and neutral exit passed.');
+  console.log('  Reachable cover, keyboard and two-thumb transfers, marked landing, available peek side, recenter cancellation, corner clearance and neutral exit passed.');
 };

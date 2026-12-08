@@ -99,12 +99,13 @@
       if (I.held.stance) { this._stHold = (this._stHold || 0) + rdt; if (this._stHold > .32 && this.stance !== 'prone' && !this._stProned) { this.setStance('prone'); this._stProned = true; } }
       if (I.released.stance) { if (!this._stProned) this.setStance(this.stance === 'stand' ? 'crouch' : 'stand'); this._stProned = false; }
       if (I.pressed.prone) this.setStance(this.stance === 'prone' ? 'crouch' : 'prone');
-      // cover
+      // Keep the displayed landing still while the cover thumb is choosing.
+      if (this.cover && I.coverGesture) { mx = my = mag = 0; this.vx = this.vy = 0; }
       if (I.pressed.cover) {
         const direction = I.coverGesture || I.move;
         if (this.cover && (this.cover.go || direction.mag <= .28)) this.leaveCover();
         else {
-          const destination = this.coverChoice(L, true);
+          const destination = this.coverChoice(L, !I.coverGesture);
           if (destination) this.enterCover(destination);
           else {
             if (this.cover) this.cover.pullT = 0;
@@ -351,8 +352,8 @@
       return pick;
     }
     // high cover: the spots just past each end of the wall he can lean out to
-    coverPeeks(L, hx, hy) {
-      const c = this.cover, px = Math.floor(hx / T), py = Math.floor(hy / T), tx = -c.ny, ty = c.nx, out = [];
+    coverPeeks(L, hx, hy, c = this.cover) {
+      const px = Math.floor(hx / T), py = Math.floor(hy / T), tx = -c.ny, ty = c.nx, out = [];
       for (const s of [1, -1]) {
         if (L.blocksSight(px - c.nx + s * tx, py - c.ny + s * ty, false) || !L.walkable(px + s * tx, py + s * ty)) continue;
         const dx = s * tx, dy = s * ty; out.push({ x: dx ? (dx > 0 ? (px + 1) * T : px * T) + dx * (this.r - 2) : hx, y: dy ? (dy > 0 ? (py + 1) * T : py * T) + dy * (this.r - 2) : hy });
@@ -497,23 +498,30 @@
       if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight || (stickHit?.op ? stickHit : null)); }
     }
     muzzlePos() { const lg = this.w.up !== 'pistol', d = this.stance === 'prone' ? (lg ? 54 : 50) : this.w.up === 'pistol' ? 38 : this.w.up === 'smg' ? 37 : 43; return { x: this.x + Math.cos(this.ang) * d, y: this.y + Math.sin(this.ang) * d }; }
+    shotSpreadScale(w) {
+      const speed = Math.hypot(this.vx, this.vy);
+      // Actual velocity falls as the feet plant, so the sight tightens during braking.
+      const travel = w.id === 'veil' ? speed / 18 : w.kind === 'pistol' ? speed / 1100 : speed / 400;
+      const posture = this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1;
+      return posture * (1 + travel) * (this.focusOn || this.state === 'dive' ? .35 : 1) *
+        HP.M.spread * (this.laserLive() ? .65 : 1);
+    }
+    shotOrigin(target) {
+      const m = this.muzzlePos(), L = G.levels[this.level];
+      if (this.blindFire && this.cover?.peek && !this.cover.low) return this.cover.peek;
+      const insideWall = L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T));
+      const tooClose = target && HP.dist(this.x, this.y, target.x, target.y) < HP.dist(this.x, this.y, m.x, m.y);
+      return insideWall || tooClose ? this : m;
+    }
     tryShoot(tg, light) {
       const w = this.w; if (this.fireCd > 0 || this.reloadT > 0) return false;
       if (w.ammo <= 0) { if (w.reserve > 0) this.startReload(); else { HP.audio.play('empty', this.x, this.y, .5); this.fireCd = .3; if (this.weapons[1 - this.wi]) this.swap(); } return false; }
       w.ammo--; this.fireCd = 1 / w.rof; G.stats.shots++;
       if (this.cover && !this.blindFire) this.peekT = Math.max(this.peekT, .2);
-      const m = this.muzzlePos(); const L = G.levels[this.level];
-      // muzzle inside a wall (hugging it) -> fire from the body
-      const pointed = I.touchAimMode && (tg || light);
-      if (L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T)) ||
-          (pointed && HP.dist(this.x, this.y, pointed.x, pointed.y) < HP.dist(this.x, this.y, m.x, m.y))) { m.x = this.x; m.y = this.y; }
-      const sp = Math.hypot(this.vx, this.vy); this.spreadMul = (this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1) * (1 + sp / 400) * (this.focusOn || this.state === 'dive' ? .35 : 1) * HP.M.spread * (this.laserLive() ? .65 : 1);
+      const m = this.shotOrigin(I.touchAimMode && (tg || light));
       this.critBonus = tg && tg.state !== 'combat' && !(tg.hostileT > 0) ? .75 : (this.state === 'dive' ? .25 : 0); // unaware targets: near-certain headshot
       if (tg && HP.dist(this.x, this.y, tg.x, tg.y) < 95) { this.critBonus = Math.max(this.critBonus, .55); this.fireCd *= .72; }   // point blank: faster follow-up shots, and they go to the head
-      if (this.blindFire) {
-        this.critBonus = 0;
-        if (this.cover.peek && !this.cover.low) { m.x = this.cover.peek.x; m.y = this.cover.peek.y; }
-      }
+      if (this.blindFire) this.critBonus = 0;
       const shotAngle = this.ang + (this.blindFire ? HP.rand(-.32, .32) : 0);
       const before = G.bullets.length; G.fire(this, w, m.x, m.y, shotAngle, 1);
       for (let i = before; i < G.bullets.length; i++) { G.bullets[i].sx = m.x; G.bullets[i].sy = m.y; if (light) G.bullets[i].lightTarget = light; }

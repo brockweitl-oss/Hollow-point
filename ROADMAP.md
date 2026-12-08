@@ -2,11 +2,11 @@
 
 ## Current status
 
-The default regression covers 40 scenarios in desktop and phone-size Chromium. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes all 26 registered mission definitions. The sprite check passed 42 sheets, 535 atlases and 22,264 visible poses.
+The default regression covers 42 scenarios in desktop and phone-size Chromium. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes all 27 registered mission definitions. The sprite check passed 42 sheets, 535 atlases and 22,264 visible poses.
 
 ### Missions and maps
 
-1. **Hand-authored options per room — PARTLY.** Contracts have named passages, encounters and set pieces. Provenance adds auction appointments, rafters, a staffed security desk and scripted accidents. Some non-objective rooms still rely on generated options.
+1. **Hand-authored options per room — PARTLY.** Contracts have named passages, encounters and set pieces. Provenance adds auction appointments, rafters, a staffed security desk and scripted accidents. Cold Row pairs a lane-holding rifleman with a radio guard who crosses between the racks. The same aisle and C-14 objective are replayable from the contract briefing and debrief. Some non-objective rooms still rely on generated options.
 2. **Real entry choices — DONE.** The ten original story contracts have named alternative entries. Ropes, windows, hatches, drains and grates provide traversal choices.
 3. **Realistic floor plans — PARTLY.** Club, Docks and Hospital received layout passes. Metro now has public toilets, a staff room and a plant room. Yacht has two lower-deck heads. The layout regression verifies the new rooms, aligned stairs, arrivals, actors, objectives and exits on Metro and Yacht. Other contracts still need the same review.
 4. **Vents on every level — DONE.** All 29 floors across 16 non-training missions and modes have a reciprocally linked, walkable vent pair.
@@ -29,8 +29,8 @@ The default regression covers 40 scenarios in desktop and phone-size Chromium. T
 ### Combat and controls
 
 1. **Feel pass on a real phone — OPEN.** Current movement and input evidence comes from Chromium touch emulation.
-2. **Blind fire and flank warnings — DONE.** Wraith can fire from cover and receives a flank warning.
-3. **Weapon identity — PARTLY.** All 13 base weapons have distinct measured cadence, kick and dry reload time. The fixture also fires all eight uniques and checks Veil Scout’s suppressed shot and delayed bolt ejection. Shotgun door breaching and shell-by-shell reloads are implemented. Listening on headphones remains open.
+2. **Blind fire and flank warnings — DONE.** Wraith can fire from cover and receives a flank warning. During a transfer the preview traces the route, marks the landing and shows available peeks. Returning the swipe to center cancels.
+3. **Weapon identity — PARTLY.** All 13 base weapons have distinct measured cadence, kick and dry reload time. The fixture also fires all eight uniques and checks Veil Scout’s suppressed shot and delayed bolt ejection. Shotgun door breaching and shell-by-shell reloads are implemented. The touch and mouse sights project the next shot’s actual spread and recoil. Walking sidearm shots, sustained SMG bursts and planted Veil Scout shots are tested at the muzzle. Listening on headphones remains open.
 4. **Gadgets per approach — DONE.** Darts, sleep gas, a camera jammer, lockpick, mines and breaching charges have gameplay effects.
 5. **Hit readability — DONE.** Rims mark hits, and a separate cue confirms a kill.
 
@@ -61,7 +61,7 @@ The campaign board separates the 11 story contracts from the three independent j
 ### Testing
 
 1. **Contract bot on every approach and build — PARTLY.** Tower and Whiteout earned Ghost and Rampage in all three fresh profiles per route. Docks Rampage earned 3/3 following a rifle pickup correction, and its alternate exit passed a checkpoint retry. Docks Ghost earned 0/3. Cold Row earned 3/3 on both routes after the controller verified vent arrivals and used Shadow Step on the exposed return trip. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
-2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 36 scripted fixtures and four touch-played lessons. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Portrait checks cover mirrored controls, two-finger actions, target separation, and orientation-specific layout edits. Physical phone and headphone sign-off remain open.
+2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 38 scripted fixtures and four touch-played lessons. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Portrait checks cover mirrored controls, two-finger actions, target separation, and orientation-specific layout edits. Physical phone and headphone sign-off remain open.
 
 ## Build history
 
@@ -111,7 +111,7 @@ All four Provenance debrief marks were earned through real inputs. The Hunter ru
 ## Prototype build 0.30
 
 - Wraith's gait follows distance traveled. Paired moves account for victim size, nearby walls and the available landing. The movement fixture exercises guard, officer and heavy contacts in eight directions. Touch players drag AIM to set a firing direction while moving independently. The trigger engages on a visible hostile in range and releases when the sight leaves it. Regression checks cover touch cancellation, cover transfers, manual desktop fire and competing ACT prompts.
-- Guards and civilians record recognition, shouts, reports and recipients. Pause shows the current witnesses. The debrief explains the awarded approach alongside factual outcomes. Retry restores witness knowledge and concealed bodies.
+- Guards and civilians record recognition, shouts, reports and recipients. Visible witnesses show whether they saw Wraith or received a report. A radio windup shows its actual progress, including interruptions. The live feed and Pause explain what is keeping the search active. The debrief explains the awarded approach alongside factual outcomes. Retry restores witness knowledge and concealed bodies.
 - Provenance runs a public bidding cycle. Guests raise paddles, a porter carries the catalogue, and the target's appointment changes the bodyguard's post. A lockdown interrupts the auction. Cold Row marks the cage return and stairs. Whiteout identifies its landings and routes to the street.
 - Recorded footsteps respond to surface and room acoustics. Doors have a latch sound, radio traffic has a separate click, and restored power has its own cue. Intact glass has paired safety marks. Stair and exit fittings remain readable in a blackout.
 - Take All first uses immediate supplies and existing stacks, then considers value per slot. Fence surplus sales reserve goods for open orders. Weapon mastery follows the weapon that fired a lethal round. Additional contract rewards and achievements sit behind expandable summaries.

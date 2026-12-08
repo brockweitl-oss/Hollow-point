@@ -49,7 +49,7 @@
   U.tipSeen = HP.load('tips', {}); U.tipsOff = HP.load('tipsOff', false);
 
   const controlHints = {
-    cover: 'Tap COVER to take the marked position. From cover, swipe the button toward another position to switch. Tap with the stick centered to leave.',
+    cover: 'Tap COVER to take the marked position. Drag COVER to preview a switch. Release to go, drag back to stay. Tap with the stick centered to leave.',
     nv: 'NV changes your view in dark rooms. Guards still see by the light around you.',
     torch: 'LIGHT illuminates the space ahead. Guards can see the beam.',
     laser: 'The laser tightens your aim. A visible beam can give you away.',
@@ -339,6 +339,7 @@
       if (b.id === 'cover' && p.cover) {
         col = '127,208,160';
         if (p.cover.go) label = 'CANCEL';
+        else if (I.coverGesture?.mag === 0) label = 'STAY';
         else if (I.coverGesture || I.move.mag > .28) label = p.coverChoice(G.levels[p.level]) ? 'SWITCH' : 'NO LINK';
         else label = 'LEAVE';
       }

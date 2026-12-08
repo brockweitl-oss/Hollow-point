@@ -588,41 +588,52 @@
     for (const e of G.enemies) {
       if (e.dead || e.level !== p.level || e.shownA < .4 || !onS(e.x, e.y, 40)) continue; const hx = e.x, hy = e.y - 34;
       if (e.def.officer) { c.strokeStyle = '#ffcf70'; c.lineWidth = 2; for (const o2 of [0, 5]) { c.beginPath(); c.moveTo(hx - 6, hy - 20 - o2); c.lineTo(hx, hy - 25 - o2); c.lineTo(hx + 6, hy - 20 - o2); c.stroke(); } }
-      if (e.state === 'combat') { if (e.an.bang > 0) { const s = HP.ease.outElastic(Math.min(1, (.9 - e.an.bang) * 2.5)); c.fillStyle = '#ff4a3a'; c.font = `900 ${22 * s}px system-ui`; c.textAlign = 'center'; c.fillText('!', hx, hy); } if (e.callT > 0) { c.strokeStyle = 'rgba(255,90,80,.9)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy - 8, 9, -Math.PI / 2, -Math.PI / 2 + (1 - e.callT / 1.15) * HP.TAU); c.stroke(); c.fillStyle = '#ff5a50'; c.font = '700 8px system-ui'; c.textAlign = 'center'; c.fillText('RADIO', hx, hy - 22); } }
+      if (e.state === 'combat') { if (e.an.bang > 0) { const s = HP.ease.outElastic(Math.min(1, (.9 - e.an.bang) * 2.5)); c.fillStyle = '#ff4a3a'; c.font = `900 ${22 * s}px system-ui`; c.textAlign = 'center'; c.fillText('!', hx, hy); } }
       else if (e.sus > .05) { const col = e.sus > .7 ? '#ff8040' : e.sus > .38 ? '#ffd060' : '#e8eef5'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 5; c.beginPath(); c.arc(hx, hy - 4, 8, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy - 4, 8, -Math.PI / 2, -Math.PI / 2 + Math.min(1, e.sus) * HP.TAU); c.stroke(); c.fillStyle = col; c.font = '900 11px system-ui'; c.textAlign = 'center'; c.fillText('?', hx, hy); }
+      HP.contactFeedback.draw(c, e, HP.contactFeedback.label(e));
       if (e.state === 'fixpower') { c.fillStyle = '#8fd0ff'; c.font = '700 8px system-ui'; c.textAlign = 'center'; c.fillText(e.fixBox && e.fixBox.gen ? 'GENERATOR' : e.fixBox && e.fixBox.panel ? 'ALARM RESET' : 'BREAKER', hx, hy - 12); if (e.fixBox && (e.fixBox.gen || e.fixBox.panel) && e.fixProg > 0) { c.strokeStyle = '#8fd0ff'; c.lineWidth = 2.5; c.beginPath(); c.arc(e.fixBox.x, e.fixBox.y, 15, -Math.PI / 2, -Math.PI / 2 + e.fixProg * HP.TAU); c.stroke(); } }
       if (e.throwT > 0) { c.fillStyle = '#ff5a40'; c.font = '900 10px system-ui'; c.textAlign = 'center'; c.fillText(e.throwKind === 'frag' ? 'FRAG!' : 'FLASH!', hx, hy - 12); }
       if (e.stag > 0 || e.blind > 0) { c.fillStyle = e.blind > 0 ? '#fff' : '#ffd070'; for (let i = 0; i < 3; i++) { const a = R.t * 6 + i * 2.1; c.fillRect(hx + Math.cos(a) * 10 - 1.5, hy + 6 + Math.sin(a) * 4 - 1.5, 3, 3); } }
       if (e.hp < e.maxHp || e.vip) { const w = e.vip ? 40 : 28; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(hx - w / 2, e.y + e.r + 12, w, 3.5); c.fillStyle = e.vip ? '#ffcf70' : '#e24a3a'; c.fillRect(hx - w / 2, e.y + e.r + 12, w * Math.max(0, e.hp / e.maxHp), 3.5); }
       if (e.vip) { c.fillStyle = '#ffcf70'; c.font = '700 9px system-ui'; c.textAlign = 'center'; c.fillText(e.name, hx, e.y + e.r + 26); }
     }
+    for (const v of G.civs || []) {
+      if (v.level === p.level && v.a >= .4 && (v.state === 'scared' || v.state === 'flee') &&
+          v.observation?.identified && !v.reported && onS(v.x, v.y, 40))
+        HP.contactFeedback.draw(c, v, 'WITNESS');
+    }
     // dead eye: every painted shot is a red cross on the man it is meant for, numbered in firing order
     { const tl = p.execSeq ? p.execSeq.list.slice(p.execSeq.i) : p.tags, base = p.execSeq ? p.execSeq.i : 0; if (tl && tl.length) { let px = p.x, py = p.y; c.lineCap = 'round';
       tl.forEach((q, i) => { const x = q.e.x + q.ox, y = q.e.y + q.oy; c.strokeStyle = 'rgba(255,60,40,.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke(); px = x; py = y; });
       tl.forEach((q, i) => { const x = q.e.x + q.ox, y = q.e.y + q.oy, r = 6.5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); c.strokeStyle = '#ff3a28'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = '#fff'; c.font = '800 9px system-ui'; c.textAlign = 'left'; c.fillText(base + i + 1, x + 9, y - 7); }); c.lineCap = 'butt'; } }
-    // Keep the touch sight on the thumb's bearing even when a guard crosses it.
-    if (I.touchAimMode && I.aim.active && !p.focusOn && !p.execSeq && p.state === 'normal' && !p.hidden) {
-      const bearing = Math.atan2(I.aim.y, I.aim.x);
-      const contact = p.touchTarget;
-      const linedUp = contact && !contact.dead && contact.level === p.level;
-      const distance = linedUp
-        ? Math.max(22, (contact.x - p.x) * Math.cos(bearing) + (contact.y - p.y) * Math.sin(bearing))
-        : 83;
-      c.save();
-      c.translate(p.x, p.y);
-      c.rotate(bearing);
-      c.beginPath(); c.moveTo(23, 0); c.lineTo(Math.min(distance - 9, 58), 0);
-      c.strokeStyle = 'rgba(202,222,229,.55)'; c.lineWidth = 1.5; c.stroke();
-      c.translate(distance, 0);
-      const gap = linedUp ? 4 : 7;
-      c.beginPath();
-      for (let i = 0; i < 4; i++) {
-        c.moveTo(gap, 0); c.lineTo(gap + 4, 0); c.rotate(Math.PI / 2);
+    // The brackets mark both angular extremes of the next round at the aimed distance.
+    const touchSight = I.touchAimMode && I.aim.active;
+    const mouseSight = !I.touchAimMode && I.mouse.used;
+    if ((touchSight || mouseSight) && !p.focusOn && !p.execSeq && p.state === 'normal' && !p.hidden) {
+      const target = touchSight ? p.touchTarget : tg;
+      const linedUp = target && !target.dead && target.level === p.level;
+      const origin = p.shotOrigin(touchSight && target);
+      const point = mouseSight ? HP.screenToWorld(I.mouse.x, I.mouse.y) : linedUp ? target : null;
+      const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
+      const range = point ? HP.clamp((point.x - origin.x) * ca + (point.y - origin.y) * sa, 4, p.w.range) : 105;
+      const angles = HP.gunfeel.sightAngles(p, p.w);
+      c.save(); c.translate(origin.x, origin.y); c.rotate(p.ang);
+      if (touchSight) {
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.min(range * .5, 28), 0);
+        c.strokeStyle = 'rgba(202,222,229,.55)'; c.lineWidth = 1.5; c.stroke();
       }
-      c.strokeStyle = 'rgba(10,17,20,.85)'; c.lineWidth = 4; c.stroke();
-      c.strokeStyle = linedUp ? '#ffaf82' : '#d6eaef'; c.lineWidth = 1.7; c.stroke();
+      c.beginPath();
+      for (const side of [-1, 1]) {
+        const angle = side < 0 ? angles.left : angles.right;
+        c.save(); c.rotate(angle);
+        c.moveTo(range - 3, 0); c.lineTo(range, 0); c.lineTo(range, side * 4);
+        c.restore();
+      }
+      c.strokeStyle = 'rgba(10,17,20,.85)'; c.lineWidth = 3.8; c.stroke();
+      c.strokeStyle = linedUp ? '#ffaf82' : '#d6eaef'; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = c.strokeStyle; c.fillRect(range - .75, -.75, 1.5, 1.5);
       c.restore();
-    } else if (!I.touchAimMode && tg && !tg.dead && tg.level === p.level) { const s = 17 + Math.sin(R.t * 8) * 1.5 + (p.bloom || 0) * 11; c.strokeStyle = tg.state === 'combat' ? 'rgba(255,90,70,.9)' : 'rgba(235,240,250,.7)'; c.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + R.t * 1.2; c.beginPath(); c.arc(tg.x, tg.y, s, a + .25, a + Math.PI / 2 - .25); c.stroke(); } }
+    } else if (!I.touchAimMode && !mouseSight && tg && !tg.dead && tg.level === p.level) { const s = 17 + Math.sin(R.t * 8) * 1.5 + (p.bloom || 0) * 11; c.strokeStyle = tg.state === 'combat' ? 'rgba(255,90,70,.9)' : 'rgba(235,240,250,.7)'; c.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + R.t * 1.2; c.beginPath(); c.arc(tg.x, tg.y, s, a + .25, a + Math.PI / 2 - .25); c.stroke(); } }
     // popup text
     for (const t of F.texts) { if (t.level !== p.level) continue; const kk = t.t / t.life; const pop = HP.ease.outBack(Math.min(1, kk * 5)); c.globalAlpha = 1 - kk * kk; c.font = `${t.big ? 900 : 700} ${(t.big ? 15 : 11) * pop}px system-ui`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(t.s, t.x, t.y - kk * 26); c.fillStyle = t.color; c.fillText(t.s, t.x, t.y - kk * 26); } c.globalAlpha = 1;
     // interact prompt beacons: breaker boxes, bodies worth searching, usable cover, throw preview
@@ -634,7 +645,31 @@
     if (p.state === 'normal' && !p.hidden && !p.cover?.go) {
       const spot = p.coverChoice(L);
       if (spot) {
-        // Mark the face Wraith will actually take. End caps show the protected side.
+        // During a transfer, trace the collision-checked route and mark its exact landing.
+        if (p.cover) {
+          const end = spot.go;
+          c.save();
+          c.setLineDash([4, 6]);
+          c.lineWidth = 2;
+          c.strokeStyle = 'rgba(255,220,148,.8)';
+          c.beginPath(); c.moveTo(p.x, p.y);
+          if (spot.bend) c.lineTo(spot.bend.x, spot.bend.y);
+          c.lineTo(end.x, end.y); c.stroke();
+          c.setLineDash([]);
+          c.beginPath(); c.arc(end.x, end.y, 6, 0, HP.TAU);
+          c.fillStyle = 'rgba(14,19,23,.85)'; c.fill();
+          c.strokeStyle = '#ffe4ac'; c.stroke();
+          // Low cover allows a shot over the top. Tall cover permits a lean only at an open end.
+          const peeks = spot.low ? [{ x: spot.wx, y: spot.wy }] : p.coverPeeks(L, end.x, end.y, spot);
+          for (const peek of peeks) {
+            c.save(); c.translate(peek.x, peek.y); c.rotate(Math.atan2(-spot.ny, -spot.nx));
+            c.beginPath(); c.moveTo(2, -4); c.lineTo(8, 0); c.lineTo(2, 4);
+            c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#161d23'; c.stroke();
+            c.lineWidth = 2; c.strokeStyle = '#fff0c6'; c.stroke(); c.restore();
+          }
+          c.restore();
+        }
+        // End caps show the protected side of the selected face.
         c.save();
         c.translate(spot.wx, spot.wy);
         c.rotate(Math.atan2(spot.ny, spot.nx));
@@ -642,9 +677,6 @@
         c.lineJoin = 'round'; c.lineCap = 'round';
         c.lineWidth = 4; c.strokeStyle = 'rgba(8,16,21,.8)'; c.stroke();
         c.lineWidth = 2; c.strokeStyle = p.cover ? '#ffcf70' : 'rgba(159,217,206,.85)'; c.stroke();
-        if (p.cover) {
-          c.beginPath(); c.moveTo(17, -5); c.lineTo(12, 0); c.lineTo(17, 5); c.stroke();
-        }
         c.restore();
       }
     }

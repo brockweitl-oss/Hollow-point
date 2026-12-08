@@ -21,11 +21,11 @@
     pistol: row({ fam: 'Suppressed pistol', kick: 2.4, shake: .7, spring: 95, bloom: .3, rec: 1.15 }),
     stiletto: row({ fam: 'Pocket pistol', kick: 1.5, shake: .4, spring: 60, bloom: .15, rec: 1.5, pitch: 1.28, vol: .8, ejV: 1.3 }),
     revolver: row({ fam: 'Revolver', kick: 9, shake: 3.6, spring: 190, bloom: .85, rec: .7, pat: 'jump', amp: .012, pitch: .82, layers: [['shot', .7, .5]], fbig: 1.5, eject: 'keep', linger: 2, trail: 1, rel: 'cylinder' }),
-    smg: row({ fam: 'SMG', kick: 2.6, kickUp: .07, shake: 1.1, spring: 55, bloom: .12, climb: .09, rec: 1.2, pat: 'weave', amp: .006, ejV: 1.6 }),
+    smg: row({ fam: 'SMG', kick: 2.6, kickUp: .07, shake: 1.1, spring: 55, bloom: .29, climb: .15, rec: 1.05, pat: 'weave', amp: .006, ejV: 1.6 }),
     pdw: row({ fam: 'Suppressed PDW', kick: 1.6, kickUp: .05, shake: .5, spring: 45, bloom: .09, climb: .06, rec: 1.35, pat: 'weave', amp: .004, pitch: 1.18, vol: .85, ejV: 1.5 }),
     rifle: row({ fam: 'Carbine', kick: 4.2, kickUp: .08, shake: 2, spring: 100, bloom: .2, climb: .12, rec: 1, pat: 'pull', amp: .007, pitch: 1.06, fbig: 1.2, vent: 1 }),
     dmr: row({ fam: 'DMR', kick: 8, shake: 3, spring: 170, bloom: .6, rec: .8, pitch: .9, layers: [['shot', .62, .35]], fbig: 1.5, vent: 1, linger: 1, trail: 1 }),
-    veil: row({ fam: 'Suppressed scout rifle', kick: 5, shake: 1.4, spring: 150, bloom: .5, rec: .9, pitch: .8, eject: 'bolt', linger: 1, trail: 1, rel: 'bolt' }),
+    veil: row({ fam: 'Suppressed scout rifle', kick: 5, shake: 1.4, spring: 150, bloom: .5, rec: 1.55, pitch: .8, eject: 'bolt', linger: 1, trail: 1, rel: 'bolt' }),
     sniper: row({ fam: 'Bolt rifle', kick: 12, shake: 4.5, spring: 230, bloom: 1.1, rec: .55, pitch: .74, layers: [['shot_shotgun', .8, .4]], fbig: 2, eject: 'bolt', vent: 1, linger: 3, trail: 1, rel: 'bolt' }),
     lmg: row({ fam: 'LMG', kick: 3.4, kickUp: .1, shake: 2.2, spring: 80, bloom: .13, climb: .16, rec: .65, pat: 'weave', amp: .009, pitch: .9, layers: [['shot_smg', .72, .3]], fbig: 1.3, vent: 1, ejV: 1.4, rel: 'belt' }),
     shotgun: row({ fam: 'Pump shotgun', kick: 10, shake: 4.2, spring: 200, bloom: .65, rec: .75, pat: 'jump', amp: .014, layers: [['shot_rifle', .6, .3]], fbig: 1.6, eject: 'pump', linger: 2, rel: 'shells' }),
@@ -52,16 +52,35 @@
   const later = [];   // pump and bolt cycles: the casing leaves when the action is worked, not when the shot breaks
 
   // --- the shot: bloom, heat, lateral pattern, pitch and layers ---
+  function nextRecoil(owner, w) {
+    const H = hOf(w), heat = Math.min(owner.gfHeat || 0, 12);
+    const fresh = G.time - (owner.gfLast ?? -9) > 2.2 / w.rof + .15;
+    const n = fresh ? 0 : (owner.gfN || 0) + 1;
+    let side = 0, jitter = 0;
+    if (n && !owner.focusOn && !owner.execSeq && !owner.shotLight) {
+      if (H.pat === 'weave') side = Math.sin(n * 2.1);
+      if (H.pat === 'pull') side = (owner.gfDir || 1) * (n < 7 ? Math.min(1, n / 4) : Math.cos((n - 7) * .9));
+      if (H.pat === 'jump') jitter = 1;
+    }
+    const scale = H.amp * (H.pat === 'jump' ? 1 + heat : heat) * (w.bloomK || 1) *
+      clamp(owner.shotSpreadScale(w), .3, 1.4);
+    return { n, heat, side, jitter, scale };
+  }
+  function sightAngles(owner, w) {
+    const recoil = nextRecoil(owner, w);
+    const center = recoil.side * recoil.scale;
+    const half = G.shotSpread(owner, w) + recoil.jitter * recoil.scale + (owner.blindFire ? .32 : 0);
+    return { left: center - half, right: center + half };
+  }
   let shotCtx = null;
   { const f0 = G.fire; G.fire = (owner, w, x, y, ang, dmgMul) => {
       const H = hOf(w), me = owner === G.player; let b0 = 0, heat = 0;
       if (me) {
-        b0 = owner.bloom || 0; heat = Math.min(owner.gfHeat || 0, 12);
-        const fresh = G.time - (owner.gfLast == null ? -9 : owner.gfLast) > 2.2 / w.rof + .15, n = owner.gfN = fresh ? 0 : (owner.gfN || 0) + 1;
-        if (fresh) owner.gfDir = Math.random() < .5 ? -1 : 1;
-        let side = 0; const calm = owner.focusOn || owner.execSeq || owner.shotLight;
-        if (!calm) { if (H.pat === 'weave') side = Math.sin(n * 2.1); else if (H.pat === 'pull') side = n < 7 ? owner.gfDir * Math.min(1, n / 4) : owner.gfDir * Math.cos((n - 7) * .9); else if (H.pat === 'jump') side = n ? (Math.random() - .5) * 2 : 0; }
-        owner.gfSide = side; ang += side * H.amp * (H.pat === 'jump' ? 1 + heat : heat) * (w.bloomK || 1) * clamp(owner.spreadMul || 1, .3, 1.4);
+        const recoil = nextRecoil(owner, w);
+        b0 = owner.bloom || 0; heat = recoil.heat; owner.gfN = recoil.n;
+        if (!recoil.n) owner.gfDir = Math.random() < .5 ? -1 : 1;
+        owner.gfSide = recoil.jitter ? rand(-1, 1) : recoil.side;
+        ang += owner.gfSide * recoil.scale;
       }
       shotCtx = { w, H, me };
       f0(owner, w, x, y, ang, dmgMul); shotCtx = null;
@@ -158,7 +177,7 @@
     `;
     document.head.appendChild(style);
   }
-  HP.gunfeel = { TABLE, of: hOf, scores, reloadTime, byShell };
+  HP.gunfeel = { TABLE, of: hOf, scores, reloadTime, byShell, sightAngles };
 
   // ---------------- 2. economy ----------------
   // One yardstick: the contract's base fee. Pockets, drops and prices are all set against it.

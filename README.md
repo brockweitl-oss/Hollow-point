@@ -11,9 +11,15 @@ Prototype build, version 0.x.
 
 Move with one thumb and drag **AIM** with the other. Wraith fires while your aim crosses a visible hostile in range. Center the stick or lift your thumb to stop. For Dead Eye, tap **DEAD EYE**, tap the targets in order, then tap **SHOOT**.
 
+The sight brackets show where the next round can land. The pistol stays accurate on the move, the SMG opens up during a burst, and the Veil Scout settles as you stop. In cover, drag COVER to preview a landing and its firing angles. Release to move or drag back to center to stay.
+
 ## Playing on PC
 
 Move with WASD or the arrow keys while aiming with the mouse. Hold Shift to sprint or Alt to walk quietly. Left-click to fire. Press F to enter Dead Eye, click to mark targets, then press F to execute or Backspace to cancel. E uses the current interaction, V uses melee, and M opens the tactical map. The briefing's controls reference lists the remaining keys.
+
+## Rehearsing Cold Row
+
+Choose **Rehearse server aisle** on the Cold Row briefing or debrief to start beside the racks with the access token. Plant the tap on C-14. **Replay aisle** in Pause returns you to the entrance with fresh guards and ammunition. Practice uses a separate inventory and preserves your campaign checkpoint.
 
 ## Phone measurements
 

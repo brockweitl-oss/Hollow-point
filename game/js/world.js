@@ -123,11 +123,15 @@
     HP.fx.impact(x, y, 0, L.idx, 'wood'); HP.fx.dust(x, y, L.idx, 6);
     HP.audio.play('door', x, y, .9, .68); for (const l of L.lights) l.poly = null; G.bakeLight(L); return true;
   };
+  G.shotSpread = (owner, w) => {
+    const scale = owner === G.player ? owner.shotSpreadScale(w) : (owner.spreadMul || 1);
+    return w.spread * scale * (1 + (owner.bloom || 0));
+  };
   G.fire = (owner, w, x, y, ang, dmgMul) => {
     if (owner && owner.an) owner.an.fireAt = G.time;
-    const n = w.pellets || 1;
+    const n = w.pellets || 1, spread = G.shotSpread(owner, w);
     for (let i = 0; i < n; i++) {
-      const a = ang + (Math.random() - .5) * 2 * w.spread * (owner.spreadMul || 1) * (1 + (owner.bloom || 0));
+      const a = ang + (Math.random() - .5) * 2 * spread;
       G.bullets.push({ x, y, px: x, py: y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, level: owner.level, dmg: w.dmg * (dmgMul || 1), owner, team: owner.team, w, dist: 0, max: w.range * 1.5, crit: owner.forceCrit || Math.random() < (w.crit || 0) + (owner.critBonus || 0), a });
     }
     if (owner === G.player) owner.bloom = Math.min(1.8, (owner.bloom || 0) + (w.kind === 'smg' ? .14 : w.kind === 'rifle' ? (w.rof > 4 ? .2 : .55) : w.kind === 'shotgun' ? .6 : .32) * (w.bloomK || 1));   // recoil builds: the first round goes where you look, the tenth does not
