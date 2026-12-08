@@ -16,7 +16,7 @@ module.exports = async function galaStaff(page) {
 
     // ---- 1. the roster ----
     let S = fresh(); park();
-    const guards = G.enemies.filter(e => e.weapon && e.type !== 'dog' && !e.reinforce);
+    const guards = G.enemies.filter(e => e.weapon && !e.reinforce);
     check(guards.length >= 24 && guards.length <= 32, 'Unexpected guard count ' + guards.length);
     const count = {};
     for (const e of guards) {

@@ -4,7 +4,7 @@
   const G = HP.game, F = HP.fx, U = HP.ui, I = HP.input, T = HP.T, P = HP.profile, $ = id => document.getElementById(id);
   const c = (tx, ty) => ({ x: (tx + .5) * T, y: (ty + .5) * T });
   if (I.mode === 'auto' || !I.mode) I.setMode('hold');
-  if (!P.cleared) P.cleared = {}; if (!P.chal) P.chal = {}; for (const id in (P.best || {})) P.cleared[id] = 1; if (P.gear && P.gear.eyes === 'thermal' && !P.cleared.club) { P.gear.eyes = 'nvg'; HP.calcMods(); }
+  if (!P.cleared) P.cleared = {}; if (!P.chal) P.chal = {}; for (const id in (P.best || {})) P.cleared[id] = 1;
   // ---------------- contracts ----------------
   const MT = HP.missions.tower, MD = HP.missions.docks;
   MT.objectives[0].lock = 1; MT.objectives[0].text = 'Crack the safe: steal the Ledger drive'; MD.objectives[0].lock = 1; MD.objectives[0].text = 'Open the office safe: take the manifest';
@@ -45,10 +45,10 @@
     { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 && !G.stats.checkpointDeath },
   ];
   HP.challenges = m => CH.filter(q => !(m.raid && q.stealth));
-  const REWARD = 500;
+  const REWARD = 100;
   // ---------------- director ----------------
   const spawn = (types, at, to, hostile) => { const squad = at && at === G.mission.reinforce; if (squad) at = G.squadEntry(at) || at; for (const t of types) { const pos = G.arrivalPoint(at, squad ? 8 * HP.T : undefined); if (!pos) break; const e = new HP.Enemy(t, at.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); } };
-  const st0 = G.start; G.start = (m) => { st0(m); G.cp = null; G.tier = Math.max(0, HP.CAMPAIGN.indexOf(m.id)); for (const e of G.enemies) { if (!e.def.boss) e.maxHp = e.hp = Math.round(e.hp * (1 + G.tier * .03)); if (G.tier >= 6 && e.nadeN) e.nadeN = 2; if (G.tier < 3) e.nadeN = 0; } G.enemies.forEach((e, i) => { e.idx = i; }); G.dir = { n0: G.enemies.length, reserve: m.raid ? 0 : (m.reserve == null ? 6 : m.reserve), t: 0, seen: {}, fired: {}, timer: null, unlocked: {}, hack: null, resp: null, kills: 0, killAt: -9, prevAlert: 0, ok: false, cpT: 0 }; };
+  const st0 = G.start; G.start = (m) => { st0(m); G.cp = null; G.tier = m.tier != null ? m.tier : Math.max(0, HP.CAMPAIGN.indexOf(m.id)); G.nadeTier = m.nadeTier != null ? m.nadeTier : G.tier; for (const e of G.enemies) { if (!e.def.boss) e.maxHp = e.hp = Math.round(e.hp * (1 + G.tier * .03)); if (G.nadeTier >= 6 && e.nadeN) e.nadeN = 2; if (G.nadeTier < 3) e.nadeN = 0; } G.enemies.forEach((e, i) => { e.idx = i; }); G.dir = { n0: G.enemies.length, reserve: m.raid ? 0 : (m.reserve == null ? 6 : m.reserve), t: 0, seen: {}, fired: {}, timer: null, unlocked: {}, hack: null, resp: null, kills: 0, killAt: -9, prevAlert: 0, ok: false, cpT: 0 }; };
   function fire(ev) {
     const D = G.dir, p = G.player; if (ev.banner) U.banner(ev.banner[0], ev.banner[1], '#ff9040', 3);
     if (ev.spawn) spawn(ev.spawn, ev.at || G.mission.reinforce, ev.to, ev.hostile);
@@ -135,7 +135,7 @@
       Object.assign(G.alarm,C.alarm);
       for (const q of C.guards) {
         let e = q.idx == null ? null : G.enemies.find(e => e.idx === q.idx);
-        if (!e && q.idx == null) {
+        if (!e && q.idx == null && HP.ENEMY[q.type]) {   // a type cut from the game since the save is left out
           e = new HP.Enemy(q.type,q.level,q.x,q.y,null,{reinforce:1}); G.enemies.push(e); HP.anim.preload(e.spr);
         }
         if (!e) continue;
@@ -152,6 +152,7 @@
     for (const q of cp.contacts?.bodies || []) {
       let b = q.idx == null ? null : G.bodies.find(b => b.e?.idx === q.idx);
       if (!b) {
+        if (!originalPosts.get(q.idx) && !HP.ENEMY[q.type]) continue;
         const e = originalPosts.get(q.idx) || new HP.Enemy(q.type,q.level,q.x,q.y,null,{});
         e.x=q.x; e.y=q.y; e.level=q.level;
         if (q.idx != null) e.idx = q.idx;
@@ -208,7 +209,7 @@
     const d = this.fleeTo, F = HP.fx; this.flash = false; this.fleeT = (this.fleeT || 0) + dt;
     if (this.fleeT < 5) { this.vx *= .7; this.vy *= .7; this.look(this.aim + Math.sin(this.fleeT * 6) * .08, 4, dt); if (!this.fleeSaid) { this.fleeSaid = 1; F.text(this.x, this.y - 44, 'Get the car! Now!', '#ffd060', this.level, true); } return; }
     // his two closest men go with him: he is never alone on the way to the car
-    if (!this.fleeEsc) this.fleeEsc = G.enemies.filter(e => e !== this && !e.dead && e.level === this.level && e.weapon && e.type !== 'dog' && !e.def.hold && HP.dist(e.x, e.y, this.x, this.y) < 460).sort((a, b) => HP.dist(a.x, a.y, this.x, this.y) - HP.dist(b.x, b.y, this.x, this.y)).slice(0, 2);
+    if (!this.fleeEsc) this.fleeEsc = G.enemies.filter(e => e !== this && !e.dead && e.level === this.level && e.weapon && !e.def.hold && HP.dist(e.x, e.y, this.x, this.y) < 460).sort((a, b) => HP.dist(a.x, a.y, this.x, this.y) - HP.dist(b.x, b.y, this.x, this.y)).slice(0, 2);
     this.fleeEt = (this.fleeEt || 0) - dt; if (this.fleeEt <= 0) { this.fleeEt = 1.4; this.fleeEsc.forEach((e, i) => { if (e.dead || e.state === 'combat' || e.stag > 0) return; const a = this.aim + (i ? 2.4 : -2.4); e.state = 'investigate'; e.st = 0; e.alertPos = { x: this.x + Math.cos(a) * 46, y: this.y + Math.sin(a) * 46, level: this.level }; e.dest = e.alertPos; e.hostileT = 20; e.sus = Math.max(e.sus, .7); e.flash = true; }); }
     if (this.goTo(d, this.def.run * .74, dt, L) || HP.dist(this.x, this.y, d.x, d.y) < 46) {
       this.vx *= .5; this.vy *= .5; const was = this.carT || 0; this.carT = was + dt; const left = Math.ceil(12 - this.carT);
@@ -218,7 +219,7 @@
     }
   };
   // a man with holes in him moves like it: he limps, he leaves a trail, and his aim goes
-  { const EP = HP.Enemy.prototype, gt0 = EP.goTo; EP.wounded = function () { return !this.def.boss && this.type !== 'dog' && this.hp < this.maxHp * .4; };
+  { const EP = HP.Enemy.prototype, gt0 = EP.goTo; EP.wounded = function () { return !this.def.boss && this.hp < this.maxHp * .4; };
     EP.goTo = function (d, sp, dt, L) { return gt0.call(this, d, this.wounded() ? sp * .6 : sp, dt, L); };
     const up0 = EP.update; EP.update = function (dt) { up0.call(this, dt); if (this.dead || !this.wounded()) return; this.bleedT = (this.bleedT || 0) - dt; if (this.bleedT <= 0 && Math.hypot(this.vx, this.vy) > 20) { this.bleedT = .22; const x = this.x + HP.rand(-5, 5), y = this.y + HP.rand(-5, 5); HP.decal(this.level, d => { d.fillStyle = 'rgba(74,4,10,.55)'; d.beginPath(); d.ellipse(x, y, HP.rand(1.2, 3.2), HP.rand(1, 2.2), HP.rand(0, 3), 0, 7); d.fill(); }); } if (this.spreadMul) this.spreadMul *= 1.5; };
     // a blinded man with a gun in his hand keeps pulling the trigger at where he thinks you were. deaf, too
@@ -235,7 +236,7 @@
     return `<div class="sf-card${P.mission === id || (!P.mission && i === 0) ? ' on' : open ? ' can' : ' lock'}" data-sf="op:${id}"><b>${i + 1} · ${m.name}</b><em>${m.type}${P.cleared[id] ? ' · cleared' : open ? '' : ' · locked'}</em>${open ? m.brief.split('. ')[0] + '.' : 'Clear the contract before it.'}<br><span style="color:#ffcf70">Challenges ${got}/${ch.length}</span>${b ? ` · <span style="color:#7fd0a0">${b.rating} ${fmt(b.time)}</span>` : ''}</div>`; }).join('') + '</div><p style="max-width:none;font-size:11px;color:#7c8794">Each challenge pays ' + REWARD + ' gold the first time. Contracts unlock in order.</p>'; };
   // a checkpoint reload never leaves an armed, standing guard within five tiles and in sight of the player
   const clearRetry = () => { const p = G.player, L = G.levels[p.level], T = HP.T;
-    for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.vip || e.tag || e.gdSurr || e.grabbed || e.def.boss || !e.weapon && e.type !== 'dog') continue; if (HP.dist(e.x, e.y, p.x, p.y) >= 5 * T || !L.los(e.x, e.y, p.x, p.y)) continue;
+    for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.vip || e.tag || e.gdSurr || e.grabbed || e.def.boss || !e.weapon) continue; if (HP.dist(e.x, e.y, p.x, p.y) >= 5 * T || !L.los(e.x, e.y, p.x, p.y)) continue;
       const at = e.home && HP.dist(e.home.x, e.home.y, p.x, p.y) >= 5 * T ? e.home : e, pos = G.arrivalPoint({ x: at.x, y: at.y, level: e.level }, 6 * T); if (pos) { e.x = pos.x; e.y = pos.y; e.path = null; } } };
   const go1 = HP.go; HP.go = (w) => {
     if (w === 'checkpoint') { const cp = G.cp; if (cp && G.player && G.mission && G.mission.id === HP.profile.mission && (G.player.lsN || G.player.dead)) cp.stats.checkpointDeath = true;

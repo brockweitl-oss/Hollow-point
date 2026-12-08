@@ -429,7 +429,7 @@
     for (const e of G.enemies) {
       if (e.dead || e.level !== p.level || e.stag > 0 || e.blind > 0 || e.shownA < .05 || !onS(e.x, e.y, 700)) continue;
       const cmb = e.state === 'combat', visK = cmb ? Math.max(.55, p.vis) : p.vis, boost = G.alert >= 2 ? 1.12 : 1;
-      const range = e.def.vision * HP.lerp(.2, 1, visK) * boost, fov = Math.min(3.1, e.def.fov * (cmb ? 1.5 : 1)); const pts = visPoly(L, e.x, e.y, e.aim, fov, range, 22);
+      const range = HP.coneRange ? HP.coneRange(e, p, visK, boost) : e.def.vision * HP.lerp(.2, 1, visK) * boost, fov = Math.min(3.1, e.def.fov * (cmb ? 1.5 : 1)); const pts = visPoly(L, e.x, e.y, e.aim, fov, range, 22);
       const col = cmb ? '255,84,66' : e.state === 'suspicious' || e.state === 'investigate' ? '255,205,90' : e.state === 'search' || e.state === 'fixpower' ? '255,130,70' : '205,225,255'; const al = (cmb ? .028 : .1 + e.sus * .16) * e.shownA;
       const g = c.createRadialGradient(e.x, e.y, 10, e.x, e.y, range); g.addColorStop(0, `rgba(${col},${al * 1.9})`); g.addColorStop(.5, `rgba(${col},${al * 1.1})`); g.addColorStop(1, `rgba(${col},${al * .3})`); c.fillStyle = g; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fill();
       c.strokeStyle = `rgba(${col},${al * 1.7})`; c.lineWidth = 1.2; c.stroke();

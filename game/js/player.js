@@ -394,7 +394,7 @@
     }
     s_roll(dt, rdt, L) {
       // tap rolls. keep the button down and the roll opens into a dive: longer, slower, time crawls, the gun stays up
-      if (I.held.roll && this.st >= .17 && this.st < .3) { this.state = 'dive'; this.st = 0; this.stance = 'stand'; this.diveSlow = this.focus >= 12; if (this.diveSlow) this.focus -= 12;
+      if (I.held.roll && this.st >= .17 && this.st < .3 && (!HP.pace || HP.pace.can('dive'))) { this.state = 'dive'; this.st = 0; this.stance = 'stand'; this.diveSlow = this.focus >= 12; if (this.diveSlow) this.focus -= 12;
         const travel = .62 * (440 + 250) / 2 * (this.diveSlow ? 1.5 : 1);
         const dx = Math.cos(this.rollDir) * travel, dy = Math.sin(this.rollDir) * travel;
         const fraction = pairPath(L, this, this.x, this.y, this.x + dx, this.y + dy);
@@ -651,7 +651,7 @@
       let best = Infinity, chosen = null;
       for (const b of G.bodies) {
         const e = b.e;
-        if (!e || e.level !== this.level || e.type === 'dog') continue;
+        if (!e || e.level !== this.level) continue;
         const searchable = e.loot && !e.looted;
         if (kind === 'loot' ? !searchable : searchable && this.stance !== 'crouch') continue;
         const previous = this.ctx?.kind === kind ? this.ctx.e : null;
@@ -691,7 +691,7 @@
         }
         if (!c && this.stance !== 'crouch') c = this.bodyAction('loot', 50);
         if (this.hostage) c = { label: this.hostage.talked ? 'RELEASE' : 'INTERROGATE', kind: 'hostage' };
-        else if (!c && this.grabE && !this.grabE.gdSurr && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
+        else if (!c && this.grabE && (!HP.pace || HP.pace.can('grab')) && !this.grabE.gdSurr && !this.grabE.dead && !this.grabE.grabbed && G.time - this.grabAt < .12 && this.state === 'normal') c = { label: 'GRAB', kind: 'seize', e: this.grabE };
         else if (this.drag) c = { label: HP.dropLabel ? HP.dropLabel(this) : 'DROP', kind: 'drop' };
         if (!c && !this.drag) for (const e of G.enemies) {
           if (e.gdSurr && !e.dead && !e.talked && e.level === this.level && HP.dist(this.x, this.y, e.x, e.y) < 56 && L.los(this.x, this.y, e.x, e.y)) {
@@ -711,11 +711,11 @@
       this.ctx = c; this.lowCtx = low;
       // melee target: nearest man in reach, roughly in front
       let be = null, bs = 1e9, bdist = 0; this.meleeCtx = null;
-      if (this.state === 'normal') for (const e of G.enemies) { if (e.type === 'dog' || e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22 - (this.victim === e ? 5 : 0); if (sc < bs) { bs = sc; be = e; bdist = d; } }
+      if (this.state === 'normal') for (const e of G.enemies) { if (e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22 - (this.victim === e ? 5 : 0); if (sc < bs) { bs = sc; be = e; bdist = d; } }
       if (be) {
         const calm = be.state === 'idle' || be.state === 'patrol' || be.state === 'return'; const behind = Math.cos(HP.angDiff(be.ang, Math.atan2(be.y - this.y, be.x - this.x))) > (calm ? -.05 : .35);
         if (behind && bdist < 60 && be.def.takedown !== false && be.stag <= 0) { this.meleeCtx = { kind: 'takedown', e: be, label: 'TAKEDOWN' }; this.grabE = be; this.grabAt = G.time; }
-        else if (this.finCd <= 0 && (be.stag > 0 || be.blind > 0 || be.hp < be.maxHp * (be.def.finishAt || .45)) && !(be.def.frontArmor && be.hp > be.maxHp * Math.min(.4, be.def.finishAt || .4))) this.meleeCtx = { kind: 'finish', e: be, label: 'FINISH' };
+        else if (this.finCd <= 0 && (!HP.pace || HP.pace.can('fin')) && (be.stag > 0 || be.blind > 0 || be.hp < be.maxHp * (be.def.finishAt || .45)) && !(be.def.frontArmor && be.hp > be.maxHp * Math.min(.4, be.def.finishAt || .4))) this.meleeCtx = { kind: 'finish', e: be, label: 'FINISH' };
         else this.meleeCtx = { kind: 'strike', e: be, label: 'STRIKE' };
         this.ctxEnemy = be;
       }

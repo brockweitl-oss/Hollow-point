@@ -137,9 +137,9 @@
   // One yardstick: the contract's base fee. Pockets, drops and prices are all set against it.
   const tier = () => clamp(G.tier || 0, 0, 12);
   const E = HP.ECON = {
-    feeBase: t => 1000 + 125 * clamp(t || 0, 0, 12),
+    feeBase: t => 400 + 60 * clamp(t || 0, 0, 12),
     // base, +40% never spotted, +20% no alarm and no firefight, bonus target on top
-    fee: (S, t) => { const b = E.feeBase(t); let g = b; if (S.spotted === 0) g += b * .4; if (S.alarms === 0 && !S.fought) g += b * .2; if (S.vipKilled) g += 150 + 25 * clamp(t || 0, 0, 12); return Math.round(g / 10) * 10; },
+    fee: (S, t) => { const b = E.feeBase(t); let g = b; if (S.spotted === 0) g += b * .4; if (S.alarms === 0 && !S.fought) g += b * .2; if (S.vipKilled) g += 60 + 10 * clamp(t || 0, 0, 12); return Math.round(g / 10) * 10; },
     pocketCap: (t, cls) => Math.round(E.feeBase(t) * (cls === 2 ? .5 : cls ? .25 : .1)),   // the most one item in a guard's pocket may be worth
     rarCap: t => t <= 1 ? 1 : t <= 3 ? 2 : t <= 6 ? 3 : 4,                    // the best tier a rank-and-file guard's gun may drop at
   };

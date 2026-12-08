@@ -341,7 +341,7 @@
     const wl = (w, lab) => `<dt>${lab}</dt><dd${w ? ` style="color:${HP.RARITY[Math.min(w.rar | 0, HP.RARITY.length - 1)].c}"` : ''}>${w ? esc(w.name) + (w.tcol ? `<i style="background:rgb(${w.tcol})"></i>` : '') : '<span style="color:#5d6773">empty</span>'}</dd>`;
     const kit = g.kit.map(id => (HP.GEAR.kit[id] || {}).name).filter(Boolean);
     $('pz-hid').innerHTML = `<div class="pz-k">THE WRAITH</div><div class="pz-cls"><b style="color:${c.col}">${c.name.toUpperCase()}</b><span>LEVEL ${p.level}</span></div>
-      <div class="pz-xp"><i style="width:${Math.min(100, p.xp / need * 100)}%"></i></div><div class="pz-st"><span>${p.xp} / ${need} XP</span><span>${pts ? `<u>${pts} PT${pts === 1 ? '' : 'S'}</u> Â· ` : ''}<b>${p.gold}</b> GOLD</span></div>
+      <div class="pz-xp"><i style="width:${Math.min(100, p.xp / need * 100)}%"></i></div><div class="pz-st"><span>${p.xp} / ${need} XP</span><span>${pts ? `<u>${pts} PT${pts === 1 ? '' : 'S'}</u> · ` : ''}<b>${p.gold}</b> GOLD</span></div>
       <dl class="pz-load">${wl(ws[0], 'SLOT 1')}${wl(ws[1], 'SLOT 2')}<dt>ARMOR</dt><dd>${esc((HP.GEAR.armor[g.armor] || {}).name || '')}</dd><dt>KIT</dt><dd>${kit.length ? esc(kit.join(', ')) : '<span style="color:#5d6773">none</span>'}</dd><dt>SUIT</dt><dd>${esc(suit.name)}<i style="background:${suit.sw}"></i></dd></dl>`;
     heroSig = sigOf(); heroUp = ws[0] && ws[0].up || 'pistol';
   }
@@ -366,7 +366,7 @@
     g = c.createRadialGradient(cx, cy, R * .5, cx, cy, Math.max(w, h) * .75); g.addColorStop(0, 'rgba(4,6,9,0)'); g.addColorStop(1, 'rgba(4,6,9,.86)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     // it is a ceiling camera's picture: scan lines, a label, a clock
     c.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 0; y < h; y += 3) c.fillRect(0, y, w, 1);
-    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 Â· SAFEHOUSE', 9, 8);
+    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 · SAFEHOUSE', 9, 8);
     { const d = new Date(), z = n => String(n).padStart(2, '0'); c.textAlign = 'right'; c.fillText(z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()), w - 9, 8); }
     if (still() || (heroT % 1.6) < 1.1) { c.fillStyle = 'rgba(255,74,74,.85)'; c.beginPath(); c.arc(w - 13, h - 12, 3, 0, 6.2832); c.fill(); }
     HP.heroPanel.frames++; HP.heroPanel.drawn = !!ok; HP.heroPanel.suit = cos().suit; HP.heroPanel.up = heroUp;
@@ -405,7 +405,7 @@
   function previewCard(s, i) {
     const w = dress(HP.buildWeapon(s)), r = HP.RARITY[Math.min(s.rar | 0, HP.RARITY.length - 1)], slot = HP.profile.equip.indexOf(i), u = s.uniq && HP.UNIQUES && HP.UNIQUES[s.uniq], k = HP.SKINS[w.skin];
     const chip = (n, v) => `<span><i>${n}</i>${v}</span>`;
-    const d = el('div', { class: 'pz-wp', style: '--rc:' + (u ? '#ff6a4a' : r.c) }, `<canvas class="pz-gun"></canvas><div class="pz-wn"><b style="color:${u ? '#ff6a4a' : r.c}">${esc(w.name)}</b><em>${u ? 'Legendary' : r.n}${w.affix ? ' Â· ' + esc(w.affix) : ''}${slot >= 0 ? ' Â· slot ' + (slot + 1) : ''}${k ? ` Â· ${k.name} <i class="pz-skin" style="background:rgb(${k.col})"></i>` : ''}</em></div>
+    const d = el('div', { class: 'pz-wp', style: '--rc:' + (u ? '#ff6a4a' : r.c) }, `<canvas class="pz-gun"></canvas><div class="pz-wn"><b style="color:${u ? '#ff6a4a' : r.c}">${esc(w.name)}</b><em>${u ? 'Legendary' : r.n}${w.affix ? ' · ' + esc(w.affix) : ''}${slot >= 0 ? ' · slot ' + (slot + 1) : ''}${k ? ` · ${k.name} <i class="pz-skin" style="background:rgb(${k.col})"></i>` : ''}</em></div>
       <div class="pz-chips">${chip('DMG', w.dmg + (w.pellets ? 'Ã—' + w.pellets : ''))}${chip('ROF', w.rof.toFixed(1))}${chip('MAG', w.mag)}${chip('RANGE', Math.round(w.range))}${chip('RELOAD', w.reload.toFixed(1) + 's')}${chip('SOUND', w.suppressed ? 'QUIET' : 'LOUD')}</div>`);
     d.pzDraw = () => drawGun(qs('canvas', d), w, s); return d;
   }

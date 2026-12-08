@@ -117,7 +117,7 @@
   // =====================================================================================================================
   //  the player: ACT steps, and the truss
   // =====================================================================================================================
-  const vicOk = e => e && !e.dead && !e.grabbed && e.def && e.def.takedown !== false && e.type !== 'dog' && !e.held;
+  const vicOk = e => e && !e.dead && !e.grabbed && e.def && e.def.takedown !== false && !e.held;
   const torchOn = (e, p, d) => e.flash && d < HP.TORCH_R && Math.abs(HP.angDiff(e.aim, Math.atan2(p.y - e.y, p.x - e.x))) < HP.TORCH_A * .6;
   const hallDark = () => { const L = G.levels[1]; return !!L && (!(G.power && G.power.on) || !L.lights.some(l => l.on && !l.broken && !l.emergency && dist(l.x, l.y, 30 * T, 21.5 * T) < 11 * T)); };
   function toPerch(p) { p.state = 'perch'; p.st = 0; p.vx = p.vy = 0; p.z = 0; p.mvm = { h: 34, dk: null }; p.mvH = 34; p.stance = 'crouch'; p.vaulting = true; p.firing = false; p.sprinting = false; }

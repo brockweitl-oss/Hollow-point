@@ -24,7 +24,6 @@ jobs={
   "1) standing aiming the carbine forward; 2) walking, carbine at low ready; 3) crouched aiming; 4) dead lying on his back.",["art/jobs/c_enemies/out.png"]),
 's_en_heavy':("Wide 3:2. "+SPR+" Four poses of the SAME heavy armored shotgunner (bulky dark plate armor, black visor helmet, red armband, pump shotgun) from the reference (middle figure): "
   "1) standing aiming shotgun forward; 2) walking heavily; 3) crouched aiming; 4) dead lying on his back.",["art/jobs/c_enemies/out.png"]),
-'s_en_dog':("Wide 3:2. "+SPR+" Four poses of the SAME black-and-tan Doberman attack dog with red collar from the reference: 1) standing alert; 2) running, legs stretched; 3) lunging attack, jaws open; 4) dead lying on its side.",["art/jobs/c_enemies/out.png"]),
 's_en_shield':("Wide 3:2. "+SPR+" Four poses of the SAME riot-shield operator (helmet with clear visor, black tactical gear, red armband, big dark ballistic shield held in front, pistol) from the reference (rightmost figure). From above the shield is a thick dark curved slab in front of him: "
   "1) standing with shield forward and pistol beside it; 2) walking with shield; 3) crouched behind shield; 4) dead lying on his back, shield dropped beside him.",["art/jobs/c_enemies/out.png"]),
 't_floor_wood':("Square. "+TEX+" Dark smoked-oak wide-plank floor of a luxury penthouse, subtle wet reflections.",[]),

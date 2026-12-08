@@ -82,8 +82,8 @@ async function tr8(c) {
       prev = s.tier;
       retries = 0;
     }
-    if (++retries > (s.tier === 12 ? 12 : 6)) throw Error('Counter stalled in arena ' + s.tier);
-    const e = s.targets.find((e) => e.type !== 'dog');
+    if (++retries > (s.tier === 10 ? 12 : 6)) throw Error('Counter stalled in arena ' + s.tier);
+    const e = s.targets[0];
     const approach = async () => {
       if (e) await c.walk(Math.floor(e.at[0]) - 1, Math.floor(e.at[1]) + 1, 'run', 4500);
     };
@@ -96,7 +96,7 @@ async function tr8(c) {
       await c.wait(350);
       await c.walk(8, 7, 'run');
       await c.walk(19, 10, 'run');
-    } else if (s.tier === 2 || s.tier === 3 || s.tier === 12) {
+    } else if (s.tier === 2 || s.tier === 3 || s.tier === 10) {
       await approach();
       await c.flashAt();
       await c.tag();
@@ -114,8 +114,6 @@ async function tr8(c) {
       await c.press('cover');
       await c.wait(300);
       if ((await c.state()).cover) await c.press('cover');
-      await c.walk(19, 10, 'sneak');
-    } else if (s.tier === 11 && retries < 3) {
       await c.walk(19, 10, 'sneak');
     } else {
       await approach();

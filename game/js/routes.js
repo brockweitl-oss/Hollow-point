@@ -7,10 +7,10 @@
   const G = HP.game, F = HP.fx, U = HP.ui, I = HP.input, EP = HP.Enemy.prototype, dist = HP.dist;
   const ORDER = ['ghost', 'ko', 'hunter', 'loud'];
   const DEF = {
-    ghost: { name: 'GHOST', col: '#7fd0a0', pay: 600, rule: 'stay unseen, or clear every witness and conceal exposed bodies to recover Ghost' },
-    ko: { name: 'KNOCKOUT', col: '#8fd0ff', pay: 480, rule: 'hands only: takedowns and fists knock out, bullets and finishers kill' },
-    hunter: { name: 'HUNTER', col: '#ffd060', pay: 380, rule: 'guards die quietly, one at a time, no alarm' },
-    loud: { name: 'RAMPAGE', col: '#ff6a5a', pay: 300, rule: 'alarm up or open firefight: finish it standing' },
+    ghost: { name: 'GHOST', col: '#7fd0a0', pay: 240, rule: 'stay unseen, or clear every witness and conceal exposed bodies to recover Ghost' },
+    ko: { name: 'KNOCKOUT', col: '#8fd0ff', pay: 190, rule: 'hands only: takedowns and fists knock out, bullets and finishers kill' },
+    hunter: { name: 'HUNTER', col: '#ffd060', pay: 150, rule: 'guards die quietly, one at a time, no alarm' },
+    loud: { name: 'RAMPAGE', col: '#ff6a5a', pay: 120, rule: 'alarm up or open firefight: finish it standing' },
   };
   const active = m => !!m && m.id !== 'prologue' && !m.training;
   const keysFor = m => !active(m) ? [] : m.raid ? ['loud'] : ORDER.slice();
@@ -81,7 +81,7 @@
     if (m.reinforce && !m.raid) o.push({ k: 'KILL SQUAD ENTRY', t: 'take COVER facing it', at: m.reinforce, done: () => false, min: 3 });
     return o;
   }
-  const guardsOf = () => G.enemies.filter(e => !e.reinforce && e.type !== 'dog' && !e.vip && !e.tag && !e.def.boss && e.weapon);
+  const guardsOf = () => G.enemies.filter(e => !e.reinforce && !e.vip && !e.tag && !e.def.boss && e.weapon);
 
   const st0 = G.start; G.start = m => {
     st0(m); const on = active(m);
@@ -93,7 +93,7 @@
     if (!was && this.dead && R && R.on) {
       if (pending) HP.witnessEvent('interrupt', this.name + ' went down before the radio report', this, this);
       HP.witnessEvent('down', this.name + (td ? ' was knocked unconscious' : ' died'), this, this);
-      const target = this.tag || this.vip || this.def.boss; if (!td && o && (o.weaponKind || o.shot)) R.shot = (R.shot || 0) + 1; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target && this.type !== 'dog') R.lethal++; }
+      const target = this.tag || this.vip || this.def.boss; if (!td && o && (o.weaponKind || o.shot)) R.shot = (R.shot || 0) + 1; if (td) { if (!target) R.ko++; this.gko = true; if (!target) F.text(this.x, this.y - 30, 'KNOCKED OUT', '#8fd0ff', this.level); } else if (!target) R.lethal++; }
     return r;
   };
   const want = R => { const S = G.stats; if (G.alarm.on || R.fight > 3) return [3, G.alarm.on ? 'the alarm is up' : 'open firefight']; if (S.alarms > (R.alarm0 || 0)) return [2, 'the alarm was raised']; if (R.lethal > (R.le0 || 0)) return [2, 'a guard is dead']; if (R.ko > (R.ko0 || 0)) return [1, 'a guard was touched']; if (S.spotted > (R.sp0 || 0)) return [1, 'you were seen']; return [0, '']; };
@@ -203,7 +203,7 @@
     const facts = document.createElement('div'), S = G.stats;
     const count = (n,label) => (n || 0) + ' ' + label + (n === 1 ? '' : 's');
     // counted from the men themselves, so the line always agrees with what is lying on the floor
-    const men = G.enemies.filter(e => e.type !== 'dog' && !e.reinforce), isT = e => e.tag || e.vip || e.def.boss, gd = men.filter(e => !isT(e)), dn = gd.filter(e => e.dead), koN = dn.filter(e => e.gko).length, tk = men.filter(e => isT(e) && e.dead).length, extra = G.enemies.filter(e => e.reinforce && e.dead && e.type !== 'dog').length;
+    const men = G.enemies.filter(e => !e.reinforce), isT = e => e.tag || e.vip || e.def.boss, gd = men.filter(e => !isT(e)), dn = gd.filter(e => e.dead), koN = dn.filter(e => e.gko).length, tk = men.filter(e => isT(e) && e.dead).length, extra = G.enemies.filter(e => e.reinforce && e.dead).length;
     facts.textContent = [count(S.shots,'shot'),count(S.spotted,'sighting'),count(S.alarms,'alarm'),dn.length + ' of ' + gd.length + ' guards down',count(koN,'guard knockout'),count(dn.length - koN,'guard death')].concat(tk ? [count(tk,'target') + ' killed'] : [], extra ? [count(extra,'reinforcement') + ' down'] : []).join(' · ');
     el.append(grade,reason,facts); addIntel(el,R,true);
     return r;
@@ -280,12 +280,12 @@
     const nl = m.levels.length, names = m.levelNames || [], cnt = k => (m[k] || []).length, g = (m.enemies || []).filter(e => !(e[5] && (e[5].tag || e[5].vip || e[5].boss))).length;
     let h = '<div class="rt-h">INTEL</div>' + portraits(m); if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button aria-pressed="${i === intelLv}" data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
     h += '<canvas id="rt-map" aria-label="Floor plan and contract intel"></canvas><div class="rt-key"><canvas data-map-symbol="player"></canvas>insertion <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <canvas data-map-symbol="up"></canvas>stairs up <canvas data-map-symbol="down"></canvas>stairs down' + ((m.links || []).some(link => link.passage) ? ' <canvas data-map-symbol="passage"></canvas>passage' : '') + (m.secroom ? ' <i style="background:#0d1a24;border:2px solid #8fd0ff"></i>security room' : '') + ' <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
-    h += '<div class="rt-rule">' + g + ' guards on site, ' + cnt('cameras') + ' cameras, ' + cnt('lasers') + ' tripwires, ' + cnt('alarms') + ' alarm panels (all must be cut to silence the alarm), ' + (m.generator ? 'breaker with a backup generator' : 'breaker, no backup') + (m.reinforce ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
+    h += '<div class="rt-rule">' + g + ' guards on site, ' + cnt('cameras') + ' cameras, ' + cnt('lasers') + ' tripwires, ' + cnt('alarms') + ' alarm panels (all must be cut to silence the alarm), ' + (m.generator ? 'breaker with a backup generator' : 'breaker, no backup') + (m.reinforce && m.reserve !== 0 ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
     return h;
   }
   function paint() {
     const box = document.getElementById('br-obj'), m = HP.mission && HP.mission(); if (!box || !m) return; if (intelLv >= m.levels.length || paint.m !== m.id) intelLv = m.start ? m.start.level : 0; paint.m = m.id; const old = document.getElementById('br-plan'); if (old) old.remove();
-    const ks = keysFor(m); if (!ks.length) return; const done = ((HP.profile.routes || {})[m.id]) || {}, f = fails(m), mul = 1 + Math.max(0, HP.CAMPAIGN.indexOf(m.id)) * .15;
+    const ks = keysFor(m); if (!ks.length) return; const done = ((HP.profile.routes || {})[m.id]) || {}, f = fails(m), mul = 1 + (m.tier != null ? m.tier : Math.max(0, HP.CAMPAIGN.indexOf(m.id))) * .15;
     let h = intelHTML(m) + '<div class="rt-h">APPROACH</div><div class="rt-lad">' + ks.map(k => `<span style="color:${DEF[k].col}">${done[k] ? '✓ ' : ''}${DEF[k].name} +${Math.round(DEF[k].pay * mul)}</span>`).join('<i>›</i>') + '</div>';
     h += '<div class="rt-rule">' + (m.raid ? 'A siege: there is no quiet way.' : 'You go in a GHOST. What you do moves you right: touch a guard (fists and takedowns only knock out), kill a guard (bullets, finishers), raise the alarm. A completed report tells its recipients. Silence every guard who knows, conceal exposed bodies and let the search settle to recover GHOST. You are paid for where you finish.') + '</div>' + (HP.gtypeBrief ? HP.gtypeBrief(m) : '') + '<div class="rt-h">OPTIONS</div>';
     for (const [name, opts] of problems(m)) h += '<p class="rt-p"><b>' + name + '</b>' + opts.join('<em>or</em>') + '</p>';

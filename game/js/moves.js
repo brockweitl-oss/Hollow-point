@@ -46,7 +46,7 @@
   const gap = (p, tx, ty) => Math.hypot(p.x - clamp(p.x, tx * T, tx * T + T), p.y - clamp(p.y, ty * T, ty * T + T));
   const axis = a => { const cx = Math.cos(a), sy = Math.sin(a); return Math.abs(cx) > Math.abs(sy) ? [Math.sign(cx) || 1, 0] : [0, Math.sign(sy) || 1]; };
   const calmNow = p => G.alert === 0 && !G.enemies.some(e => !e.dead && e.seen && e.level === p.level);
-  const victimOk = e => e && !e.dead && !e.grabbed && e.def.takedown !== false && e.type !== 'dog' && !e.held;
+  const victimOk = e => e && !e.dead && !e.grabbed && e.def.takedown !== false && !e.held;
 
   // ---------------- ACT prompts in the open (lowest priority: only an empty slot, or a plain vault when crouched) ----------------
   function prompts(p) {
@@ -411,7 +411,6 @@
       below(c, () => { const sx = Math.max(0, (tx0 - R0 - 1) * T), sy = Math.max(0, (ty0 - R0 - 1) * T), sw = Math.min(Lb.pw, (tx0 + R0 + 2) * T) - sx, sh = Math.min(Lb.ph, (ty0 + R0 + 2) * T) - sy; if (sw <= 0 || sh <= 0) return; c.globalAlpha = K;
         c.drawImage(Lb.floorC, sx, sy, sw, sh, sx, sy, sw, sh); if (G.decals[l.level]) c.drawImage(G.decals[l.level].c, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(Lb.lowC, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(Lb.wallC, sx, sy, sw, sh, sx, sy, sw, sh);
         for (const e of scoutList(l.level, l)) { const ch = e.spr, D = HP.animData.chars[ch] || {}, o = { alpha: K, sc: e.def.big || 1 }, speed = e.an.travelSpeed || 0, gait = e.an.gait || 0;
-          if (e.type === 'dog') { const mv = speed > 30; A.draw(c, ch, mv ? 'f_run' : 'f_stand', mv ? fl(gait * 6) : 0, e.ang, e.x, e.y, o); continue; }
           const mv = speed > 18, legs = mv ? A.legs(e.ang, e.an.travelAngle, gait, 8) : { f: 0, ang: e.ang };
           const lk = mv && speed > 125 && D.l_run ? 'l_run' : mv && D.l_walk ? 'l_walk' : 'l_stand', uk = D.u_low ? 'u_low' : D.u_aim ? 'u_aim' : null; A.draw(c, ch, lk, legs.f, legs.ang, e.x, e.y, { alpha: K, sc: o.sc, shadow: [4, 6, .35 * K] }); if (uk) A.draw(c, ch, uk, 0, e.ang, e.x, e.y, o); } });
       c.restore();

@@ -5,7 +5,7 @@
   const G = HP.game, F = HP.fx, U = HP.ui, T = 48, EP = HP.Enemy.prototype, rand = HP.rand, dist = HP.dist, pick = HP.pick;
   let D = null;
   const calm = e => e.state === 'idle' || e.state === 'patrol' || e.state === 'return';
-  const reg = e => !e.dead && e.weapon && e.type !== 'dog' && !e.def.boss && !e.def.hold && !e.vip && !e.gdSurr;
+  const reg = e => !e.dead && e.weapon && !e.def.boss && !e.def.hold && !e.vip && !e.gdSurr;
   const say = (e, s, col, big) => F.text(e.x, e.y - 40, s, col || '#c9d2dc', e.level, big);
   const later = (t, f) => D.later.push({ t, f });
   const nearest = (pos, level, ok, max) => { let b = null, bd = max || 1e9; for (const e of G.enemies) { if (!reg(e) || e.level !== level || !ok(e)) continue; const d = dist(e.x, e.y, pos.x, pos.y); if (d < bd) { bd = d; b = e; } } return b; };
@@ -40,7 +40,7 @@
     e.contact = { source:witnessName(source), channel, time:G.time, x:at.x, y:at.y, level:at.level, outfit };
   };
   HP.tellWitnesses = (source, listeners, channel, at) => {
-    const reached = listeners.filter(o => !o.dead && !o.gdSurr && o.weapon && o.type !== 'dog');
+    const reached = listeners.filter(o => !o.dead && !o.gdSurr && o.weapon);
     const contact = source.contact || at;
     for (const o of reached) HP.contactMemory(o,channel,source,contact,contact.outfit);
     const who = witnessName(source);
@@ -190,7 +190,7 @@
     // 1. radio check-ins: a post that goes quiet is called, then visited
     if (G.alert < 3) {
       D.chkCd = (D.chkCd || 0) - tk;
-      for (const b of G.bodies) { if (b.gd || !b.e) continue; b.gd = 1; b.missed = true; const e = b.e; if (b.found || e.reinforce || e.type === 'dog' || !e.def.radio || e.gdSurr) continue; D.q.push({ b, t: rand(32, 46), s: 0, n: G.enemies.indexOf(e) + 1 }); }
+      for (const b of G.bodies) { if (b.gd || !b.e) continue; b.gd = 1; b.missed = true; const e = b.e; if (b.found || e.reinforce || !e.def.radio || e.gdSurr) continue; D.q.push({ b, t: rand(32, 46), s: 0, n: G.enemies.indexOf(e) + 1 }); }
       const c = D.q[0];
       if (c) {
         const b = c.b, h = (b.e || b.e0 || b).home || b; c.t -= tk;
@@ -223,7 +223,7 @@
       if (h) { h.gdT = G.time; e.gdLock = h; e.dest = { x: h.ex, y: h.ey }; e.path = null; e.watch = null; }
     }
     // 6b / 6c. alone in a fight: hold and call for help; the last of a dead squad breaks
-    const cs = G.enemies.filter(e => !e.dead && e.state === 'combat' && e.level === p.level && e.weapon && e.type !== 'dog');
+    const cs = G.enemies.filter(e => !e.dead && e.state === 'combat' && e.level === p.level && e.weapon);
     D.peak = cs.length ? Math.max(D.peak, cs.length) : (D.calmT = (D.calmT || 0) + tk) > 6 ? 0 : D.peak; if (cs.length) D.calmT = 0;
     if (cs.length === 1 && reg(cs[0])) {
       const e = cs[0], others = G.enemies.filter(o => o !== e && reg(o));
@@ -314,7 +314,7 @@
   };
   const spot1 = EP.spot; EP.spot = function () {
     const was = this.state; spot1.call(this);
-    if (this.state === 'combat' && was !== 'combat' && D && !D.off && this.type !== 'dog') {
+    if (this.state === 'combat' && was !== 'combat' && D && !D.off) {
       const outfit = G.player.disguised ? (G.player.disguiseRank || 'guard') + ' uniform' : 'field clothes';
       this.witnessVia = 'sight'; HP.contactMemory(this, 'sight', this, G.player, outfit);
       HP.witnessEvent('sight', witnessName(this) + ' identified Wraith in ' + outfit, G.player, this);
@@ -326,7 +326,7 @@
     if (D && !D.off && this.gdCall0 > 0) {
       if (this.gdShout > 0) { this.gdShout -= dt; if (this.gdShout <= 0) { const heard = []; const at = G.lkp || G.player; for (const o of G.enemies) { if (o === this || o.dead || o.level !== this.level || o.state === 'combat' || !o.weapon) continue; const d = dist(o.x, o.y, this.x, this.y); if (d > 340 || (d > 190 && !L.los(this.x, this.y, o.x, o.y))) continue; o.alertTo(at, true); heard.push(o); }
           HP.tellWitnesses(this, heard, 'shout', this);
-          say(this, heard.length ? pick(['Contact! Over here!', 'He is here! On me!', 'Intruder! Get over here!']) : pick(['Contact!', 'Intruder!']), '#ff9a80', true); if (this.playAnim) this.playAnim('callout'); G.noise(this.x, this.y, this.level, 300, 'bark', this); if (!D.escTip) { D.escTip = 1; U.addFeed('He shouted. He reaches for the radio next: drop him before he does', '#ffb060'); } } }
+          say(this, heard.length ? pick(['Contact! Over here!', 'He is here! On me!', 'Intruder! Get over here!']) : pick(['Contact!', 'Intruder!']), '#ff9a80', true); if (this.playAnim) this.playAnim('callout'); G.noise(this.x, this.y, this.level, 300, 'shout', this); if (!D.escTip) { D.escTip = 1; U.addFeed('He shouted. He reaches for the radio next: drop him before he does', '#ffb060'); } } }
       if (this.callT > 0 && this.react <= 0) { if (this.stag > 0 || this.blind > 0) this.callT += dt; else if (this.callT - dt <= 0) { D.radioAt = G.time; this.gdCall0 = 0; this.reportContact = true; say(this, pick(['All units, intruder on site!', 'Control, we have a breach!']), '#ff6a5a', true); if (this.playAnim) this.playAnim('radio', 2); } else if (this.callT < 2.2) { this.radioT = Math.max(this.radioT || 0, .2); if (this.playAnim && !(this.clip && this.clip.k === 'radio')) this.playAnim('radio', 2.4); } }
     }
     return cb0.call(this, dt, L);
@@ -356,7 +356,7 @@
   const us0 = G.updateSecurity; G.updateSecurity = dt => {
     us0(dt); t -= dt; if (t > 0 || G.done || !G.gd || G.gd.off) return; t = .5;
     for (let i = G.bodies.length - 1; i >= 0; i--) { const b = G.bodies[i], e = b.e; if (!e || !e.gko || !b.found || b.stash || b.tuck || e.grabbed || G.player.drag === e) continue;
-      const g = G.enemies.find(o => !o.dead && o !== e && o.level === e.level && o.weapon && o.type !== 'dog' && o.state !== 'combat' && !(o.stag > 0) && dist(o.x, o.y, e.x, e.y) < 130);
+      const g = G.enemies.find(o => !o.dead && o !== e && o.level === e.level && o.weapon && o.state !== 'combat' && !(o.stag > 0) && dist(o.x, o.y, e.x, e.y) < 130);
       if (!g) { b.wakeT = Math.max(0, (b.wakeT || 0) - .25); continue; } if (!b.wakeT) F.text(g.x, g.y - 40, HP.pick(['He is breathing. Wake up!', 'Still alive. Come on, up!', 'Man down, he has a pulse.']), '#ffd060', g.level); b.wakeT = (b.wakeT || 0) + .5; g.vx *= .3; g.vy *= .3; g.look(Math.atan2(e.y - g.y, e.x - g.x), 6, .5);
       if (b.wakeT < 5) continue; G.bodies.splice(i, 1); e.dead = false; e.gko = false; e.hp = Math.max(20, e.maxHp * .5); e.pose = null; e.deadT = 0; e.stag = 1.6; e.sus = .8; e.hostileT = 30; e.gknow = true; e.witnessVia ||= 'revived'; e.flash = true; e.dest = { x: e.x, y: e.y }; e.searchN = 3; e.setState('search');
       F.text(e.x, e.y - 40, HP.pick(['Someone jumped me from behind...', 'Ugh. He came out of nowhere.']), '#ff9a80', e.level, true); U.addFeed('A GUARD WAS WOKEN  knocked-out men left in the open get found and brought round', '#ff9040'); G.cautionT = Math.max(G.cautionT || 0, 40); }

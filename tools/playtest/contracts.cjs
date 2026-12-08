@@ -58,7 +58,6 @@ async function observe(page) {
         screen: HP.worldToScreen(e.x, e.y),
         behind: Math.cos(e.ang - Math.atan2(e.y - p.y, e.x - p.x)) > 0.35,
       }))
-      .filter((e) => e.type !== 'dog')
       .sort((a, b) => a.near - b.near);
     const desired =
       o?.below != null ? o.below - 1 : G.mission.id === 'grid' && o?.kind === 'enter' ? 1 : o?.level;
