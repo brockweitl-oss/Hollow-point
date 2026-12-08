@@ -100,13 +100,39 @@
       if (I.released.stance) { if (!this._stProned) this.setStance(this.stance === 'stand' ? 'crouch' : 'stand'); this._stProned = false; }
       if (I.pressed.prone) this.setStance(this.stance === 'prone' ? 'crouch' : 'prone');
       // cover
-      if (I.pressed.cover) { if (this.cover) this.leaveCover(); else { const c = this.findCover(L); if (c) this.enterCover(c); else F.text(this.x, this.y - 30, 'NO COVER', '#889', this.level); } }
+      if (I.pressed.cover) {
+        const direction = I.coverGesture || I.move;
+        if (this.cover && (this.cover.go || direction.mag <= .28)) this.leaveCover();
+        else {
+          const destination = this.coverChoice(L, true);
+          if (destination) this.enterCover(destination);
+          else {
+            if (this.cover) this.cover.pullT = 0;
+            F.text(this.x, this.y - 30, this.cover ? 'NO COVER THAT WAY' : 'NO COVER', '#889', this.level);
+          }
+        }
+      }
       if (this.cover && this.cover.go) {
-        // the slide in: a fast, committed move to the cover spot
-        const c = this.cover, dx = c.go.x - this.x, dy = c.go.y - this.y, d = Math.hypot(dx, dy), stp = 440 * dt; c.goT += dt;
-        if (d <= stp + 2) { this.x = c.go.x; this.y = c.go.y; c.go = null; an.sq.x = .8; an.land = 1; F.dust(this.x, this.y, this.level, c.far ? 6 : 3); HP.audio.play('step', this.x, this.y, .8); if (c.far) F.addShake(1.5); }
-        else if (c.goT > .55) this.leaveCover();
-        else { this.x += dx / d * stp; this.y += dy / d * stp; L.collide(this); this.moveAng = Math.atan2(dy, dx); if (c.far && Math.random() < .5) F.p({ x: this.x, y: this.y, vx: -dx / d * 40, vy: -dy / d * 40, life: .3, size: 5, color: '160,160,170', layer: 0, kind: 'smoke', level: this.level, grow: 14, alpha: .16 }); }
+        const c = this.cover, next = c.bend || c.go;
+        const dx = next.x - this.x, dy = next.y - this.y, distance = Math.hypot(dx, dy);
+        const fraction = distance ? Math.min(1, 440 * dt / distance) : 1;
+        const x = this.x + dx * fraction, y = this.y + dy * fraction;
+        const tile = L.P(c.tx, c.ty);
+        if (!(tile.wall || tile.low) || tile.anchor || pairPath(L, this, this.x, this.y, x, y) < 1) {
+          this.leaveCover();
+        } else {
+          this.x = x; this.y = y;
+          if (distance > .01) this.moveAng = Math.atan2(dy, dx);
+          if (fraction === 1) {
+            if (c.bend) c.bend = null;
+            else {
+              c.go = null; c.pullT = -.12; an.sq.x = .8; an.land = 1;
+              F.dust(this.x, this.y, this.level, c.far ? 6 : 3);
+              HP.audio.play('step', this.x, this.y, .8);
+              if (c.far) F.addShake(1.5);
+            }
+          }
+        }
         mx = my = mag = 0; this.vx = this.vy = 0;
       }
       else if (this.cover) {
@@ -120,9 +146,19 @@
           if (c.k > .3) this.peekT = Math.max(this.peekT, .1); if (c.k <= 0) { c.home = null; c.lp = null; }
         }
         // slide along the wall; pull away to leave
-        else if (mx * c.nx + my * c.ny > .72 && mag > .6) { this.leaveCover(); }
-        else { const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along);
-          const ahead = L.coverNear(this.x + mx * 12, this.y + my * 12, 30); if (!ahead && mag > .1) { mx = my = mag = 0; } else if (ahead) { c.low = ahead.low; }
+        else if (mx * c.nx + my * c.ny > .62 && mag > .6) {
+          c.pullT = (c.pullT || 0) + rdt;
+          if (c.pullT >= .22) this.leaveCover(); else mx = my = mag = 0;
+        }
+        else { c.pullT = 0; const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along);
+          // Follow this face until its actual end. A different crate across the
+          // aisle cannot keep Wraith attached to empty space while he slides.
+          const frontX = Math.floor((this.x + mx * 12 - c.nx * (this.r + 3)) / T);
+          const frontY = Math.floor((this.y + my * 12 - c.ny * (this.r + 3)) / T);
+          const front = L.P(frontX, frontY);
+          if (!(front.wall || front.low) || front.anchor || !L.walkable(frontX + c.nx, frontY + c.ny)) {
+            mx = my = mag = 0;
+          } else { c.low = !!front.low; c.tx = frontX; c.ty = frontY; }
           this.x += (c.wx + c.nx * (this.r + 1) - this.x) * (c.nx ? 1 : 0) * Math.min(1, dt * 12); this.y += (c.wy + c.ny * (this.r + 1) - this.y) * (c.ny ? 1 : 0) * Math.min(1, dt * 12); }
       }
       // speed
@@ -270,16 +306,49 @@
       this.stance = s; this.an.sq.x = s === 'stand' ? 1.12 : .86; if (s === 'prone') { this.leaveCover(); F.dust(this.x, this.y, this.level, 3); }
       HP.audio.play('roll', this.x, this.y, .25);
     }
-    // COVER: the nearest cover the way the stick points, else the nearest at all; it has to be a clear run
-    findCover(L) {
-      const m = I.move, n = Math.hypot(m.x, m.y) || 1, r = this.r + 1;
-      const clear = c => { const gx = c.nx ? c.wx + c.nx * r : c.wx, gy = c.ny ? c.wy + c.ny * r : c.wy, d = Math.hypot(gx - this.x, gy - this.y), k = Math.ceil(d / 12);
-        for (let i = 1; i <= k; i++) { const x = this.x + (gx - this.x) * i / k, y = this.y + (gy - this.y) * i / k; if (!L.walkable(Math.floor(x / T), Math.floor(y / T))) return null; }
-        c.go = { x: gx, y: gy }; c.goT = 0; c.far = d > 56; return c; };
-      let c = m.mag > .3 ? L.coverNear(this.x + m.x / n * 62, this.y + m.y / n * 62, 80) : null; c = c && clear(c);
-      if (!c) { c = L.coverNear(this.x, this.y, 124); c = c && clear(c); }
-      if (!c) { c = L.coverNear(this.x, this.y, 46); if (c) { c.go = null; } }
-      return c;
+    // The preview and the command use the same search. Distance is the first
+    // criterion on entry; a transfer also accounts for the intended direction.
+    coverChoice(L, fresh = false) {
+      const from = this.cover, m = I.coverGesture || I.move;
+      if (this.state !== 'normal' || this.dead || from?.go || (from && (m.mag <= .28 || from.home))) return null;
+      const len = Math.hypot(m.x, m.y) || 1;
+      const ux = from ? m.x / len : 0, uy = from ? m.y / len : 0;
+      const last = this.coverPreview;
+      if (!fresh && last && last.level === L && last.from === from && G.time >= last.time && G.time - last.time < .12 &&
+          Math.hypot(this.x - last.x, this.y - last.y) < 8 && Math.hypot(ux - last.ux, uy - last.uy) < .12) return last.pick;
+      const range = (from ? 4 : 3) * T, choices = [];
+      for (const c of L.coverFaces(this.x, this.y, range, this.r)) {
+        const dx = c.go.x - this.x, dy = c.go.y - this.y, d = Math.hypot(dx, dy);
+        let penalty = 0;
+        if (from) {
+          if (d < this.r || L.sameCoverRun(from, c)) continue;
+          const align = (ux * dx + uy * dy) / d;
+          if (align < .48) continue;
+          penalty = (1 - align) * range + (c.nx === from.nx && c.ny === from.ny ? 0 : T * .55);
+        }
+        choices.push({ c, d, score: d + penalty });
+      }
+      choices.sort((a, b) => a.score - b.score);
+      let pick = null, best = Infinity;
+      for (const { c, d, score } of choices) {
+        if (score >= best) break;
+        const gx = c.go.x, gy = c.go.y;
+        if (pairPath(L, this, this.x, this.y, gx, gy) === 1) {
+          pick = c; best = score; break;
+        }
+        // An L-shaped route wraps an exposed corner without cutting across its solid tile.
+        const length = Math.abs(gx - this.x) + Math.abs(gy - this.y), cost = score + length - d;
+        if (cost >= best || length > range) continue;
+        for (const bend of [{ x: gx, y: this.y }, { x: this.x, y: gy }]) {
+          if (pairPath(L, this, this.x, this.y, bend.x, bend.y) === 1 &&
+              pairPath(L, this, bend.x, bend.y, gx, gy) === 1) {
+            c.bend = bend; best = cost; pick = c; break;
+          }
+        }
+      }
+      if (pick) pick.far = Math.hypot(pick.go.x - this.x, pick.go.y - this.y) > 56;
+      this.coverPreview = { level: L, from, x: this.x, y: this.y, ux, uy, time: G.time, pick };
+      return pick;
     }
     // high cover: the spots just past each end of the wall he can lean out to
     coverPeeks(L, hx, hy) {
@@ -297,7 +366,7 @@
       if (!t) for (const pk of this.coverPeeks(L, hx, hy)) { this.x = pk.x; this.y = pk.y; t = this.pickTarget(L); if (t) { c.peek = pk; break; } }
       this.x = x; this.y = y; return t;
     }
-    enterCover(c) { this.cover = c; this.an.sq.x = .88; HP.audio.play(c.far ? 'whoosh' : 'roll', this.x, this.y, c.far ? .4 : .3); if (c.low && this.stance === 'stand') this.stance = 'crouch'; }
+    enterCover(c) { this.cover = { ...c }; this.coverPreview = null; this.an.sq.x = .88; HP.audio.play(c.far ? 'whoosh' : 'roll', this.x, this.y, c.far ? .4 : .3); if (c.low && this.stance === 'stand') this.stance = 'crouch'; }
     leaveCover() { if (!this.cover) return; this.cover = null; }
     // ---------------- aiming and firing ----------------
     pickTarget(L) {
@@ -406,11 +475,8 @@
       const cv = this.cover; if (cv && !cv.go && !cv.home && mag > .4) {
         const n = Math.hypot(I.move.x, I.move.y) || 1, ux = I.move.x / n, uy = I.move.y / n, tx = -cv.ny, ty = cv.nx, al = ux * tx + uy * ty, s = Math.sign(al), L = G.levels[this.level];
         if (cv.low && ux * cv.nx + uy * cv.ny < -.6) { const v = this.findVault(Math.atan2(-cv.ny, -cv.nx)); if (v) return this.startVault(v); }
-        if (Math.abs(al) > .6 && !L.coverNear(this.x + tx * s * 20, this.y + ty * s * 20, 30)) for (const d of [70, 96, 122, 148, 174]) {
-          const q = L.coverNear(this.x + tx * s * d, this.y + ty * s * d, 30); if (!q || q.nx !== cv.nx || q.ny !== cv.ny) continue;
-          const gx = q.nx ? q.wx + q.nx * (this.r + 1) : q.wx, gy = q.ny ? q.wy + q.ny * (this.r + 1) : q.wy; let ok = true;
-          for (let i = 1; i <= 12; i++) if (!L.walkable(Math.floor((this.x + (gx - this.x) * i / 12) / T), Math.floor((this.y + (gy - this.y) * i / 12) / T))) ok = false;
-          if (ok) { q.go = { x: gx, y: gy }; q.goT = 0; q.far = true; this.enterCover(q); return; }
+        if (Math.abs(al) > .6 && !L.coverNear(this.x + tx * s * 20, this.y + ty * s * 20, 30)) {
+          const q = this.coverChoice(L, true); if (q) { this.enterCover(q); return; }
         }
       }
       this.leaveCover(); this.rollDir = dir; this.st = 0; this.reloadKeep = this.reloadT;

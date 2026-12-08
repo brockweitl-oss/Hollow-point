@@ -610,7 +610,23 @@
       c.fillStyle = '#1c2026'; c.fillRect(b.x - 9, b.y - 7, 18, 14); c.strokeStyle = '#59626e'; c.lineWidth = 1; c.strokeRect(b.x - 9, b.y - 7, 18, 14); c.fillStyle = '#f2c230'; c.fillRect(b.x - 6, b.y - 4, 5, 8); c.fillStyle = on ? '#58ff86' : '#ff4a3a'; c.fillRect(b.x + 2, b.y - 4, 4, 3);
       if (on) { c.strokeStyle = `rgba(143,208,255,${.25 + pl * .4})`; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, 15 + pl * 5, 0, 7); c.stroke(); } else if (G.power.fixer) { c.strokeStyle = '#8fd0ff'; c.lineWidth = 3; c.beginPath(); c.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + G.power.prog * HP.TAU); c.stroke(); } }
     for (const b of G.bodies) { const e = b.e; if (!e || e.looted || !e.loot || e.level !== p.level || e.shownA < .5 || !onS(e.x, e.y)) continue; const pl = .5 + Math.sin(R.t * 4 + e.x) * .5, y = e.y - 20 - pl * 3; c.fillStyle = `rgba(255,217,138,${.55 + pl * .4})`; c.beginPath(); c.moveTo(e.x, y - 5); c.lineTo(e.x + 4, y); c.lineTo(e.x, y + 5); c.lineTo(e.x - 4, y); c.closePath(); c.fill(); }
-    if (p.state === 'normal' && !p.cover) { const cn = L.coverNear(p.x, p.y, 110); if (cn) { c.strokeStyle = cn.low ? 'rgba(127,208,160,.5)' : 'rgba(160,200,255,.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cn.wx - cn.ny * 16, cn.wy + cn.nx * 16); c.lineTo(cn.wx + cn.ny * 16, cn.wy - cn.nx * 16); c.stroke(); } }
+    if (p.state === 'normal' && !p.hidden && !p.cover?.go) {
+      const spot = p.coverChoice(L);
+      if (spot) {
+        // Mark the face Wraith will actually take. End caps show the protected side.
+        c.save();
+        c.translate(spot.wx, spot.wy);
+        c.rotate(Math.atan2(spot.ny, spot.nx));
+        c.beginPath(); c.moveTo(6, -15); c.lineTo(2, -15); c.lineTo(2, 15); c.lineTo(6, 15);
+        c.lineJoin = 'round'; c.lineCap = 'round';
+        c.lineWidth = 4; c.strokeStyle = 'rgba(8,16,21,.8)'; c.stroke();
+        c.lineWidth = 2; c.strokeStyle = p.cover ? '#ffcf70' : 'rgba(159,217,206,.85)'; c.stroke();
+        if (p.cover) {
+          c.beginPath(); c.moveTo(17, -5); c.lineTo(12, 0); c.lineTo(17, 5); c.stroke();
+        }
+        c.restore();
+      }
+    }
     if (p.aimUtil) { const a = p.aimUtil, u = HP.UTIL[a.kind], mx = (p.x + a.x) / 2, my = (p.y + a.y) / 2 - HP.dist(p.x, p.y, a.x, a.y) * .22; c.strokeStyle = `rgba(${u.col},.75)`; c.lineWidth = 1.6; c.setLineDash([6, 5]); c.lineDashOffset = -R.t * 30; c.beginPath(); c.moveTo(p.x, p.y); c.quadraticCurveTo(mx, my, a.x, a.y); c.stroke(); c.beginPath(); c.arc(a.x, a.y, u.r, 0, 7); c.stroke(); c.setLineDash([]); c.fillStyle = `rgba(${u.col},.08)`; c.beginPath(); c.arc(a.x, a.y, u.r, 0, 7); c.fill(); c.fillStyle = `rgba(${u.col},.9)`; c.beginPath(); c.arc(a.x, a.y, 3, 0, 7); c.fill(); }
     for (const a of G.anchors) if (p.level === (a.level == null ? 1 : a.level) && onS(a.x, a.y)) { const pl = .5 + Math.sin(R.t * 4) * .5; c.strokeStyle = `rgba(160,220,255,${.3 + pl * .4})`; c.lineWidth = 1.5; c.beginPath(); c.arc(a.x, a.y, 16 + pl * 5, 0, 7); c.stroke(); }
     // ---------- 11. weather + screen FX ----------

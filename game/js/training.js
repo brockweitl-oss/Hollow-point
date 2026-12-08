@@ -77,7 +77,7 @@
       props: [[0, 'crates', 10, 3, 1, 3, 0], [0, 'crates', 10, 6, 1, 3, 0]], pickups: [['ammo', 0, 4.5, 9.5]],
     }, [
       st({ obj: 'Shoot the man by the crates', pcTip: 'Aim with the mouse and hold the left button to fire. Unsuppressed shots are loud.', tip: 'Aim where you face. Hold FIRE (mouse). Every shot is loud unless suppressed.', at: [15, 2], cp: [3, 5, 0], enter(S) { S.g = spawn('guard', 15, 2, { face: 0 }); }, tick: S => S.g.dead ? (S.g.trHit.silent && !S.g.trKo || 'reset') : false }),
-      st({ obj: 'Take cover', tip: 'Walk to the crates and press COVER (Q). Low cover stops bullets; lean out to shoot.', at: [9, 5], cp: [6, 5, 0], tick: () => !!G.player.cover }),
+      st({ obj: 'Take cover', pcTip: 'Press Q to take the marked cover. Hold a direction and press Q to switch positions.', tip: 'Tap COVER to take the marked position. From cover, swipe the button toward another position and release.', at: [9, 5], cp: [6, 5, 0], tick: () => !!G.player.cover }),
       st({ obj: 'Roll', tip: 'ROLL (Space) while moving. Nothing hits you mid-roll.', at: [6, 8], cp: [8, 5, 0], tick: S => latch(S, 'r', /roll|dive|slide/.test(G.player.state)) }),
       st({ obj: 'Win the firefight', tip: 'SWAP to the loud SMG. Fire from cover and watch how far its noise ring travels.', at: [9, 5], cp: [8, 5, 0],
         enter(S) { S.shots = G.stats.shots; S.es = [hunt(spawn('guard', 23, 3)), hunt(spawn('guard', 23, 8))]; }, tick(S) { if (!G.player.w.suppressed && G.stats.shots > S.shots) S.loud = true; S.shots = G.stats.shots; return S.es.every(e => e.dead) && (S.loud || 'reset'); } }),

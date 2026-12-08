@@ -95,6 +95,12 @@
     }
     if (st.kind === 'aim') I.aim.active = m > .35;
   }
+  let coverFinger = null;
+  function aimCover(touch, contact) {
+    const x = touch.clientX - contact.x0, y = touch.clientY - contact.y0;
+    const d = Math.hypot(x, y);
+    I.coverGesture = d >= 14 ? { x: x / d, y: y / d, mag: 1 } : null;
+  }
   I.onTouchStart = e => {
     I.clearDesktopControls();
     I.desktop = I.mouse.used = false;
@@ -114,6 +120,16 @@
       }
       if (b) {
         const contact = { kind: 'btn', btn: b.id, x0: x, y0: y };
+        if (b.id === 'cover' && HP.game.player?.cover && !HP.game.player.cover.go) {
+          if (coverFinger === null) {
+            coverFinger = t.identifier;
+            I.coverGesture = null;
+            contact.kind = 'cover-choice';
+            contact.from = HP.game.player.cover;
+            touches.set(t.identifier, contact);
+          }
+          continue;
+        }
         if (b.id === 'fire' && I.mode === 'twin' && !I.sticks.some(st => st.kind === 'aim')) {
           contact.st = { kind: 'aim', ox: x, oy: y, x, y };
           I.sticks.push(contact.st);
@@ -138,7 +154,8 @@
   I.onTouchMove = e => {
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
-      if (o.st) stickUpdate(o.st, t.clientX, t.clientY);
+      if (o.kind === 'cover-choice') aimCover(t, o);
+      else if (o.st) stickUpdate(o.st, t.clientX, t.clientY);
       else if (o.kind === 'pan') {
         const others = []; for (const q of touches.values()) if (q.kind === 'pan' && q !== o) others.push(q);
         if (others.length) { const q = others[0], d0 = Math.hypot(o.x - q.x, o.y - q.y), d1 = Math.hypot(t.clientX - q.x, t.clientY - q.y); if (d0 > 10) I.zoom = HP.clamp(I.zoom * d1 / d0, .5, 1.7); }
@@ -150,8 +167,20 @@
     e.preventDefault();
   };
   I.onTouchEnd = e => {
+    // A browser can release both thumbs in one event, in either contact order.
+    const releaseMove = I.move.mag > .28 ? { ...I.move } : null;
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
+      if (o.kind === 'cover-choice') {
+        coverFinger = null;
+        if (e.type !== 'touchcancel' && HP.ui.screen === 'play' && HP.game.player?.cover === o.from) {
+          aimCover(t, o);
+          if (!I.coverGesture) I.coverGesture = releaseMove;
+          I.pressed.cover = true;
+        } else I.coverGesture = null;
+        touches.delete(t.identifier);
+        continue;
+      }
       if (o.st) {
         const tgt = o.st.kind === 'move' ? I.move : I.aim; tgt.x = tgt.y = tgt.mag = 0;
         if (o.st.kind === 'aim') I.aim.active = false;
@@ -270,6 +299,6 @@
     for (const k in I.held) if (I.held[k]) I.holdTime[k] = (I.holdTime[k] || 0) + dt;
   };
   I.drag = {};
-  I.endFrame = () => { I.pressed = {}; I.released = {}; };
+  I.endFrame = () => { I.pressed = {}; I.released = {}; if (coverFinger === null) I.coverGesture = null; };
   I.setMode = m => { I.mode = m; HP.save('ctrl', m); };
 })();

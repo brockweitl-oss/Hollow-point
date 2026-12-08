@@ -49,6 +49,7 @@
   U.tipSeen = HP.load('tips', {}); U.tipsOff = HP.load('tipsOff', false);
 
   const controlHints = {
+    cover: 'Tap COVER to take the marked position. From cover, swipe the button toward another position to switch. Tap with the stick centered to leave.',
     nv: 'NV changes your view in dark rooms. Guards still see by the light around you.',
     torch: 'LIGHT illuminates the space ahead. Guards can see the beam.',
     laser: 'The laser tightens your aim. A visible beam can give you away.',
@@ -64,6 +65,7 @@
     reload: 'RELOAD uses your reserves. Reload behind cover when you can.',
   };
   const keyboardHints = {
+    cover: 'Q takes the marked cover. Hold a movement direction and press Q to switch. Press Q while still to leave.',
     move: 'Move with WASD. Hold Shift to sprint.',
     blindfire: 'In cover, move toward the wall and hold the left mouse button to blind fire. Release movement to aim.',
     finisher: 'Press V beside a staggered, blinded or weakened guard for a finisher.',
@@ -280,7 +282,12 @@
       if (b.id === 'melee') { const m = p.meleeCtx; label = m ? m.label : 'MELEE'; if (m && m.kind !== 'strike') col = '255,207,112'; else if (m) col = '255,150,120'; }
       if (b.id === 'util') { const n = p.util[p.utilSel]; label = HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + n); dim = n <= 0; col = HP.UTIL[p.utilSel].col; }
       if (b.id === 'stance') label = p.stance === 'stand' ? 'CROUCH' : p.stance === 'crouch' ? 'STAND' : 'RISE';
-      if (b.id === 'cover') { if (p.cover) col = '127,208,160'; }
+      if (b.id === 'cover' && p.cover) {
+        col = '127,208,160';
+        if (p.cover.go) label = 'CANCEL';
+        else if (I.coverGesture || I.move.mag > .28) label = p.coverChoice(G.levels[p.level]) ? 'SWITCH' : 'NO LINK';
+        else label = 'LEAVE';
+      }
       if (b.id === 'focus') { const ex = p.focusOn && p.tags.length; label = p.focusOn ? 'CANCEL' : 'DEAD EYE'; if (p.focusOn) col = '255,190,140'; dim = !p.focusOn && p.focus < 15; }
       if (b.id === 'fire') { col = '255,110,90'; label = p.focusOn && p.tags.length ? 'FIRE ' + p.tags.length : 'FIRE'; }
       if (p.focusOn && b.id !== 'fire' && b.id !== 'focus') dim = true;
