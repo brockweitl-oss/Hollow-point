@@ -76,15 +76,15 @@
           const e = b.e || b.e0;
           if (!e) return null;
           return { type:e.type, idx:e.idx, x:b.x, y:b.y, level:b.level, ang:e.deadAng, found:!!b.found,
-            stash:!!b.stash, tuck:!!b.tuck, noBlood:e.noBlood, gko:!!e.gko, hidden:!!e.hidden,
+            stash:!!b.stash, tuck:!!b.tuck, noBlood:e.noBlood, gko:!!e.gko, talked:!!e.talked, hidden:!!e.hidden,
             looted:e.looted, loot:e.loot ? structuredClone(e.loot) : null, pose:e.pose, tdFace:e.tdFace };
         }).filter(Boolean),
         civilians: (G.civs || []).map(v => ({ id:v.witnessId, x:v.x, y:v.y, state:v.state,
           observation:v.observation ? {...v.observation} : null, reported:!!v.reported })),
         panicAt: G.panicAt ? {...G.panicAt} : null,
-        guards: G.enemies.filter(e => !e.dead && (e.gknow || e.gdSurr || e.gdCall0 > 0)).map(e => ({
+        guards: G.enemies.filter(e => !e.dead && (e.talked || e.gknow || e.gdSurr || e.gdCall0 > 0)).map(e => ({
           idx: e.idx, type: e.type, x:e.x, y:e.y, level:e.level, ang:e.ang, via:e.witnessVia || null, contact:e.contact ? {...e.contact} : null,
-          knows: !!e.gknow, call:e.callT, initial:e.gdCall0, shout:e.gdShout, surrendered:!!e.gdSurr,
+          knows: !!e.gknow, talked: !!e.talked, call:e.callT, initial:e.gdCall0, shout:e.gdShout, surrendered:!!e.gdSurr,
         })),
       } : null,
       missionState: G.mission.saveState?.(),
@@ -146,7 +146,7 @@
           e = new HP.Enemy(q.type,q.level,q.x,q.y,null,{reinforce:1}); G.enemies.push(e); HP.anim.preload(e.spr);
         }
         if (!e) continue;
-        e.gknow=q.knows; e.witnessVia=q.via; e.contact=q.contact ? {...q.contact} : null; e.callT=q.call; e.gdCall0=q.initial; e.gdShout=q.shout; e.gdSurr=q.surrendered;
+        e.talked=!!q.talked; e.gknow=q.knows; e.witnessVia=q.via; e.contact=q.contact ? {...q.contact} : null; e.callT=q.call; e.gdCall0=q.initial; e.gdShout=q.shout; e.gdSurr=q.surrendered;
         if (e.gdSurr) e.setState('gdsurr');
         else if (e.gknow) e.alertTo(e.contact || G.lkp || e,true);
       }
@@ -168,7 +168,7 @@
       }
       Object.assign(b, {found:q.found, stash:q.stash, tuck:q.tuck});
       Object.assign(b.e, {dead:true, state:'dead', hp:0, deadT:4, pool:1, spinV:0, deadAng:q.ang, noBlood:q.noBlood,
-        gko:q.gko, hidden:q.hidden, looted:q.looted, loot:q.loot ? structuredClone(q.loot) : null, pose:q.pose, tdFace:q.tdFace});
+        gko:q.gko, talked:!!q.talked, hidden:q.hidden, looted:q.looted, loot:q.loot ? structuredClone(q.loot) : null, pose:q.pose, tdFace:q.tdFace});
       if (b.stash) {
         const h = (G.hides || []).find(h => h.level === b.level && h.x === b.x && h.y === b.y);
         if (h) { h.body=b.e; h.open=1; }

@@ -254,7 +254,12 @@
     // ---------------- melee: instant. strike in reach, takedown from behind, finisher on a reeling man ----------------
     doMelee() {
       if (this.meleeCd > 0 || this.state !== 'normal') return; let m = this.meleeCtx; if (m && m.e.dead) m = null; this.meleeCd = .1; this.aimUtil = null;
-      if (this.hostage) { const e = this.hostage; this.hostage = null; e.held = false; return this.startTakedown(e, true, 'choke'); }
+      if (this.hostage) {
+        const e = this.hostage;
+        this.hostage = null; e.held = false;
+        if (!e.dead) this.startTakedown(e, true, 'choke');
+        return;
+      }
       // a buffered press keeps the combo on the same man instead of cutting to a finisher
       const ch = this.chain; this.chain = null; if (ch && !ch.dead && ch.level === this.level && HP.dist(this.x, this.y, ch.x, ch.y) < 110) m = { kind: 'strike', e: ch };
       if (m && m.kind === 'takedown') return this.startTakedown(m.e, true);
@@ -687,7 +692,7 @@
     // ---------------- human shield: grab him from behind, walk him, question him, put him down ----------------
     grab(e) { G.stats.combat = true; this.hostage = e; e.grabbed = true; e.held = true; e.vx = e.vy = 0; e.holdT = 18; e.flash = false; this.leaveCover(); this.dropDrag(); this.stance = 'stand'; this.focusOn && this.endFocus(false); HP.audio.play('takedown', this.x, this.y, .5); F.text(e.x, e.y - 40, 'GRABBED', '#9fe8b0', this.level); this.an.sq.x = .88; G.stats.grabs = (G.stats.grabs || 0) + 1; }
     releaseHostage(why) { const e = this.hostage; if (!e) return; this.hostage = null; e.held = false; e.grabbed = false; if (e.dead) return; e.stagger(1.3, this.ang); e.sus = 1; e.spot(); if (why) F.text(e.x, e.y - 40, why, '#ffd060', this.level); }
-    interrogate(e = this.hostage) { if (!e || e.talked || e.dead) return; e.talked = true; G.intelT = 45; e.holdT = Math.max(e.holdT, 6); HP.audio.play('ui', null, null, .8, .8); F.text(e.x, e.y - 46, HP.pick(['"Okay! Okay! I\'ll talk!"', '"They\'re all over the floor!"', '"Don\'t! I\'ll tell you!"']), '#ffd060', this.level, true); HP.ui.banner('INTEL', 'Patrol routes and guards marked for 45 seconds', '#ffd060', 2.2); HP.addXP(30, 'Interrogation'); }
+    interrogate(e = this.hostage) { if (!e || e.talked || e.dead) return; e.talked = true; G.intelT = 45; e.holdT = Math.max(e.holdT, 6); HP.audio.play('ui', null, null, .8, .8); F.text(e.x, e.y - 46, HP.pick(['"Okay! Okay! I\'ll talk!"', '"They\'re all over the floor!"', '"Don\'t! I\'ll tell you!"']), '#ffd060', this.level, true); HP.ui.banner('INTEL', 'Power and alarm switches marked. Patrol intel lasts 45 seconds.', '#ffd060', 2.2); HP.addXP(30, 'Interrogation'); }
     updateHostage(dt, L) {
       const e = this.hostage; if (!e) return; if (e.dead) { this.hostage = null; return; } if (this.state !== 'normal' || this.stance === 'prone' || e.level !== this.level) return this.releaseHostage('BROKE FREE');
       this.stance = 'stand'; e.x = this.x + Math.cos(this.ang) * 17; e.y = this.y + Math.sin(this.ang) * 17; e.ang = e.aim = this.ang; e.holdT -= dt; if (e.holdT <= 0) this.releaseHostage('BROKE FREE');
@@ -898,6 +903,10 @@
         if (!c && this.stance !== 'prone') { const v = this.findVault(I.move.mag > .3 ? Math.atan2(I.move.y, I.move.x) : this.ang); if (v) c = { label: v.climb ? 'CLIMB' : 'VAULT', kind: 'vault', v }; }
       }
       this.ctx = c; this.lowCtx = low;
+      if (this.hostage && !this.hostage.dead && this.state === 'normal') {
+        this.meleeCtx = { kind: 'knockout', label: 'KNOCK OUT', e: this.hostage };
+        return;
+      }
       // melee target: nearest man in reach, roughly in front
       let be = null, bs = 1e9, bdist = 0; this.meleeCtx = null;
       if (this.state === 'normal') for (const e of G.enemies) { if (e.dead || e.level !== this.level || e.grabbed) continue; const d = HP.dist(this.x, this.y, e.x, e.y); if (d > 90) continue; const da = Math.abs(HP.angDiff(this.ang, Math.atan2(e.y - this.y, e.x - this.x))); if (da > 2 && d > 44) continue; if (!L.los(this.x, this.y, e.x, e.y)) continue; const sc = d + da * 22 - (this.victim === e ? 5 : 0); if (sc < bs) { bs = sc; be = e; bdist = d; } }

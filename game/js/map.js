@@ -235,8 +235,16 @@
     exit: 'M-1 -4h-3v8h3 M-1 0h6 M2 -3l3 3 -3 3',
     player: 'M4.5 0l-8 3 1.8 -3 -1.8 -3z'
   }).map(([name, path]) => [name, new Path2D(path)]));
+  const devicePaths = {
+    generator: new Path2D('M-6 -4h12v8H-6z M-3 -6v2 M3 -6v2 M-3 0h6'),
+    panel: new Path2D('M-6 3h12 M-4 2v-3a4 4 0 0 1 8 0v3 M0 -7v-1 M-6 -5l-1 -1 M6 -5l1 -1'),
+    breaker: new Path2D('M2 -7l-7 8h5l-2 6 7-9H0z'),
+    switch: new Path2D('M-2 3v-2a4 4 0 1 1 4 0v2z M-2 6h4'),
+  };
+  const deviceInk = { panel: '#ff9b83', breaker: '#a9daff', generator: '#a9daff', switch: '#ffdf99' };
   const paper = '#101a23', linkInk = '#cec3ff';
   HP.cartography = {
+    devicePaths,
     floorName(m, lv) { return m.levelNames?.[lv] || 'FLOOR ' + (lv + 1); },
     ink(t) {
       return t.wall ? '#637789' : t.glass ? '#6a9ba8' : t.door ? '#ad9369' : t.hedge ? '#354e44' :
@@ -267,9 +275,10 @@
       }
     },
     glyph(c, kind, x, y, size, angle = 0) {
-      const path = glyphs[kind]; if (!path || !Number.isFinite(x + y)) return;
-      const col = kind === 'player' ? '#9af5ce' : kind === 'objective' ? '#ffd276' : kind === 'exit' ? '#85dfaa' : linkInk;
+      const path = glyphs[kind] || devicePaths[kind]; if (!path || !Number.isFinite(x + y)) return;
+      const col = kind === 'player' ? '#9af5ce' : kind === 'objective' ? '#ffd276' : kind === 'exit' ? '#85dfaa' : deviceInk[kind] || linkInk;
       c.save(); c.translate(x, y); c.scale(size / 12, size / 12);
+      if (devicePaths[kind]) c.scale(.78, .78);
       if (kind === 'player') c.rotate(angle);
       c.lineJoin = 'round'; c.lineCap = 'round';
       if (kind === 'player' || kind === 'objective') {

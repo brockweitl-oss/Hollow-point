@@ -2,10 +2,7 @@
 (() => {
   const G = HP.game, T = HP.T;
   const symbols = {
-    panel: new Path2D('M-6 3h12 M-4 2v-3a4 4 0 0 1 8 0v3 M0 -7v-1 M-6 -5l-1 -1 M6 -5l1 -1'),
-    breaker: new Path2D('M2 -7l-7 8h5l-2 6 7-9H0z'),
-    generator: new Path2D('M-6 -4h12v8H-6z M-3 -6v2 M3 -6v2 M-3 0h6'),
-    switch: new Path2D('M-2 3v-2a4 4 0 1 1 4 0v2z M-2 6h4'),
+    ...HP.cartography.devicePaths,
     off: new Path2D('M-5 5l10 -10'),
     paused: new Path2D('M-2 -4v8 M2 -4v8'),
     broken: new Path2D('M-4 -4l8 8 M4 -4l-8 8')
@@ -17,8 +14,9 @@
     const context = p.ctx || {};
     const selected = context.pn || context.b || context.sw || context.cm || (context.kind === 'gen' && G.power.gen);
     let caption = null, nearest = Infinity;
-    const visible = (d, x = d.x, y = d.y) => d.level === p.level && onScreen(d.x, d.y, 24) &&
-      L.seen[Math.floor(y / T) * L.w + Math.floor(x / T)];
+    const intel = G.stats.intel > 0;
+    const visible = (d, x = d.x, y = d.y, marked = false) => d.level === p.level && onScreen(d.x, d.y, 24) &&
+      (marked || L.seen[Math.floor(y / T) * L.w + Math.floor(x / T)]);
     const distance = d => Math.hypot(p.x - (d.sx ?? d.x), p.y - (d.sy ?? d.y));
     function mark(d, symbol, color) {
       c.save();
@@ -36,25 +34,25 @@
       caption = { d, text, color }; nearest = score;
     }
     const muted = '#adb8bd', lineLive = G.secPower();
-    for (const box of G.power.boxes) if (visible(box, box.sx, box.sy)) {
+    for (const box of G.power.boxes) if (visible(box, box.sx, box.sy, intel)) {
       const tripped = !G.power.on && box === G.power.cutBox;
       const ink = tripped ? '#ffdf99' : G.power.on ? '#a9daff' : muted;
       const label = tripped ? (G.power.fixer ? 'BREAKER UNDER REPAIR' : 'TRIPPED BREAKER') : G.power.on ? 'MAINS ON' : 'MAINS OFF';
       mark(box, 'breaker', ink); identify(box, label, ink, 3 * T);
     }
     const gen = G.power.gen;
-    if (gen && visible(gen, gen.sx, gen.sy)) {
+    if (gen && visible(gen, gen.sx, gen.sy, intel)) {
       const ink = gen.dead ? muted : G.power.backup ? '#ffdf99' : '#a9daff';
       mark(gen, 'generator', ink);
       identify(gen, gen.dead ? 'BACKUP DISABLED' : G.power.backup ? 'BACKUP RUNNING' :
         !G.power.on ? 'BACKUP IN ' + HP.facility.backupRemaining() + 's' : 'BACKUP READY', ink, 3 * T);
     }
-    for (const panel of G.panels) if (visible(panel)) {
+    for (const panel of G.panels) if (visible(panel, panel.x, panel.y, intel)) {
       const ink = !panel.dead && lineLive ? '#ff9b83' : muted;
       mark(panel, 'panel', ink);
       identify(panel, panel.dead ? 'PANEL CUT' : G.alarm.on && lineLive ? 'STOP SIREN HERE' : lineLive ? 'ALARM PANEL' : 'PANEL OFFLINE', ink, 3 * T);
     }
-    for (const sw of G.roomSwitches) if (visible(sw) && distance(sw) <= 3 * T) {
+    for (const sw of G.roomSwitches) if (visible(sw, sw.x, sw.y, intel) && (intel || distance(sw) <= 3 * T)) {
       const lit = G.power.on && sw.lamps.some(lamp => lamp.on && !lamp.broken);
       const ink = lit ? '#ffdf99' : muted;
       mark(sw, 'switch', ink); identify(sw, !G.power.on ? 'ROOM WITHOUT POWER' : lit ? 'ROOM LIGHTS ON' : 'ROOM LIGHTS OFF', ink, 2 * T);
