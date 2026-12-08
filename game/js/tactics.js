@@ -63,6 +63,7 @@
         .sort((a, b) => HP.dist(a.x, a.y, tx, ty) - HP.dist(b.x, b.y, tx, ty))[0];
       HP.audio.play('shot_sup', owner.x, owner.y, .3, 1.4);
       if (!target || HP.dist(target.x, target.y, tx, ty) > 55) { F.ring(tx, ty, 12, UT.dart.col, L.idx, .2); return; }
+      if (owner === G.player) G.stats.combat = true;
       if (target.def.boss || target.tag || target.def.frontArmor || target.def.shield) target.stagger(.8, null);
       else target.kill({ silent: true, ko: true, ang: target.ang, force: 0 });
       F.ring(target.x, target.y, 22, UT.dart.col, L.idx, .3); return;
@@ -86,6 +87,7 @@
       for (const e of G.enemies) {
         if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const a = Math.atan2(e.y - y, e.x - x);
         let dmg = 250 * (1 - d / R) + 30; if (e.ducked() && !L.los(x, y, e.x, e.y, true)) dmg *= .35; if (e.def.frontArmor) dmg *= .6;
+        if (n.owner === p) G.stats.combat = true;
         e.hp -= dmg; e.an.hurt = .2; F.blood(e.x, e.y, a, lv, 2);
         if (e.hp <= 0) e.kill({ ang: a, force: 420 }); else { e.stagger(1.3, a); if (e.state !== 'combat') e.alertTo({ x, y, level: lv }, true); }
       }
@@ -98,7 +100,7 @@
     } else if (n.kind === 'flash') {
       const R = UT.flash.r; HP.audio.play('flashbang', x, y, 1) || HP.audio.play('shot', x, y, 1); G.blasts.push({ x, y, level: lv, t: 0, life: .3, r: 150, col: '255,255,255' }); F.ring(x, y, R, '255,255,255', lv, .35);
       if (here) { F.flash = Math.max(F.flash, 1); F.addShake(7); }
-      for (const e of G.enemies) { if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const full = Math.cos(HP.angDiff(e.aim, Math.atan2(y - e.y, x - e.x))) > -.15, k = (full ? 1 : .35) * (1 - d / R * .55) * (n.owner === p ? HP.M.flashK : 1); e.blind = Math.max(e.blind || 0, 5 * k); e.deafT = G.time + 3 + 4 * k; e.stagger(full ? 1.2 : .45, Math.atan2(e.y - y, e.x - x)); e.vx *= .2; e.vy *= .2; e.bfT = HP.rand(.5, 1); F.text(e.x, e.y - 40, full ? 'BLINDED' : 'DAZED', '#fff', lv); }   // like a real bang: look at it and you are out of the fight; turn away and you only lose a beat
+      for (const e of G.enemies) { if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; if (n.owner === p) G.stats.combat = true; const full = Math.cos(HP.angDiff(e.aim, Math.atan2(y - e.y, x - e.x))) > -.15, k = (full ? 1 : .35) * (1 - d / R * .55) * (n.owner === p ? HP.M.flashK : 1); e.blind = Math.max(e.blind || 0, 5 * k); e.deafT = G.time + 3 + 4 * k; e.stagger(full ? 1.2 : .45, Math.atan2(e.y - y, e.x - x)); e.vx *= .2; e.vy *= .2; e.bfT = HP.rand(.5, 1); F.text(e.x, e.y - 40, full ? 'BLINDED' : 'DAZED', '#fff', lv); }   // like a real bang: look at it and you are out of the fight; turn away and you only lose a beat
       if (here && !p.dead) { const d = HP.dist(x, y, p.x, p.y); if (d < R * .8 && L.los(x, y, p.x, p.y)) { const facing = Math.cos(HP.angDiff(p.ang, Math.atan2(y - p.y, x - p.x))) > -.3 ? 1 : .4; G.whiteout = Math.max(G.whiteout, 2.2 * facing * (1 - d / (R * .8)) + .3); } }
       G.noise(x, y, lv, 620, 'blast', n.owner);
     } else if (n.kind === 'gas') {
@@ -106,6 +108,7 @@
       const R = UT.gas.r; HP.audio.play('impact', x, y, .5, .6); F.ring(x, y, R, '150,230,170', lv, .7); G.noise(x, y, lv, 60, 'impact', n.owner);
       for (let i = 0; i < 22; i++) { const a = HP.rand(0, 7), s = HP.rand(10, 70); F.p({ x: x + Math.cos(a) * HP.rand(0, R * .5), y: y + Math.sin(a) * HP.rand(0, R * .5), vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(1.2, 2.6), size: HP.rand(9, 18), color: i % 3 ? '150,230,170' : '210,245,220', layer: 2, kind: 'smoke', level: lv, drag: 2 }); }
       for (const e of G.enemies) { if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue;
+        if (n.owner === p) G.stats.combat = true;
         if (e.def.boss || e.tag || e.def.frontArmor || e.def.shield) { e.stagger(1.4, null); e.blind = Math.max(e.blind || 0, 2.5); F.text(e.x, e.y - 34, 'COUGHING', '#9fe0b0', lv); } else { e.kill({ silent: true, ko: true, ang: e.ang, force: 0 }); F.text(e.x, e.y - 34, 'ASLEEP', '#9fe0b0', lv, true); } }
     } else if (n.kind === 'coin') {
       // a coin on the floor: every man in earshot turns to look, the nearest walks over

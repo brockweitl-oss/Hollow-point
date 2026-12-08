@@ -40,7 +40,7 @@
     G.enemies = []; G.bullets = []; G.pickups = []; G.noises = []; G.bodies = []; G.marks = []; G.ropes = [];
     G.alarm = { on: false, t: 0, runner: null, reinforced: false, count: 0 }; G.alert = 0; // 0 calm 1 suspicious 2 searching 3 combat
     G.lkp = null; G.combatT = 0; G.seenT = 99; G.cautionT = 0;
-    G.stats = { kills: 0, headshots: 0, takedowns: 0, finishers: 0, spotted: 0, alarms: 0, shots: 0, hits: 0, time: 0, combo: 0, bestCombo: 0, loot: 0, vipKilled: false };
+    G.stats = { combat: false, closeGunKills: 0, kills: 0, headshots: 0, takedowns: 0, finishers: 0, spotted: 0, alarms: 0, shots: 0, hits: 0, time: 0, combo: 0, bestCombo: 0, loot: 0, vipKilled: false };
     G.obj = {}; G.done = false; G.result = null; G.xp = 0;
     decals = G.levels.map(l => { const c = document.createElement('canvas'); c.width = l.pw; c.height = l.ph; return { c, ctx: c.getContext('2d'), dirty: true }; }); G.decals = decals;
     // props stamp + list
@@ -128,11 +128,12 @@
     return w.spread * scale * (1 + (owner.bloom || 0));
   };
   G.fire = (owner, w, x, y, ang, dmgMul) => {
+    if (owner.team !== G.player.team && owner.level === G.player.level) G.stats.combat = true;
     if (owner && owner.an) owner.an.fireAt = G.time;
     const n = w.pellets || 1, spread = G.shotSpread(owner, w);
     for (let i = 0; i < n; i++) {
       const a = ang + (Math.random() - .5) * 2 * spread;
-      G.bullets.push({ x, y, px: x, py: y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, level: owner.level, dmg: w.dmg * (dmgMul || 1), owner, team: owner.team, w, dist: 0, max: w.range * 1.5, crit: owner.forceCrit || Math.random() < (w.crit || 0) + (owner.critBonus || 0), a });
+      G.bullets.push({ x, y, px: x, py: y, gunX: owner.x, gunY: owner.y, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, level: owner.level, dmg: w.dmg * (dmgMul || 1), owner, team: owner.team, w, dist: 0, max: w.range * 1.5, crit: owner.forceCrit || Math.random() < (w.crit || 0) + (owner.critBonus || 0), a });
     }
     if (owner === G.player) owner.bloom = Math.min(1.8, (owner.bloom || 0) + (w.kind === 'smg' ? .14 : w.kind === 'rifle' ? (w.rof > 4 ? .2 : .55) : w.kind === 'shotgun' ? .6 : .32) * (w.bloomK || 1));   // recoil builds: the first round goes where you look, the tenth does not
     HP.fx.muzzle(x, y, ang, owner.level, w);

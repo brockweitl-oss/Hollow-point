@@ -61,7 +61,7 @@ module.exports = async (page) => {
     check(G.bodies.some(b => b.e?.idx === g.idx && b.tuck && b.e.gko), 'hidden KO lost on retry');
     HP.ui.results(true);
     const debrief=document.getElementById('res-route').textContent;
-    check(debrief.includes('FINISHED AS GHOST') && debrief.includes('1 guard knockout') && debrief.includes('search settled'), 'debrief reason');
+    check(debrief.includes('FINISHED AS KNOCKOUT') && debrief.includes('1 guard knockout') && debrief.includes('subdued a guard'), 'debrief reason');
     HP.profile.mission = 'club'; G.start(HP.missions.club);
     const v=G.civs[0], cguard=G.enemies.find(e => e.weapon && !e.vip && !e.tag);
     check(v && cguard,'civilian test setup');

@@ -4,6 +4,7 @@
   const sent = new WeakMap();
   const event = HP.witnessEvent;
   HP.witnessEvent = function (kind, message, at, source, listeners = []) {
+    if (kind === 'body') G.stats.bodyDiscovered = true;
     const before = G.rt?.history?.at(-1);
     event.apply(this, arguments);
     const logged = G.rt?.history?.at(-1);
@@ -16,6 +17,20 @@
     if (kind === 'interrupt') U.addFeed('Radio interrupted · ' + logged.source, '#a9d7df');
     if (kind === 'recovery') U.addFeed('Ghost recovered · search clear', '#91dbad');
   };
+
+  // A live camera has seen the body by the time it asks the desk to route a report.
+  // Interrupting the report can still prevent dispatch.
+  const route = HP.secroom.route;
+  HP.secroom.route = function (kind, camera, subject, report) {
+    if (kind === 'body' && !HP.secroom.down()) G.stats.bodyDiscovered = true;
+    return route.apply(this, arguments);
+  };
+
+  function civilianSawBody(v) {
+    // Guests retain the event kind. Other civilians record an unidentified location
+    // when they find a body and an identified sighting when they see Wraith fire.
+    return v.wit?.kind === 'body' || (v.observation && !v.observation.identified);
+  }
 
   function contactLabel(e) {
     if (e.dead || e.gdSurr || e.type === 'dog') return '';
@@ -71,6 +86,9 @@
   const update = G.updateSecurity;
   G.updateSecurity = function (dt) {
     update.call(this, dt);
+    if (!G.stats.bodyDiscovered && G.bodies.length && G.civs?.some(civilianSawBody)) {
+      G.stats.bodyDiscovered = true;
+    }
     const rt = G.rt;
     if (!rt?.on || G.done || U.tipsOff || !rt.tier) return;
     if (G.time < (rt.nextContactHint || 0)) return;

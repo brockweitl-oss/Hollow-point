@@ -6,6 +6,24 @@
   const replay = document.getElementById('res-replay');
   const results = ui.results;
   ui.results = function (win) {
+    const { rt, stats } = HP.game;
+    // Grade the completed contract before the route system pays and records mastery.
+    if (win && rt?.on) {
+      let floor = 0, reason = '';
+      if (!HP.hunterClean(stats)) {
+        floor = 3;
+        reason = stats.alarms ? 'An alarm was raised during the contract.' : 'A body was discovered during the contract.';
+      } else if (!HP.combatFree(stats)) {
+        const handsOnly = rt.ko > 0 && !rt.lethal && !rt.shot && !stats.finishers && !stats.fought;
+        floor = handsOnly ? 1 : 2;
+        reason = handsOnly ? 'Wraith subdued a guard during the contract.' : 'Wraith engaged in combat during the contract.';
+      }
+      if (floor > rt.tier) {
+        rt.tier = floor;
+        rt.key = ['ghost', 'ko', 'hunter', 'loud'][floor];
+        rt.reason = reason;
+      }
+    }
     const result = results.apply(this, arguments);
     const mission = HP.game.mission;
     if (!mission || mission.tutorial || mission.training) return result;

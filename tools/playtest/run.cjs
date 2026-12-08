@@ -22,6 +22,7 @@ const fixtures = {
   'campaign-board': require('./campaign-board.cjs'),
   'story-reader': require('./story-reader.cjs'),
   debrief: require('./debrief.cjs'),
+  'challenge-rules': require('./challenge-rules.cjs'),
   facility: require('./facility.cjs'),
   cameras: require('./cameras.cjs'), 'carry-drop': require('./carry-drop.cjs'), layout: require('./layout.cjs'), 'weapon-cards': require('./weapon-cards.cjs'), weapons: require('./weapons.cjs'), economy: require('./economy.cjs'), stairs: require('./stairs.cjs'), cartography: require('./cartography.cjs'), visuals: require('./visuals.cjs'), effects: require('./effects.cjs'), stride: require('./stride.cjs'), traverse: require('./traverse.cjs'), patrol: require('./patrol.cjs'), device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs'), secroom: require('./secroom.cjs'), gala_intel: require('./gala_intel.cjs'), gala_cover: require('./gala_cover.cjs'), gala_loud: require('./gala_loud.cjs'), gala_staff: require('./gala_staff.cjs'), gala_story: require('./gala_story.cjs') };
 const contracts = require('./contracts.cjs');

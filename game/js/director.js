@@ -36,11 +36,15 @@
   HP.unlocked = () => HP.CAMPAIGN.filter((id, i) => i === 0 || P.cleared[HP.CAMPAIGN[i - 1]] || P.cleared[id]);
   // ---------------- challenges ----------------
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const combatFree = HP.combatFree = s =>
+    !(s.combat || s.civ || s.grabs || s.hits || s.kills || s.takedowns || s.finishers || s.fought);
+  const hunterClean = HP.hunterClean = s => !s.alarms && !s.bodyDiscovered;
   const CH = [
-    { id: 'ghost', name: 'Ghost', text: () => 'Never be spotted', ok: S => S.spotted === 0, stealth: 1 },
+    { id: 'ghost', name: 'Ghost', text: () => 'Finish without combat', ok: combatFree, stealth: 1 },
+    { id: 'hunter', name: 'Hunter', text: () => 'No alarms raised or bodies discovered', ok: hunterClean, stealth: 1 },
     { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0 && !S.fought, stealth: 1 },
     { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 240), ok: (S, m) => S.time < (m.par || 240) },
-    { id: 'wick', name: 'Gun-fu', text: () => 'Three finishers', ok: S => S.finishers >= 3 },
+    { id: 'wick', name: 'Gun-fu', text: () => 'Land three finishers or gun kills within two tiles, in any combination', ok: S => (S.finishers || 0) + (S.closeGunKills || 0) >= 3 },
     { id: 'cell', name: 'Inside Source', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
     { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 && !G.stats.checkpointDeath },
   ];

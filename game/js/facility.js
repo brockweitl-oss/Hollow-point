@@ -74,6 +74,10 @@
   HP.go = function (screen) {
     const result = go.apply(this, arguments);
     if (screen === 'brief') {
+      const approach = document.querySelector('#br-plan .rt-lad + .rt-rule');
+      if (approach && !HP.mission().raid) {
+        approach.textContent = 'Lose every witness and conceal exposed bodies to end a search. The debrief remembers the whole contract. Ghost requires no combat. Hunter allows gunfire and requires zero alarms and zero bodies discovered.';
+      }
       const rule = document.querySelector('#br-plan .rt-key + .rt-rule');
       if (rule) {
         rule.textContent = rule.textContent.replace('all must be cut to silence the alarm',

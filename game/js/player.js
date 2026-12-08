@@ -276,6 +276,7 @@
       if (k >= 1) { this.state = 'normal'; this.cmbAt = G.time; if (this.meleeBuf && this.cmb < 2) { this.meleeBuf = false; this.meleeCd = 0; this.chain = e; this.doMelee(); } }
     }
     strike(e) {
+      G.stats.combat = true;
       const a = this.tdAng, aware = e.state === 'combat' || e.hostileT > 0, mv = this.ml.mv; let dmg = aware ? 42 : 115, stg = 1.15;
       if (e.def.frontArmor) { dmg = aware ? 24 : 55; stg = .55; }
       dmg *= mv.dm * HP.M.meleeDmg; stg *= HP.M.meleeStag * (mv.kick ? 1.2 : 1); if (HP.M.melee === 'knife' && !aware && !e.def.frontArmor) dmg = 999;
@@ -518,6 +519,7 @@
       const w = this.w; if (this.fireCd > 0 || this.reloadT > 0) return false;
       if (w.ammo <= 0) { if (w.reserve > 0) this.startReload(); else { HP.audio.play('empty', this.x, this.y, .5); this.fireCd = .3; if (this.weapons[1 - this.wi]) this.swap(); } return false; }
       w.ammo--; this.fireCd = 1 / w.rof; G.stats.shots++;
+      if (tg && !light) G.stats.combat = true;
       if (this.cover && !this.blindFire) this.peekT = Math.max(this.peekT, .2);
       const m = this.shotOrigin(I.touchAimMode && (tg || light));
       this.critBonus = tg && tg.state !== 'combat' && !(tg.hostileT > 0) ? .75 : (this.state === 'dive' ? .25 : 0); // unaware targets: near-certain headshot
@@ -659,7 +661,7 @@
     }
     // ---------------- takedowns and gun-fu finishers ----------------
     // ---------------- human shield: grab him from behind, walk him, question him, put him down ----------------
-    grab(e) { this.hostage = e; e.grabbed = true; e.held = true; e.vx = e.vy = 0; e.holdT = 18; e.flash = false; this.leaveCover(); this.dropDrag(); this.stance = 'stand'; this.focusOn && this.endFocus(false); HP.audio.play('takedown', this.x, this.y, .5); F.text(e.x, e.y - 40, 'GRABBED', '#9fe8b0', this.level); this.an.sq.x = .88; G.stats.grabs = (G.stats.grabs || 0) + 1; }
+    grab(e) { G.stats.combat = true; this.hostage = e; e.grabbed = true; e.held = true; e.vx = e.vy = 0; e.holdT = 18; e.flash = false; this.leaveCover(); this.dropDrag(); this.stance = 'stand'; this.focusOn && this.endFocus(false); HP.audio.play('takedown', this.x, this.y, .5); F.text(e.x, e.y - 40, 'GRABBED', '#9fe8b0', this.level); this.an.sq.x = .88; G.stats.grabs = (G.stats.grabs || 0) + 1; }
     releaseHostage(why) { const e = this.hostage; if (!e) return; this.hostage = null; e.held = false; e.grabbed = false; if (e.dead) return; e.stagger(1.3, this.ang); e.sus = 1; e.spot(); if (why) F.text(e.x, e.y - 40, why, '#ffd060', this.level); }
     interrogate(e = this.hostage) { if (!e || e.talked || e.dead) return; e.talked = true; G.intelT = 45; e.holdT = Math.max(e.holdT, 6); HP.audio.play('ui', null, null, .8, .8); F.text(e.x, e.y - 46, HP.pick(['"Okay! Okay! I\'ll talk!"', '"They\'re all over the floor!"', '"Don\'t! I\'ll tell you!"']), '#ffd060', this.level, true); HP.ui.banner('INTEL', 'Patrol routes and guards marked for 45 seconds', '#ffd060', 2.2); HP.addXP(30, 'Interrogation'); }
     updateHostage(dt, L) {
@@ -667,6 +669,7 @@
       this.stance = 'stand'; e.x = this.x + Math.cos(this.ang) * 17; e.y = this.y + Math.sin(this.ang) * 17; e.ang = e.aim = this.ang; e.holdT -= dt; if (e.holdT <= 0) this.releaseHostage('BROKE FREE');
     }
     startTakedown(e, stealth, force) {
+      G.stats.combat = true;
       this.state = 'takedown'; this.st = 0; this.victim = e; this.tdStealth = stealth; e.grabbed = true; e.vx = e.vy = 0; this.leaveCover(); this.dropDrag(); this.invuln = stealth ? .3 : 1.2; this.finCd = stealth ? .3 : 1.6;
       const L = G.levels[this.level], A0 = this.tdAng = Math.atan2(e.y - this.y, e.x - this.x), free = (x, y) => L.walkable(Math.floor(x / T), Math.floor(y / T)); this.stance = 'stand'; this.td = { x0: this.x, y0: this.y, hitDone: false }; this.tdN++;
       this.td.bodyOffset = Math.max(0, e.r - 13);
@@ -780,12 +783,12 @@
       if (this.w.ammo <= 0 || !this.clearMark(e)) { q.i++; return; }
       this.ang = HP.turnTo(this.ang, Math.atan2(e.y - this.y, e.x - this.x), rdt * 46);
       if (q.t <= 0) {
-        const w = this.w, m = this.muzzlePos(); this.ang = Math.atan2(e.y - this.y, e.x - this.x); w.ammo--; G.stats.shots++; G.stats.hits++; this.an.fireAt = G.time;
+        const w = this.w, m = this.muzzlePos(); this.ang = Math.atan2(e.y - this.y, e.x - this.x); w.ammo--; G.stats.combat = true; G.stats.shots++; G.stats.hits++; this.an.fireAt = G.time;
         F.muzzle(m.x, m.y, this.ang, this.level, w); HP.audio.play(w.snd, m.x, m.y, 1); F.tracer(m.x, m.y, e.x + tg.ox, e.y + tg.oy, this.level, '255,240,210', 2.4); this.an.recoil.v -= 120; F.addShake(4); F.kickCam(this.ang, 5); G.noise(m.x, m.y, this.level, w.noise, 'shot', this);
         if (!e.dead) {
           let dmg = w.dmg * (w.pellets || 1) * (w.pellets ? 1.6 : 3) * HP.M.focusDmg; if (e.def.frontArmor || e.def.shield) dmg *= .6; if (e.state !== 'combat' && !(e.hostileT > 0)) dmg *= 1.5;
           F.blood(e.x, e.y, this.ang, this.level, 2); HP.ui.hitmarker(true, e.hp - dmg <= 0); e.hp -= dmg; e.an.hurt = .2;
-          if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260, loud: !w.suppressed, shot: 1 }); HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
+          if (e.hp <= 0) { e.kill({ ang: this.ang, head: true, force: 260, loud: !w.suppressed, shot: 1, gunX: this.x, gunY: this.y }); HP.addXP(15, 'Dead Eye'); } else { e.stagger(.5, this.ang); F.text(e.x, e.y - 30, Math.round(dmg) + '', '#ffcf50', this.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); } }
         }
         q.i++; q.t = Math.max(.07, .5 / Math.max(3, w.rof)); F.stop(.02);
       }
@@ -943,7 +946,7 @@
       this.vx += Math.cos(b.a) * 60; this.vy += Math.sin(b.a) * 60;
       if (this.hp <= 0) this.die(b);
     }
-    hurtMelee(d, ang) { if (this.invuln > 0 || this.dead) return; HP.ui.dmgFrom(ang + Math.PI); this.hp -= d; this.regenT = HP.M.regenDelay; this.an.hurt = .5; F.addShake(7); F.vignette = 1; HP.audio.play('punch', this.x, this.y, .9); this.vx += Math.cos(ang) * 200; this.vy += Math.sin(ang) * 200; if (this.hp <= 0) this.die({ a: ang, owner: null }); }
+    hurtMelee(d, ang) { G.stats.combat = true; if (this.invuln > 0 || this.dead) return; HP.ui.dmgFrom(ang + Math.PI); this.hp -= d; this.regenT = HP.M.regenDelay; this.an.hurt = .5; F.addShake(7); F.vignette = 1; HP.audio.play('punch', this.x, this.y, .9); this.vx += Math.cos(ang) * 200; this.vy += Math.sin(ang) * 200; if (this.hp <= 0) this.die({ a: ang, owner: null }); }
     die(b) {
       if (this.painkillers > 0 && this.lsN < HP.M.lastStands) { // LAST STAND: time crawls; drop someone to get back up
         this.lastStandUsed = true; this.lsN++; this.painkillers--; this.hp = 1; this.lastStand = 3.2; this.invuln = .4; this.stance = 'prone'; this.state = 'normal'; this.vaulting = false; this.leaveCover(); F.slowmo(.2, 3.2); HP.ui.banner('LAST STAND', 'Drop someone to get back up', '#ff5050', 2); HP.audio.play('heartbeat'); this.lsKills = G.stats.kills; return;

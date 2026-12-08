@@ -271,6 +271,7 @@
     S.log.push({ k: 'cowed', id: v.witnessId, t: G.time });
   }
   function knockOut(S, v, p) {
+    G.stats.combat = true;
     v.state = 'dead'; v.t = 0; v.ko = true; v.wit = null; v.vx = v.vy = 0; v.ang = p.ang + PI; HP.audio.play('bodyfall', v.x, v.y, .5); F.text(v.x, v.y - 38, 'OUT COLD', '#c9d2dc', v.level);
     S.log.push({ k: 'ko', id: v.witnessId, t: G.time });
   }

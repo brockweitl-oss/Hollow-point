@@ -365,7 +365,9 @@
     }
     // ---------- damage ----------
     hit(b, hx, hy) {
-      if (this.dead) return; let dmg = b.dmg; if (b.team === 0) { if (this.state !== 'combat' && !(this.hostileT > 0)) dmg *= HP.M.unawareDmg; if (G.player.focusOn) dmg *= HP.M.focusDmg; if (G.player.light < .3) dmg *= HP.M.darkDmg; if (this.blind > 0) dmg *= HP.M.blindDmg; if (HP.dist(G.player.x, G.player.y, this.x, this.y) < 110) dmg *= HP.M.pbDmg; } const fromFront = Math.cos(HP.angDiff(this.ang, b.a + Math.PI)) > .25; let head = b.crit;
+      if (this.dead) return;
+      if (b.owner === G.player) G.stats.combat = true;
+      let dmg = b.dmg; if (b.team === 0) { if (this.state !== 'combat' && !(this.hostileT > 0)) dmg *= HP.M.unawareDmg; if (G.player.focusOn) dmg *= HP.M.focusDmg; if (G.player.light < .3) dmg *= HP.M.darkDmg; if (this.blind > 0) dmg *= HP.M.blindDmg; if (HP.dist(G.player.x, G.player.y, this.x, this.y) < 110) dmg *= HP.M.pbDmg; } const fromFront = Math.cos(HP.angDiff(this.ang, b.a + Math.PI)) > .25; let head = b.crit;
       if (this.def.shield && this.shieldUp !== false && this.stag <= 0 && Math.abs(HP.angDiff(this.aim, b.a + Math.PI)) < this.def.shield && this.state === 'combat') { // shield stops it
         F.impact(hx, hy, b.a, this.level, 'stone'); HP.audio.play('hit_armor', hx, hy, .7); this.an.rec.v += 60; this.x += Math.cos(b.a) * 2; this.y += Math.sin(b.a) * 2; this.blockN = (this.blockN || 0) + 1; if (this.blockN > 14) { this.stagger(1.6, b.a); this.blockN = 0; F.text(this.x, this.y - 36, 'GUARD BROKEN', '#ffd070', this.level); } return;
       }
@@ -377,7 +379,15 @@
       F.blood(hx, hy, b.a, this.level, head ? 2 : 1); this.vx += Math.cos(b.a) * (b.w.knock || 70); this.vy += Math.sin(b.a) * (b.w.knock || 70);
       HP.ui.hitmarker(head, this.hp <= 0); F.text(hx + HP.rand(-8, 8), hy - 18, Math.round(dmg) + (head ? '!' : ''), head ? '#ffcf50' : '#e8ecf0', this.level, head);
       if (b.w.knock && !this.def.frontArmor && Math.random() < .5) this.stagger(.7, b.a); else if (head && this.hp > 0 && !this.def.frontArmor) this.stagger(.45, b.a);
-      if (this.hp <= 0) { this.kill({ weaponKind: b.owner === G.player ? b.w.kind : null, ang: b.a, head, force: (b.w.knock || 120) + (head ? 80 : 0), silent: !!b.w.suppressed }); return; }
+      if (this.hp <= 0) {
+        const cause = { ang: b.a, head, force: (b.w.knock || 120) + (head ? 80 : 0), silent: !!b.w.suppressed };
+        if (b.owner === G.player) {
+          cause.weaponKind = b.w.kind;
+          cause.gunX = b.gunX ?? b.owner.x;
+          cause.gunY = b.gunY ?? b.owner.y;
+        }
+        this.kill(cause); return;
+      }
       if (this.state !== 'combat') { // survived: knows roughly where it came from
         const p = G.player; this.aim = b.a + Math.PI; if (this.canSee(p, G.levels[this.level]) > 0 || HP.dist(this.x, this.y, p.x, p.y) < 240) { this.sus = 1; this.spot(); } else { this.alertTo({ x: this.x - Math.cos(b.a) * 200, y: this.y - Math.sin(b.a) * 200 }, true); this.radio({ x: this.x, y: this.y, level: this.level }, 420); }
       }
@@ -389,7 +399,9 @@
       const f = o.force || 0; this.vx = Math.cos(o.ang || 0) * f; this.vy = Math.sin(o.ang || 0) * f; this.sq = o.takedown ? .9 : .7;
       if (this.weapon && !o.takedown) F.dropGun(this.x, this.y, o.ang != null ? o.ang : this.ang, this.level, this.spr !== 'guard' && this.spr !== 'vip' && this.spr !== 'officer' && this.spr !== 'shield');
       const wasCombat = this.state === 'combat'; this.state = 'dead'; G.bodies.push({ x: this.x, y: this.y, level: this.level, found: false, e: this });
-      const S = G.stats; S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
+      const S = G.stats;
+      if (o.gunX != null && HP.dist(o.gunX, o.gunY, this.x, this.y) <= 2 * T) S.closeGunKills = (S.closeGunKills || 0) + 1;
+      S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
         S.vipKilled = true;
         if (!this.tag && G.obj.voss && G.obj.voss.bonus) {
           G.obj.voss.done = true;
