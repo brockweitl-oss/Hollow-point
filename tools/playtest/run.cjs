@@ -5,7 +5,7 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
-  pace: require('./pace.cjs'),
+  pace: require('./pace.cjs'), careers: require('./careers.cjs'),
   wheel: require('./wheel.cjs'),
   nodogs: require('./nodogs.cjs'),
   jobs: require('./jobs.cjs'),

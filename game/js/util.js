@@ -24,5 +24,5 @@ HP.spring = (s, target, k, damp, dt) => {
   const f = (target - s.x) * k - s.v * damp;
   s.v += f * dt; s.x += s.v * dt; return s.x;
 };
-HP.save = (k, v) => { try { localStorage.setItem('hp_' + k, JSON.stringify(v)); } catch (e) {} };
+HP.save = (k, v) => { if (HP.saveLock) return; try { localStorage.setItem('hp_' + k, JSON.stringify(v)); } catch (e) {} };
 HP.load = (k, d) => { try { const v = localStorage.getItem('hp_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
