@@ -63,7 +63,7 @@ button:active{transform:scale(.97)}
 .tagk{display:inline-block;font-size:9px;letter-spacing:.14em;border:1px solid #58ff86;color:#58ff86;padding:0 4px;margin-left:4px;vertical-align:1px}
 .keys{font-size:11px;color:#8b97a5;line-height:1.7;max-width:60ch}
 #facility-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:32em;width:90%;margin:8px auto;font-size:13px;text-align:center}
-#facility-status span,#facility-status strong{display:block}#facility-status span{font-size:11px;color:#bbc7ce}#facility-status strong{color:#eaf1ed}#facility-status p{grid-column:1/-1;margin:3px 0;line-height:1.35;color:#c8d3da}
+#facility-status span,#facility-status strong{display:block}#facility-status span{font-size:11px;color:#bbc7ce}#facility-status strong{color:#eaf1ed}#facility-status small{display:block;font-size:11px;color:#c8d3da;line-height:1.25}#facility-status p{grid-column:1/-1;margin:3px 0;line-height:1.35;color:#c8d3da}
 </style>
 <style>
 #br-text::before{content:"";width:36px;height:36px;float:left;margin:2px 9px 3px 0;background:center / cover url(assets/img/port_juno.webp);border:1px solid #536470}
@@ -111,7 +111,7 @@ button:active{transform:scale(.97)}
 <div id="scr-play" class="screen" style="display:none"></div>
 <div id="scr-pause" class="screen"><div class="kicker" id="pause-location">PAUSED</div><h2 id="pause-contract">HOLLOW POINT</h2>
   <div class="row" style="justify-content:center"><button class="primary" data-go="resume">Resume</button></div>
-  <div id="facility-status" aria-label="Building security"><div><span>Lighting circuit</span><strong data-lights></strong></div><div><span>Cameras</span><strong data-cameras></strong></div><div><span>Alarm</span><strong data-alarm></strong></div><p data-detail></p></div>
+  <div id="facility-status" aria-label="Building security"><div><span>Lighting circuit</span><strong data-lights></strong><small data-backup></small></div><div><span>Cameras</span><strong data-cameras></strong><small data-loops></small></div><div><span>Alarm</span><strong data-alarm></strong><small data-panels></small></div><p data-detail></p></div>
   <div class="row" style="justify-content:center"><button data-mode="hold">Aim pad only</button><button data-mode="twin">Pad + free drag</button></div>
   <div class="row" style="justify-content:center"><button data-snd>Sound</button><button data-mus>Music</button><button data-tips>Tips</button><button data-go="full">Full screen</button></div>
   <div class="row" style="justify-content:center"><button data-go="play">Restart</button><button data-go="title">Abandon</button></div>

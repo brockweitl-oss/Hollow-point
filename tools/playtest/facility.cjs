@@ -32,6 +32,13 @@ module.exports = async function facility(page) {
         fits:rect.left >= 0 && rect.right <= innerWidth + 1 && box.scrollWidth <= box.clientWidth + 1 };
     });
     assert.deepEqual(summary.fields.map(v => v.toLowerCase()), summary.expected.map(v => v.toLowerCase()));
+    const notes = await page.evaluate(() => {
+      const box = document.querySelector('#facility-status'), s = HP.facility.status();
+      return ['backup','loops','panels'].map(k => box.querySelector('[data-' + k + ']').textContent).join('|') ===
+        [s.backup, s.nextLoop ? 'Feed resumes in ' + s.nextLoop + 's' : '',
+          HP.game.panels.length ? s.panels + '/' + HP.game.panels.length + ' panels intact' : ''].join('|');
+    });
+    assert.ok(notes, 'Pause panel describes the generator, returning feeds and intact panels');
     assert.ok(summary.fits, 'Facility summary fits the pause panel');
     for (const field of ['lights','cameras','alarm','detail']) {
       const reachable = await page.$eval('#facility-status [data-' + field + ']', el => {
@@ -99,6 +106,7 @@ module.exports = async function facility(page) {
     }
   });
   await state('Blackout', 'Live', 'Armed');
+  assert.equal(await page.evaluate(() => HP.facility.status().backup), 'On backup');
   await page.evaluate(() => HP.game.raiseAlarm());
   await page.waitForFunction(() => HP.game.rt.key === 'loud', {timeout:4000});
   const saved = await page.evaluate(() => {
@@ -119,6 +127,7 @@ module.exports = async function facility(page) {
   assert.ok(saved.loop - retried.loop < 1 && retried.loop > 0 && retried.loop <= saved.loop);
   assert.deepEqual({...retried, loop:saved.loop}, {...saved, backup:true, cut:true, switchOff:true});
   await act('gen');
+  assert.equal(await page.evaluate(() => HP.facility.status().backup), 'Backup disabled');
   await state('Blackout', 'No power', 'No power');
   await page.evaluate(() => HP.game.restorePower());
   assert.ok(await page.evaluate(i => HP.game.roomSwitches[i].lamps.every(l => !l.on), sw));
@@ -139,6 +148,7 @@ module.exports = async function facility(page) {
   await state('Powered', 'Live', 'Disabled');
   await act('cam', 0, touch);
   await state('Powered', 'Looped', 'Disabled');
+  assert.ok(await page.evaluate(() => HP.facility.status().nextLoop > 35 && HP.facility.status().nextLoop <= 40));
   await panelScreen();
   await page.evaluate(() => HP.game.killCam(HP.game.cams[0], HP.game.player));
   await state('Powered', 'Destroyed', 'Disabled');

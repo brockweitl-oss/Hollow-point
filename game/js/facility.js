@@ -26,7 +26,12 @@
     else if (feeds === 'Looped') detail = 'Camera feeds resume when their loop timers expire.';
     else if (G.sec.strikes && feeds === 'Live' && alarm === 'Armed') detail = 'Security has seen you on camera. Another detection can sound the alarm.';
     else detail = 'A wall switch controls nearby lights. The main breaker cuts building power.';
-    return { lights, feeds, alarm, detail, live, panels };
+    const backup = !power.gen ? 'No generator' : power.gen.dead ? 'Backup disabled' :
+      power.backup ? 'On backup' : power.genFixer ? 'Backup starting' : 'Backup ready';
+    const timed = cameras.filter(c => c.loop > 0 && c.loop <= 1000);
+    const nextLoop = timed.length && G.secPower() && !HP.secroom?.down?.()
+      ? Math.ceil(Math.min(...timed.map(c => c.loop))) : 0;
+    return { lights, feeds, alarm, detail, live, panels, backup, nextLoop };
   }
 
   function stopSiren() {
@@ -87,6 +92,9 @@
     el.querySelector('[data-lights]').textContent = s.lights;
     el.querySelector('[data-cameras]').textContent = s.feeds === 'Live' ? s.live + '/' + G.cams.length + ' live' : s.feeds;
     el.querySelector('[data-alarm]').textContent = s.alarm;
+    el.querySelector('[data-backup]').textContent = s.backup;
+    el.querySelector('[data-loops]').textContent = s.nextLoop ? 'Feed resumes in ' + s.nextLoop + 's' : '';
+    el.querySelector('[data-panels]').textContent = G.panels.length ? s.panels + '/' + G.panels.length + ' panels intact' : '';
     el.querySelector('[data-detail]').textContent = s.detail;
     return result;
   };

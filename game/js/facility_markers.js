@@ -4,6 +4,7 @@
   const symbols = {
     panel: new Path2D('M-6 3h12 M-4 2v-3a4 4 0 0 1 8 0v3 M0 -7v-1 M-6 -5l-1 -1 M6 -5l1 -1'),
     breaker: new Path2D('M2 -7l-7 8h5l-2 6 7-9H0z'),
+    generator: new Path2D('M-6 -4h12v8H-6z M-3 -6v2 M3 -6v2 M-3 0h6'),
     switch: new Path2D('M-2 3v-2a4 4 0 1 1 4 0v2z M-2 6h4'),
     off: new Path2D('M-5 5l10 -10'),
     paused: new Path2D('M-2 -4v8 M2 -4v8'),
@@ -14,7 +15,7 @@
   HP.drawFacilityMarkers = function (c, p, L, onScreen) {
     const zoom = HP.render.cam.zoom || 1;
     const context = p.ctx || {};
-    const selected = context.pn || context.b || context.sw || context.cm;
+    const selected = context.pn || context.b || context.sw || context.cm || (context.kind === 'gen' && G.power.gen);
     let caption = null, nearest = Infinity;
     const visible = (d, x = d.x, y = d.y) => d.level === p.level && onScreen(d.x, d.y, 24) &&
       L.seen[Math.floor(y / T) * L.w + Math.floor(x / T)];
@@ -37,17 +38,32 @@
     const muted = '#adb8bd', lineLive = G.secPower();
     for (const box of G.power.boxes) if (visible(box, box.sx, box.sy)) {
       const ink = G.power.on ? '#a9daff' : muted;
-      mark(box, 'breaker', ink); identify(box, 'MAIN BREAKER', ink, 3 * T);
+      mark(box, 'breaker', ink); identify(box, G.power.on ? 'MAINS ON' : G.power.fixer ? 'MAINS UNDER REPAIR' : 'MAINS OFF', ink, 3 * T);
+    }
+    const gen = G.power.gen;
+    if (gen && visible(gen, gen.sx, gen.sy)) {
+      const ink = gen.dead ? muted : G.power.backup ? '#ffdf99' : '#a9daff';
+      mark(gen, 'generator', ink);
+      identify(gen, gen.dead ? 'BACKUP DISABLED' : G.power.backup ? 'BACKUP RUNNING' :
+        G.power.genFixer ? 'BACKUP STARTING' : 'BACKUP READY', ink, 3 * T);
     }
     for (const panel of G.panels) if (visible(panel)) {
       const ink = !panel.dead && lineLive ? '#ff9b83' : muted;
       mark(panel, 'panel', ink);
-      identify(panel, panel.dead ? 'PANEL CUT' : lineLive ? 'ALARM PANEL' : 'PANEL OFFLINE', ink, 3 * T);
+      identify(panel, panel.dead ? 'PANEL CUT' : G.alarm.on && lineLive ? 'STOP SIREN HERE' : lineLive ? 'ALARM PANEL' : 'PANEL OFFLINE', ink, 3 * T);
     }
     for (const sw of G.roomSwitches) if (visible(sw) && distance(sw) <= 3 * T) {
       const lit = G.power.on && sw.lamps.some(lamp => lamp.on && !lamp.broken);
       const ink = lit ? '#ffdf99' : muted;
-      mark(sw, 'switch', ink); identify(sw, 'ROOM LIGHTS', ink, 2 * T);
+      mark(sw, 'switch', ink); identify(sw, !G.power.on ? 'ROOM WITHOUT POWER' : lit ? 'ROOM LIGHTS ON' : 'ROOM LIGHTS OFF', ink, 2 * T);
+      if (sw === selected && G.power.on) {
+        c.save(); c.strokeStyle = ink; c.lineWidth = 1.5 / zoom;
+        for (const lamp of sw.lamps) {
+          if (lamp.broken || !visible(sw, lamp.x, lamp.y) || !onScreen(lamp.x, lamp.y, 12) || !L.los(p.x, p.y, lamp.x, lamp.y)) continue;
+          c.beginPath(); c.arc(lamp.x, lamp.y, 7 / zoom, 0, Math.PI * 2); c.stroke();
+        }
+        c.restore();
+      }
     }
     for (const cam of G.cams) if (visible(cam)) {
       let label, symbol = 'off', ink = muted;
@@ -57,7 +73,10 @@
       else if (cam.loop > 0) {
         label = cam.loop > 1000 ? 'FEED DISABLED' : 'CAM PAUSED · ' + Math.ceil(cam.loop) + 's';
         symbol = 'paused'; ink = '#8bd6ef';
-      } else continue; // A live camera already has a wall-clipped cone and detection ring.
+      } else {
+        identify(cam, cam.sees ? 'CAM TRACKING' : 'CAM LIVE', cam.sees ? '#ff9b83' : '#ffdf99', 3 * T);
+        continue;
+      }
       if (distance(cam) <= 6 * T) {
         mark(cam, symbol, ink); identify(cam, label, ink, 4 * T);
       }
