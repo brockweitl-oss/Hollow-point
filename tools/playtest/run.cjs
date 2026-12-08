@@ -5,6 +5,8 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
+  'portrait-editor': require('./portrait-editor.cjs'),
+  'portrait-controls': require('./portrait-controls.cjs'),
   desktop: require('./desktop.cjs'),
   menus: require('./menus.cjs'),
   'campaign-board': require('./campaign-board.cjs'),

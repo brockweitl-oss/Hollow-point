@@ -102,7 +102,7 @@
   U.enemyAt = (x, y) => { if (U.screen !== 'play') return null; const p = G.player, wp = HP.screenToWorld(x, y); let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } } return be; };
   U.hudTap = (x, y) => {
     if (U.screen !== 'play') return false; const w = HP.render.w;
-    if (x > w - 54 && y < 54) { HP.pause(); return true; }
+    if (U.pauseR && x >= U.pauseR[0] && x <= U.pauseR[2] && y >= U.pauseR[1] && y <= U.pauseR[3]) { HP.pause(); return true; }
     { const r = U.wpR, n = U.nvR, pl = G.player; if (r && x > r[0] && x < r[2] && y > r[1] && y < r[3]) { U.hintOnUse('swap'); pl.swap(); return true; } for (const q of (U.chips || [])) { const n = q.r; if (x > n[0] && x < n[2] && y > n[1] && y < n[3]) { U.hintOnUse(q.id); if (q.id === 'sig') HP.sigUse(); else if (q.id === 'nv') pl.toggleNV(); else if (q.id === 'torch') pl.toggleTorch(); else pl.toggleLaser(); return true; } } }
     const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
     let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } }
@@ -145,9 +145,12 @@
   }
   U.draw = (c, W, H, rdt) => {
     if (U.screen !== 'play' && U.screen !== 'pause' && U.screen !== 'result') return; const p = G.player, s = I.uiScale || 1, t = HP.render.t;
-    const safe = 10 + (W > H ? 26 : 0) * 0; const X0 = 14, Y0 = 12;
+    const portrait = W < H, inset = portrait && I.safeArea;
+    const X0 = 14 + (inset?.left || 0), Y0 = 12 + (inset?.top || 0), right = W - (inset?.right || 0);
+    const roomWidth = right - X0, pauseWidth = 54;
+    U.pauseR = [right - pauseWidth, Y0 - 12, right, Y0 + 42];
     // ---- top-left: vitals ----
-    const bw = 150 * s; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, Y0, bw, 9 * s);
+    const bw = portrait ? Math.min(150 * s, roomWidth * .44) : 150 * s; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, Y0, bw, 9 * s);
     for (let i = 0; i < 3; i++) { const sg = p.maxHp / 3, k = HP.clamp((p.hp - i * sg) / sg, 0, 1); c.fillStyle = p.hp < 35 ? '#e04838' : '#e9edf2'; c.fillRect(X0 + i * (bw / 3) + 1, Y0 + 1, (bw / 3 - 2) * k, 9 * s - 2); }
     bar(c, X0, Y0 + 12 * s, bw, 4 * s, p.focus / 100, p.focusOn ? '#8fd0ff' : '#4a9ae0');
     if (p.painkillers > 0) { c.fillStyle = '#e9edf2'; c.fillRect(X0 + bw + 8, Y0, 7 * s, 9 * s); c.fillStyle = '#d33'; c.fillRect(X0 + bw + 8, Y0 + 3 * s, 7 * s, 3 * s); }
@@ -159,12 +162,33 @@
     // how loud you are: your footfall radius on this floor
     U.noiseS = HP.lerp(U.noiseS || 0, HP.clamp(p.noiseR / 230, 0, 1), Math.min(1, rdt * 7)); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, ly + 23 * s, lw, 3 * s); c.fillStyle = U.noiseS > .6 ? '#ff9040' : '#9aa5b2'; c.fillRect(X0, ly + 23 * s, lw * U.noiseS, 3 * s);
     if (G.thunderT > 0) txt(c, 'THUNDER', X0 + lw, ly + 35 * s, 8 * s, '#8fd0ff', 'right', 800); else if (HP.SURF[p.surf] > 1.1 || HP.SURF[p.surf] < .7) txt(c, HP.SURF[p.surf] > 1 ? 'LOUD FLOOR' : 'QUIET FLOOR', X0 + lw, ly + 35 * s, 8 * s, HP.SURF[p.surf] > 1 ? '#ffb060' : '#7fd0a0', 'right', 700);
+    U.bagR = [X0 - 8, Y0 - 12, X0 + bw + 6, Y0 + 68 * s];
+    // Reserve two header columns first, then place the chips below both inventory targets.
+    const L = G.levels[p.level];
+    const miniScale = portrait && L.mini ? Math.min(.625 * s, (roomWidth * .5 - pauseWidth - 12) / L.mini.width, 44 * s / L.mini.height) : .625 * s;
+    const miniBottom = L.mini ? Y0 + L.mini.height * miniScale : Y0;
+    const weaponY = portrait ? Math.max(miniBottom + 34 * s, U.pauseR[3] + 26 * s) : (L.mini ? miniBottom : 60) + 30 * s;
+    let weaponLeft = portrait ? Math.max(X0 + bw + 14, right - 170 * s) : W - 170 * s;
+    let headerBottom = Y0;
     { const list = [{ id: 'torch', t: 'LIGHT', on: p.torch, col: '255,233,168' }]; if (HP.M.eyes !== 'none') list.push({ id: 'nv', t: HP.M.eyes === 'thermal' ? 'THRM' : 'NV', on: p.nv, col: HP.M.eyes === 'thermal' ? '255,170,90' : '88,255,134' }); if (p.w.laser) list.push({ id: 'laser', t: p.w.laser === 'ir' ? 'IR' : 'LASER', on: p.laserOn, col: p.w.laser === 'ir' ? '190,255,200' : '255,90,80' });
       { const sc = HP.sigChip && HP.sigChip(p); if (sc) list.push(sc); }
-      let nx = W < H ? X0 : X0 + bw + 22 * s; const ny = W < H ? Y0 + 64 * s : Y0, nh = 20 * s; U.chips = [];
-      for (const q of list) { const nw = (q.t.length > 3 ? 46 : 34) * s; U.chips.push({ id: q.id, r: [nx - 4, ny - 8, nx + nw + 4, ny + nh + 10] }); c.fillStyle = q.on ? `rgba(${q.col},.2)` : 'rgba(0,0,0,.4)'; c.fillRect(nx, ny, nw, nh); c.strokeStyle = q.on ? `rgb(${q.col})` : 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.strokeRect(nx, ny, nw, nh); txt(c, q.t, nx + nw / 2, ny + 13.5 * s, 9.5 * s, q.on ? `rgb(${q.col})` : '#b9c2cd', 'center', 800); nx += nw + 7 * s; } }
+      let nx = W < H ? X0 : X0 + bw + 22 * s; const nh = portrait ? Math.max(26, 23 * s) : 20 * s;
+      const chipWidth = q => portrait ? Math.max(44, (q.t.length > 3 ? 46 : 34) * s) : (q.t.length > 3 ? 46 : 34) * s;
+      const stripEnd = nx + list.reduce((n, q) => n + chipWidth(q), Math.max(0, list.length - 1) * 7 * s);
+      if (portrait) {
+        // Share the row with the weapon readout when the equipped names leave enough room.
+        c.font = `800 ${10 * s}px system-ui`;
+        const names = Math.max(c.measureText(p.w.name.toUpperCase()).width, c.measureText(p.weapons[1 - p.wi]?.name || '').width);
+        if (right - stripEnd - 5 >= Math.max(88 * s, names + 24)) weaponLeft = Math.max(weaponLeft, stripEnd + 5);
+      }
+      const weaponBottom = weaponY + (p.w.affix ? 40 : 26) * s;
+      const hitH = portrait ? Math.max(44, nh + 8) : nh + 18;
+      const ny = portrait ? Math.max(U.bagR[3], stripEnd + 5 > weaponLeft ? weaponBottom : 0) + (hitH - nh) / 2 + 2 : Y0;
+      headerBottom = Math.max(ny + (nh + hitH) / 2, weaponBottom); U.chips = [];
+      for (const q of list) { const nw = chipWidth(q);
+        U.chips.push({ id: q.id, r: portrait ? [nx, ny - (hitH - nh) / 2, nx + nw, ny + (hitH + nh) / 2] : [nx - 4, ny - 8, nx + nw + 4, ny + nh + 10] }); c.fillStyle = q.on ? `rgba(${q.col},.2)` : 'rgba(0,0,0,.4)'; c.fillRect(nx, ny, nw, nh); c.strokeStyle = q.on ? `rgb(${q.col})` : 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.strokeRect(nx, ny, nw, nh); txt(c, q.t, nx + nw / 2, ny + nh / 2 + 3.5 * s, 9.5 * s, q.on ? `rgb(${q.col})` : '#b9c2cd', 'center', 800); nx += nw + 7 * s; } }
     if (p.maxArmor > 0) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, Y0 - 5 * s, bw, 3 * s); c.fillStyle = '#8fd0ff'; c.fillRect(X0, Y0 - 5 * s, bw * HP.clamp(p.armor / p.maxArmor, 0, 1), 3 * s); }
-    const statusY = Y0 + (W < H ? 128 * s : 0);
+    const statusY = portrait ? headerBottom + 4 : Y0;
     // ---- top-centre: alert state + objective ----
     const al = G.alert, an = ['UNDETECTED', 'SUSPICIOUS', 'SEARCHING', 'COMBAT'][al], ac = ['#7fd0a0', '#ffd060', '#ff9040', '#ff4a3a'][al];
     c.fillStyle = 'rgba(0,0,0,.5)'; const aw = 118 * s; c.fillRect(W / 2 - aw / 2, statusY, aw, 16 * s); c.fillStyle = ac; c.fillRect(W / 2 - aw / 2, statusY + 16 * s - 2, aw, 2); txt(c, an, W / 2, statusY + 11.5 * s, 10 * s, ac, 'center', 800);
@@ -174,7 +198,7 @@
         const instruction = I.desktop
           ? (p.tags.length ? tags + ' MARKED · F to execute · Backspace to cancel' : 'Click to mark · F to cancel')
           : (p.tags.length ? tags + ' SHOTS · FIRE to shoot · DEAD EYE to cancel' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS');
-        txt(c, instruction, W / 2, H * .84, 10 * s, '#ffd0a0', 'center', 800);
+        txt(c, instruction, W / 2, portrait && !I.desktop ? Math.min(...I.buttons.filter(b => !b.hidden).map(b => b.y - b.rr)) - 12 : H * .84, 10 * s, '#ffd0a0', 'center', 800);
       } }
     // status stack under the objective line: alarm, power, countdown, boss bar, then the approach tier line (routes.js) and the banner.
     // Each row takes its place only when it is showing, so none of them can land on another.
@@ -191,7 +215,7 @@
     // objective direction chevron
     { const ot = o && (o.level === p.level ? o : (HP.wayTo && HP.wayTo(p, o.level))); if (ot) { const sp = HP.worldToScreen(ot.x, ot.y); if (sp.x < 30 || sp.x > W - 30 || sp.y < 30 || sp.y > H - 30) { const a = Math.atan2(sp.y - H / 2, sp.x - W / 2); const x = W / 2 + Math.cos(a) * W * .46, y = H / 2 + Math.sin(a) * H * .42; c.save(); c.translate(HP.clamp(x, 30, W - 30), HP.clamp(y, 60, H - 30)); c.rotate(a); c.fillStyle = '#ffcf70'; c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-2, 0); c.lineTo(-6, 7); c.fill(); c.restore(); } } }
     // ---- top-right: minimap + pause ----
-    const L = G.levels[p.level]; if (L.mini) { const ms = 1.25 * s, mw = L.mini.width * ms * .5, mh = L.mini.height * ms * .5; const mx = W - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4); c.drawImage(L.mini, mx, my, mw, mh); c.globalAlpha = 1; const k = mw / L.pw;
+    if (L.mini) { const mw = L.mini.width * miniScale, mh = L.mini.height * miniScale; const mx = right - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4); c.drawImage(L.mini, mx, my, mw, mh); c.globalAlpha = 1; const k = mw / L.pw;
       for (const e of G.enemies) { if (e.dead || e.level !== p.level) continue; if (!(e.shownA > .3 || e.marked || G.intelT > 0 || (G.time - (e.heardT || -9) < 2))) continue; c.fillStyle = e.state === 'combat' ? '#ff4a3a' : e.sus > .38 ? '#ffd060' : '#e8eef5'; c.fillRect(mx + e.x * k - 1.5, my + e.y * k - 1.5, 3, 3); }
       const plan = HP.cartography, links = plan.links(G.mission, p.level);
       for (const q of links) {
@@ -200,7 +224,7 @@
       }
       if (o && o.level === p.level) plan.glyph(c, o.kind === 'zone' ? 'exit' : 'objective', mx + o.x * k, my + o.y * k, 11 * s);
       plan.glyph(c, 'player', mx + p.x * k, my + p.y * k, 11 * s, p.ang); txt(c, plan.floorName(G.mission, p.level), W < H ? mx + mw : mx - 6, W < H ? my + mh + 10 * s : my + 8 * s, 8 * s, '#8b97a5', 'right'); U.miniB = my + mh; }
-    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(W - 34, 18); c.lineTo(W - 34, 36); c.moveTo(W - 24, 18); c.lineTo(W - 24, 36); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(right - 34, Y0 + 6); c.lineTo(right - 34, Y0 + 24); c.moveTo(right - 24, Y0 + 6); c.lineTo(right - 24, Y0 + 24); c.stroke();
     // ---- detection arcs around the Wraith ----
     const ps = HP.worldToScreen(p.x, p.y);
     for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.state === 'combat' || e.sus < .08) continue; const a = Math.atan2(e.y - p.y, e.x - p.x); const col = e.sus > .7 ? '255,120,60' : e.sus > .38 ? '255,208,96' : '235,240,248'; c.strokeStyle = `rgba(${col},.25)`; c.lineWidth = 5; c.beginPath(); c.arc(ps.x, ps.y, 46 * s, a - .32, a + .32); c.stroke(); c.strokeStyle = `rgba(${col},.95)`; c.beginPath(); c.arc(ps.x, ps.y, 46 * s, a - .32 * e.sus, a + .32 * e.sus); c.stroke(); }
@@ -232,11 +256,22 @@
     }
     c.globalAlpha = 1;
     // ---- weapon panel ----
-    const w = p.w; const wx = W - 16, wy = (U.miniB || 60) + 30 * s; U.wpR = [W - 170 * s, wy - 26 * s, W, wy + 40 * s]; const rc = HP.RARITY[w.rar].c;
+    const w = p.w; const wx = right - 16, wy = weaponY;
+    U.wpR = [weaponLeft, wy - 26 * s, right, wy + (portrait && !w.affix ? 26 : 40) * s];
+    U.weaponX = wx; const rc = HP.RARITY[w.rar].c;
     txt(c, w.name.toUpperCase(), wx, wy, 10 * s, rc, 'right', 800); txt(c, w.ammo + '', wx - 34 * s, wy + 22 * s, 22 * s, w.ammo <= w.mag * .25 ? '#ff6a5a' : '#fff', 'right', 900); txt(c, '/ ' + w.reserve, wx, wy + 22 * s, 11 * s, '#9aa5b2', 'right'); if (w.affix) txt(c, w.affix, wx, wy + 34 * s, 8 * s, rc, 'right', 600);
     if (I.desktop) txt(c, '[G] ' + HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + p.util[p.utilSel]) + '   [H] change', wx, wy + 48 * s, 8.5 * s, `rgb(${HP.UTIL[p.utilSel].col})`, 'right', 700);
     const o2 = p.weapons[1 - p.wi]; if (o2) txt(c, '⇄ ' + o2.name, wx, wy - 13 * s, 8 * s, '#7c8794', 'right', 600);
     // ---- touch controls ----
+    if (!I.desktop && portrait && I.portraitMove && !I.sticks.some(st => st.kind === 'move') && !HP.bag?.open) {
+      const {x, y, r} = I.portraitMove;
+      c.save(); c.globalAlpha = I.btnAlpha ?? 1;
+      c.strokeStyle = 'rgba(202,215,222,.34)'; c.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        c.beginPath(); c.arc(x, y, r * .8, (i + .14) * Math.PI / 2, (i + .86) * Math.PI / 2); c.stroke();
+      }
+      c.fillStyle = 'rgba(220,232,238,.18)'; c.beginPath(); c.arc(x, y, r * .24, 0, HP.TAU); c.fill(); c.restore();
+    }
     if (!I.desktop) for (const st of I.sticks) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.beginPath(); c.arc(st.ox, st.oy, 62 * s, 0, 7); c.stroke(); c.fillStyle = st.kind === 'aim' ? 'rgba(255,120,100,.35)' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(st.x, st.y, 26 * s, 0, 7); c.fill(); }
     if (!I.desktop) for (const b of I.buttons) {
       if (b.id === 'action') b.hidden = !p.ctx;
@@ -251,9 +286,17 @@
       if (p.focusOn && b.id !== 'fire' && b.id !== 'focus') dim = true;
       if (b.id === 'reload') { const w = p.w; dim = w.ammo >= w.mag || p.reloadT > 0 || w.reserve <= 0; if (!dim && w.ammo <= w.mag * .3) col = '255,110,90'; }
       c.globalAlpha = I.btnAlpha ?? 1;
+      if (portrait) {
+        const primary = b.id === 'fire' || b.id === 'action';
+        c.fillStyle = on ? `rgba(${col},.37)` : primary ? 'rgba(12,20,25,.81)' : dim ? 'rgba(8,13,18,.31)' : 'rgba(8,13,18,.64)';
+        c.beginPath(); c.arc(b.x, b.y, b.rr, 0, HP.TAU); c.fill();
+        c.strokeStyle = `rgba(${col},${on ? .99 : primary ? .84 : dim ? .28 : .52})`;
+        c.lineWidth = primary || on ? 2 : 1; c.stroke();
+      } else {
       c.fillStyle = on ? `rgba(${col},.29)` : dim ? 'rgba(8,13,18,.26)' : 'rgba(8,13,18,.55)';
       c.beginPath(); c.arc(b.x, b.y, b.rr, 0, HP.TAU); c.fill();
       c.strokeStyle = `rgba(${col},${dim ? .2 : on ? .86 : .5})`; c.lineWidth = 1; c.stroke();
+      }
       const glyph = controlGlyph[b.id];
       if (glyph) {
         c.save(); c.translate(b.x, b.y - b.rr * .18);
@@ -262,10 +305,17 @@
         c.strokeStyle = `rgba(${col},${dim ? .35 : .95})`; c.stroke(glyph); c.restore();
       }
       if (b.id === 'action' && p.ctx) { c.strokeStyle = `rgba(${col},${.5 + Math.sin(t * 6) * .3})`; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, b.rr + 4, 0, 7); c.stroke(); }
-      c.font = `700 ${(b.r > 40 ? 12 : 10) * s}px system-ui,sans-serif`;
+      const fontSize = portrait ? HP.clamp(b.rr * .37, 9, 15) : (b.r > 40 ? 12 : 10) * s;
+      c.font = `700 ${fontSize}px system-ui,sans-serif`;
       c.fillStyle = `rgba(${col},${dim ? .48 : .96})`; c.textAlign = 'center';
-      c.fillText(label, b.x, b.y + (glyph ? b.rr * .47 : 3.5 * s), b.rr * 1.82); c.globalAlpha = 1;
-      if (b.id === 'action' && p.ctx && p.ctx.sub) txt(c, p.ctx.sub, b.x, b.y - b.rr - 9 * s, 9 * s, '#ffcf70', 'center', 800);
+      const labelY = b.y + (glyph ? b.rr * .47 : 3.5 * s), labelWidth = b.rr * 1.82;
+      const split = portrait && label.length > 9 && label.indexOf(' ') > 0 && c.measureText(label).width > labelWidth ? label.indexOf(' ') : -1;
+      if (split > 0) {
+        c.fillText(label.slice(0, split), b.x, labelY - fontSize * .45, labelWidth);
+        c.fillText(label.slice(split + 1), b.x, labelY + fontSize * .55, labelWidth * .9);
+      } else c.fillText(label, b.x, labelY, labelWidth);
+      c.globalAlpha = 1;
+      if (b.id === 'action' && p.ctx && p.ctx.sub) txt(c, p.ctx.sub, portrait ? ps.x : b.x, portrait ? ps.y + 41 * s : b.y - b.rr - 9 * s, 9 * s, '#ffcf70', 'center', 800);
     }
     if (I.desktop && U.screen === 'play' && !p.dead && !p.focusOn && !p.execSeq) {
       const y = HP.clamp(ps.y + 50 * s, 16 * s, H - 54 * s);
@@ -283,10 +333,12 @@
         U.tip = pendingHints.shift(); U.tipT = 4; U.showingUseHint = true;
       } }
       if (U.tipT <= 0) { U.tip = null; const nx = U.tipsOff ? null : TIPS.find(q => !U.tipSeen[q[0]] && q[1]()); if (nx) { U.tip = hintFor(nx[0], nx[2]); U.tipT = 5.5; U.tipSeen[nx[0]] = 1; HP.save('tips', U.tipSeen); } else U.tipT = 1.2; }
-      if (U.tip && U.tipT > 0 && U.tipT < 5.5) {
+      if (U.tip && U.tipT > 0 && U.tipT < 5.5 && !(portrait && p.focusOn)) {
         const a = Math.min(1, U.tipT * 2) * Math.min(1, (5.5 - U.tipT) * 3), fs = 9.5 * s; c.globalAlpha = a * .92; c.font = `500 ${fs}px system-ui`;
-        const mw = Math.min(W * .3, 250 * s), words = U.tip.split(' '), lines = []; let line = ''; for (const wd of words) { if (line && c.measureText(line + wd).width > mw) { lines.push(line.trim()); line = ''; } line += wd + ' '; } lines.push(line.trim());
-        const tw = Math.max(...lines.map(l => c.measureText(l).width)) + 14 * s, th = lines.length * fs * 1.25 + 7 * s, tx = W * .44 - tw / 2, ty = H - 6 * s - th;
+        const mw = portrait ? Math.min(roomWidth - 24, 310 * s) : Math.min(W * .3, 250 * s), words = U.tip.split(' '), lines = []; let line = ''; for (const wd of words) { if (line && c.measureText(line + wd).width > mw) { lines.push(line.trim()); line = ''; } line += wd + ' '; } lines.push(line.trim());
+        const tw = Math.max(...lines.map(l => c.measureText(l).width)) + 14 * s, th = lines.length * fs * 1.25 + 7 * s, tx = portrait ? (X0 + right - tw) / 2 : W * .44 - tw / 2;
+        const controlTop = portrait && !I.desktop ? Math.min(...I.buttons.filter(b => !b.hidden).map(b => b.y - b.rr)) : H;
+        const ty = Math.min(H - 6 * s, controlTop - 8) - th;
         c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(tx, ty, tw, th); c.fillStyle = '#58ff86'; c.fillRect(tx, ty, 2, th); c.textAlign = 'left'; c.fillStyle = '#dfe5ec'; lines.forEach((l, i) => c.fillText(l, tx + 8 * s, ty + fs * 1.05 + 2 * s + i * fs * 1.25)); c.globalAlpha = 1;
       }
     }

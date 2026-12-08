@@ -22,16 +22,48 @@
     { id: 'action', label: 'ACT', rx: 296, ry: 36, r: 27 },
     { id: 'reload', label: 'RELOAD', rx: 34, ry: 178, r: 22 },   // only on screen when there is something to do
   ];
+  // Distances from the thumb-side edge and bottom, in a compact 320px portrait grip.
+  const portrait = {
+    fire:   { edge: 53, bottom: 88, radius: 35 },
+    action: { edge: 128, bottom: 107, radius: 29 },
+    melee:  { edge: 109, bottom: 39, radius: 25 },
+    roll:   { edge: 50, bottom: 164, radius: 26 },
+    reload: { edge: 34, bottom: 26, radius: 22 },
+    util:   { edge: 114, bottom: 176, radius: 23 },
+    focus:  { edge: 46, bottom: 227, radius: 22 },
+    stance: { edge: 32, bottom: 173, radius: 24, movementSide: true },
+    cover:  { edge: 94, bottom: 189, radius: 23, movementSide: true },
+  };
   I.layout = (w, h, scale) => {
     const s = I.uiScale = scale;
+    const style = getComputedStyle(document.documentElement);
+    const safe = I.safeArea = {};
+    for (const side of ['left', 'right', 'top', 'bottom'])
+      safe[side] = parseFloat(style.getPropertyValue('--hp-safe-' + side)) || 0;
+    const width = w - safe.left - safe.right;
+    // Below 320px of usable width keep the thumb groups apart; on tablets keep them reachable.
+    const grip = Math.min(width / 320, 1.22, Math.max(1, s));
+    const bottom = h - safe.bottom - 8;
+    const fromEdge = (offset, left) => left ? safe.left + offset : w - safe.right - offset;
+    I.portraitMove = w < h ? { x: fromEdge(66 * grip, !I.lefty), y: bottom - 73 * grip, r: 46 * grip } : null;
     for (const b of BTN) {
-      const q = I.custom && I.custom[b.id] || b; b.x = I.lefty ? q.rx * s : w - q.rx * s; b.y = h - q.ry * s; b.rr = q.r * s;
-      if (w < h && !(I.custom && I.custom[b.id])) {
-        const i = BTN.indexOf(b), col = i % 2, row = Math.floor(i / 2);
-        const gap = Math.min(64, w * .15), edge = gap * (.65 + col);
-        b.rr = gap * .42; b.x = I.lefty ? edge : w - edge;
-        b.y = h - gap * (.8 + row);
+      const custom = I.custom && I.custom[b.id];
+      if (I.portraitMove && !custom) {
+        const q = portrait[b.id];
+        b.x = fromEdge(q.edge * grip, q.movementSide ? !I.lefty : !!I.lefty);
+        b.y = bottom - q.bottom * grip;
+        b.rr = Math.max(22, q.radius * Math.min(grip, Math.max(.88, s)));
+      } else {
+        const q = custom || b;
+        b.x = I.lefty ? q.rx * s : w - q.rx * s;
+        b.y = h - q.ry * s;
+        b.rr = q.r * s;
+        if (I.portraitMove) {
+          b.x = HP.clamp(b.x, safe.left + b.rr, w - safe.right - b.rr);
+          b.y = HP.clamp(b.y, safe.top + b.rr, h - safe.bottom - b.rr);
+        }
       }
+      b.hitR = I.portraitMove ? Math.max(22, b.rr + 3) : b.rr * 1.25;
       b.hidden = false;
     }
   };
@@ -41,7 +73,7 @@
     for (const b of BTN) {
       if (b.hidden) continue;
       const d = Math.hypot(x - b.x, y - b.y);
-      if (d < b.rr * 1.25 && d < bd) { bd = d; best = b; }
+      if (d <= b.hitR && d < bd) { bd = d; best = b; }
     }
     return best;
   }
@@ -69,9 +101,17 @@
     if (HP.ui && HP.ui.onTap && HP.ui.blocking()) { for (const t of e.changedTouches) HP.ui.onTap(t.clientX, t.clientY); e.preventDefault(); return; }
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY;
-      // dead eye: a man standing under a button can still be tagged. The first tap on him tags, the next one is the button
-      { const fp = HP.game && HP.game.player; if (fp && fp.focusOn && !fp.execSeq && HP.ui && HP.ui.enemyAt) { const be = HP.ui.enemyAt(x, y); if (be && !fp.tags.some(q => q.e === be)) { fp.tagEnemy(be); continue; } } }
       const b = btnAt(x, y);
+      const movePad = I.portraitMove;
+      const onMovePad = movePad && !HP.bag?.open && Math.hypot(x - movePad.x, y - movePad.y) <= movePad.r;
+      // In portrait, explicit controls and the movement pad take precedence over world targets.
+      if (!movePad || (!b && !onMovePad)) {
+        const p = HP.game?.player;
+        if (p?.focusOn && !p.execSeq) {
+          const enemy = HP.ui?.enemyAt?.(x, y);
+          if (enemy && !p.tags.some(q => q.e === enemy)) { p.tagEnemy(enemy); continue; }
+        }
+      }
       if (b) {
         const contact = { kind: 'btn', btn: b.id, x0: x, y0: y };
         if (b.id === 'fire' && I.mode === 'twin' && !I.sticks.some(st => st.kind === 'aim')) {
@@ -81,7 +121,7 @@
         touches.set(t.identifier, contact); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue;
       }
       I.hudContact = t.identifier;
-      const tappedHud = HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y); I.hudContact = null;
+      const tappedHud = !onMovePad && HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y); I.hudContact = null;
       if (tappedHud) continue;
       const W = innerWidth;
       if (I.lefty ? x > W * .55 : x < W * .45) {

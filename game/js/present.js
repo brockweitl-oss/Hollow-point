@@ -71,7 +71,7 @@
   // the DEAD EYE shot draws its own tracer
   { const t0 = F.tracer; F.tracer = function (x0, y0, x1, y1, level, color, w) { if (color === '255,240,210' && G.player && G.player.w && G.player.w.tcol) color = G.player.w.tcol; return t0.apply(F, [x0, y0, x1, y1, level, color, w].concat([].slice.call(arguments, 7))); }; }
   // HUD: a small colour tag beside the weapon's name plate
-  { const d0 = U.draw; U.draw = function (c, W, H, rdt) { const r = d0.apply(U, arguments); const p = G.player, w = p && p.w, k = w && w.tcol && HP.SKINS[w.skin]; if (k && U.wpR && U.screen === 'play') { const s = (W - U.wpR[0]) / 170, wy = U.wpR[1] + 26 * s; c.save(); c.font = `800 ${10 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; const tw = c.measureText(w.name.toUpperCase()).width, x = W - 16 - tw - 15 * s; c.fillStyle = `rgb(${k.col})`; c.fillRect(x, wy - 7.5 * s, 9 * s, 7 * s); c.restore(); U.skinTag = [x, wy - 7.5 * s, k.col]; } else U.skinTag = null; return r; }; }
+  { const d0 = U.draw; U.draw = function (c, W, H, rdt) { const r = d0.apply(U, arguments); const p = G.player, w = p && p.w, k = w && w.tcol && HP.SKINS[w.skin]; if (k && U.wpR && U.screen === 'play') { const s = HP.input.uiScale || 1, wy = U.wpR[1] + 26 * s; c.save(); c.font = `800 ${10 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; const tw = c.measureText(w.name.toUpperCase()).width, x = U.weaponX - tw - 15 * s; c.fillStyle = `rgb(${k.col})`; c.fillRect(x, wy - 7.5 * s, 9 * s, 7 * s); c.restore(); U.skinTag = [x, wy - 7.5 * s, k.col]; } else U.skinTag = null; return r; }; }
 
   // =====================================================================================================
   // STYLESHEET: one language for every menu

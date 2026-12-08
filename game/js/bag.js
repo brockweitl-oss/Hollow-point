@@ -389,10 +389,10 @@
       for (const t of e.changedTouches) releaseBag(t.identifier,t.clientX,t.clientY,name==='touchcancel');
     });
     addEventListener('blur', () => { pressing = null; });
-    const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const s = I.uiScale || 1; if (U.screen === 'play' && x > 6 && x < 20 + 150 * s && y < 12 + 68 * s && x < HP.render.w - 60) {
+    const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const r = U.bagR; if (U.screen === 'play' && r && x > r[0] && x < r[2] && y >= r[1] && y < r[3]) {
       if (IT[P.quickUse]?.use) pressing = {id:I.hudContact ?? null, x, y, start:performance.now(), player:G.player};
       else openP(); return true; } return tap0(x, y); };
-    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows + (IT[P.quickUse]?.use ? ' · HOLD ' + IT[P.quickUse].name.toUpperCase() : ''), 14 + (p.keycard ? 50 * s : 0), 12 + 62 * s); }; }
+    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows + (IT[P.quickUse]?.use ? ' · HOLD ' + IT[P.quickUse].name.toUpperCase() : ''), (U.bagR?.[0] || 0) + 8 + (p.keycard ? 50 * s : 0), (U.bagR?.[3] || 80) - 6 * s, Math.max(32, (U.bagR?.[2] || 170) - (U.bagR?.[0] || 0) - (p.keycard ? 50 * s : 0) - 12)); }; }
 
   // ---------- extraction: the bag is yours only if you get out ----------
   const GOALS = [
