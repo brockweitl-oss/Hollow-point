@@ -16,7 +16,7 @@
 
   G.initTactics = (mission) => {
     G.nades = []; G.smokes = []; G.blasts = []; G.whiteout = 0;
-    G.power = { on: true, backup: false, bt: 0, gen: mission.generator ? Object.assign({ dead: false }, mission.generator) : null, t: 0, fixer: null, tries: 0, prog: 0, wait: 0, boxes: (mission.power || []).map(b => Object.assign({}, b)) };
+    G.power = { on: true, cutBox: null, backup: false, bt: 0, gen: mission.generator ? Object.assign({ dead: false }, mission.generator) : null, t: 0, fixer: null, tries: 0, prog: 0, wait: 0, boxes: (mission.power || []).map(b => Object.assign({}, b)) };
     G.squad = { t: 0, rot: 0, nadeCd: 7, hidT: 0, campT: 0, camp: null, occ: [], hot: null, resp: 0, respT: -9, n: 0 };
     for (const [lv, tx, ty, r] of (mission.emergency || [])) G.levels[lv].lights.push({ x: tx * T, y: ty * T, r: r * T, color: '#ff2a20', int: .55, on: false, breakable: false, flicker: false, emergency: true, f: 1, level: lv });
     for (const L of G.levels) { L.seen = new Uint8Array(L.w * L.h); L.seenC = document.createElement('canvas'); L.seenC.width = L.w; L.seenC.height = L.h; const c = L.seenC.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, L.w, L.h); L.seenX = c; }
@@ -144,8 +144,17 @@
       G.bakeLight(L);
     }
   };
-  G.cutPower = (by) => {
-    const P = G.power; if (!P.on) return; P.on = false; P.t = 0; P.prog = 0; P.fixer = null; P.wait = 16;
+  G.setCutBox = box => {
+    const P = G.power;
+    P.cutBox = box;
+    // Authored repair events belong to a particular room, such as the museum plant.
+    P.boxes.forEach((b, i) => { b.fix = !!G.mission.power?.[i]?.fix && (!box || b === box); });
+  };
+  G.cutPower = (by, box = null) => {
+    const P = G.power;
+    if (!P.on || (by && (!P.boxes.includes(box) || by.level !== box.level || HP.dist(by.x, by.y, box.sx, box.sy) >= 58))) return;
+    P.on = false; P.t = 0; P.prog = 0; P.fixer = null; P.wait = 16;
+    G.setCutBox(box);
     G.setMainsLights(false);
     const silenced = G.alarm.on && !G.secPower();
     if (silenced) HP.facility.stopSiren();
@@ -153,18 +162,26 @@
     let said = false; for (const e of G.enemies) { if (e.dead) continue; if (e.weapon && (e.def.light || e.state === 'combat' || e.state === 'search' || G.enemies.indexOf(e) % 3 === 0)) e.flash = true; if (e.state === 'idle' || e.state === 'patrol' || e.state === 'return') { e.sus = Math.max(e.sus, .32); e.pause = Math.max(e.pause, HP.rand(1, 2.2)); e.lookBase = e.aim; if (!said && e.level === G.player.level) { e.say('power'); said = true; } } }
     G.cautionT = Math.max(G.cautionT || 0, 6);
   };
-  G.restorePower = () => {
-    const P = G.power; if (P.on) return; P.on = true; P.fixer = null;
+  G.restorePower = box => {
+    const P = G.power;
+    if (P.on || (P.cutBox && box !== P.cutBox)) return;
+    P.on = true; P.fixer = null; P.prog = 0;
+    G.setCutBox(null);
     G.setMainsLights(true);
     HP.audio.play('power_up', null, null, .7); HP.ui.banner('POWER RESTORED', '', '#ffd27a', 1.8); if (G.player) F.flash = Math.max(F.flash, .25);
     for (const e of G.enemies) if (!e.dead && !e.torch && e.state !== 'combat' && e.state !== 'search') e.flash = false; P.backup = false; P.bt = 0;
   };
   function updatePower(dt) {
     const P = G.power; if (P.on) return; P.t += dt;
-    if (P.fixer && (P.fixer.dead || P.fixer.state !== 'fixpower')) { P.fixer = null; P.wait = 9; }
+    if (P.fixer && (P.fixer.dead || P.fixer.grabbed || P.fixer.gdSurr || P.fixer.state !== 'fixpower' || (P.cutBox ? P.fixer.fixBox !== P.cutBox : !P.fixer.fixBox?.fix))) { P.fixer = null; P.prog = 0; P.wait = 9; }
     if (!P.fixer) {
-      P.wait -= dt; if (P.wait > 0) return; const box = P.boxes.find(b => b.fix); if (!box) return; let best = null, bd = 1e9;
-      for (const e of G.enemies) { if (e.dead || e.vip || e.level !== box.level || !(e.type === 'guard' || e.type === 'rifle') || e.state === 'combat' || e.state === 'alarmrun' || e.state === 'fixpower' || e.stag > 0) continue; const d = HP.dist(e.x, e.y, box.x, box.y); if (d < bd) { bd = d; best = e; } }
+      P.wait -= dt; if (P.wait > 0) return; const box = P.cutBox || P.boxes.find(b => b.fix); if (!box) return; let best = null, bd = 1e9;
+      const L = G.levels[box.level];
+      for (const e of G.enemies) {
+        if (e.dead || e.vip || e.grabbed || e.gdSurr || e.level !== box.level || !(e.type === 'guard' || e.type === 'rifle') || e.state === 'combat' || e.state === 'alarmrun' || e.state === 'fixpower' || e.stag > 0) continue;
+        const d = HP.dist(e.x, e.y, box.sx, box.sy);
+        if (d < bd && L.path(e.x, e.y, box.sx, box.sy, e)) { bd = d; best = e; }
+      }
       if (best) { best.setState('fixpower'); best.fixBox = box; best.fixProg = 0; P.prog = 0; best.flash = true; best.say('power', true); P.fixer = best; P.tries++; } P.wait = 8;
     }
   }

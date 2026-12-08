@@ -79,7 +79,7 @@ async function tr7(c) {
   await c.press('action');
   await c.wait(1700);
 }
-async function tr8(c) {
+async function tr8(c, page) {
   let prev = -1,
     retries = 0;
   while (true) {
@@ -104,7 +104,20 @@ async function tr8(c) {
       await c.wait(350);
       await c.walk(8, 7, 'run');
       await c.walk(19, 10, 'run');
-    } else if (s.tier === 2 || s.tier === 3 || s.tier === 10) {
+    } else if (s.tier === 2) {
+      // Throw from outside the shotgun's immediate reach and mark the heavy
+      // only after the flash has actually landed. A frontal kill after he
+      // recovers resets the drill, even if the flash hit him earlier.
+      if (!e) continue;
+      await c.walk(Math.floor(e.at[0]) - 4, Math.floor(e.at[1]), 'run', 3500);
+      await c.flashAt();
+      const blind = await page.waitForFunction(() => {
+        const g = HP.game;
+        return g.player.level !== 2 || g.enemies.some(enemy =>
+          enemy.level === 2 && !enemy.dead && enemy.blind > .4);
+      }, { timeout:2200 }).then(() => true, () => false);
+      if (blind && (await c.state()).tier === 2) await c.tag(0, 3);
+    } else if (s.tier === 3 || s.tier === 10) {
       await approach();
       await c.flashAt();
       await c.tag();

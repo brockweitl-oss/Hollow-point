@@ -19,7 +19,7 @@ The sight brackets show where the next round can land. The pistol stays accurate
 
 ## Building security
 
-Use a wall switch to darken one room. Cut the main breaker to turn off normal lights, cameras, tripwires and powered alarm panels across the building. A guard can start the backup generator to restore security while the lights stay off.
+Use a wall switch to darken one room. Cut the main breaker to turn off normal lights, cameras, tripwires and powered alarm panels across the building. Guards must reach the breaker you tripped to restore the mains. An intact backup generator automatically powers security after 60 seconds of blackout. Main lights stay off until that breaker is reset.
 
 Use **ACT** at any intact alarm panel to stop a sounding alarm. Another intact panel can raise it again. Cut every panel to disable the alarm line. Guards already searching continue their search.
 

@@ -11,7 +11,7 @@
         return { label: 'CUT MAINS', sub: G.alarm.on && !G.power.backup ? 'Stops alarm · building goes dark' : 'Building lights and security off' };
       case 'gen':
         return { label: 'CUT BACKUP', sub: G.power.backup ? 'Security loses power' :
-          G.power.on ? 'Mains stay on' : 'Prevents backup restart' };
+          G.power.on ? 'Mains stay on' : 'Stops automatic startup' };
       case 'panel': {
         const remaining = G.panels.reduce((n, panel) => n + (!panel.dead && panel !== ctx.pn ? 1 : 0), 0);
         return { label: G.alarm.on ? 'STOP ALARM' : 'CUT PANEL',

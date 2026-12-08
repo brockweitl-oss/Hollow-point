@@ -50,6 +50,27 @@ const install = () => {
 
 module.exports = async function galaStory(page) {
   await page.evaluate(install);
+  await page.evaluate(() => {
+    const G = HP.game;
+    function cutAt(index) {
+      GS.begin();
+      const box = G.power.boxes[index], p = G.player, hale = G.gala.who.hale;
+      Object.assign(p, { x: box.sx, y: box.sy, level: box.level });
+      hale.level = box.level;
+      hale.setState('idle');
+      G.cutPower(p, box);
+      GS.check(G.power.cutBox === box, 'Gala recorded wrong breaker');
+      return { box, hale };
+    }
+    const booth = cutAt(1);
+    G.power.wait = 0;
+    G.updateTactics(.1);
+    GS.check(G.power.fixer && G.power.fixer !== booth.hale && G.power.fixer.fixBox === booth.box,
+      'The lighting booth needs a local guard, not the plant room accident');
+    const plant = cutAt(0);
+    GS.check(G.power.fixer === plant.hale && plant.hale.fixBox === plant.box,
+      'Hale must still respond to the plant room breaker');
+  });
   const shot = async name => { if (!out) return; fs.mkdirSync(out, { recursive: true }); await page.screenshot({ path: path.join(out, 'gala_story-' + name + '.png') }); };
 
   // ---------------------------------------------------------------- run one: the hoist and the extractor

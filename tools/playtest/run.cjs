@@ -83,7 +83,7 @@ async function run(browser, id, base) {
         try {
           await Promise.race([
             page.waitForFunction(saved, { polling: 'raf', timeout: 360000, signal: stop.signal }, id),
-            lessons[id](c).then(() => page.waitForFunction(saved, { timeout: 4500, signal: stop.signal }, id)),
+            lessons[id](c, page).then(() => page.waitForFunction(saved, { timeout: 4500, signal: stop.signal }, id)),
           ]);
         } finally {
           stop.abort();

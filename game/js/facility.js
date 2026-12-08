@@ -2,6 +2,26 @@
 (() => {
   const G = HP.game;
 
+  const backupDelay = 60;
+  const backupRemaining = () => Math.max(0, Math.ceil(backupDelay - G.power.t));
+
+  // Only the tripped breaker and alarm panels require a guard. The generator has an automatic transfer switch.
+  const sendHand = G.sendHand;
+  G.sendHand = function (box) {
+    if (box === G.power.gen) return null;
+    return sendHand.apply(this, arguments);
+  };
+  const updateSecurity = G.updateSecurity;
+  G.updateSecurity = function (dt) {
+    const power = G.power;
+    if (!power.on && !power.backup && power.gen && !power.gen.dead && power.t >= backupDelay) {
+      power.backup = true;
+      HP.audio.play('power_up', power.gen.x, power.gen.y, .6);
+      HP.ui.banner('BACKUP GENERATOR', 'Security power restored. Main lights stay off.', '#ffd060', 2.8);
+    }
+    return updateSecurity.apply(this, arguments);
+  };
+
   function status() {
     const power = G.power, panels = G.panels.filter(p => !p.dead).length;
     const cameras = G.cams.filter(c => !c.dead);
@@ -17,9 +37,8 @@
     let detail;
     if (G.alarm.on && panels) detail = 'Use ACT at any intact alarm panel to silence the siren. Cut all panels to keep it disabled.';
     else if (!power.on && power.backup) detail = 'The generator powers security. Sabotage it to cut backup power.';
-    else if (!power.on && power.genFixer) detail = 'A guard is starting the backup generator. Main lights will stay off.';
-    else if (!power.on && power.fixer) detail = 'A guard is repairing the main breaker.';
-    else if (!power.on && power.gen && !power.gen.dead) detail = 'Security has no power. A guard can start the generator.';
+    else if (!power.on && power.fixer) detail = 'A guard is repairing the breaker you tripped.';
+    else if (!power.on && power.gen && !power.gen.dead) detail = 'Backup security power starts in ' + backupRemaining() + 's. Sabotage the generator to keep it off.';
     else if (!power.on) detail = 'Main power is off. Guards can still see with torches.';
     else if (feeds === 'Desk offline' && panels) detail = 'The security desk is offline. Guards can still use an intact alarm panel.';
     else if (feeds === 'Disabled') detail = 'The camera network is disabled for this contract.';
@@ -27,7 +46,7 @@
     else if (G.sec.strikes && feeds === 'Live' && alarm === 'Armed') detail = 'Security has seen you on camera. Another detection can sound the alarm.';
     else detail = 'A wall switch controls nearby lights. The main breaker cuts building power.';
     const backup = !power.gen ? 'No generator' : power.gen.dead ? 'Backup disabled' :
-      power.backup ? 'On backup' : power.genFixer ? 'Backup starting' : 'Backup ready';
+      power.backup ? 'On backup' : !power.on ? 'In ' + backupRemaining() + 's' : 'Backup ready';
     const timed = cameras.filter(c => c.loop > 0 && c.loop <= 1000);
     const nextLoop = timed.length && G.secPower() && !HP.secroom?.down?.()
       ? Math.ceil(Math.min(...timed.map(c => c.loop))) : 0;
@@ -67,7 +86,7 @@
     }
     return result;
   };
-  HP.facility = { status, stopSiren };
+  HP.facility = { status, stopSiren, backupRemaining };
 
   // The contract briefing is assembled by the routes module before this hook runs.
   const go = HP.go;

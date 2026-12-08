@@ -37,15 +37,17 @@
     }
     const muted = '#adb8bd', lineLive = G.secPower();
     for (const box of G.power.boxes) if (visible(box, box.sx, box.sy)) {
-      const ink = G.power.on ? '#a9daff' : muted;
-      mark(box, 'breaker', ink); identify(box, G.power.on ? 'MAINS ON' : G.power.fixer ? 'MAINS UNDER REPAIR' : 'MAINS OFF', ink, 3 * T);
+      const tripped = !G.power.on && box === G.power.cutBox;
+      const ink = tripped ? '#ffdf99' : G.power.on ? '#a9daff' : muted;
+      const label = tripped ? (G.power.fixer ? 'BREAKER UNDER REPAIR' : 'TRIPPED BREAKER') : G.power.on ? 'MAINS ON' : 'MAINS OFF';
+      mark(box, 'breaker', ink); identify(box, label, ink, 3 * T);
     }
     const gen = G.power.gen;
     if (gen && visible(gen, gen.sx, gen.sy)) {
       const ink = gen.dead ? muted : G.power.backup ? '#ffdf99' : '#a9daff';
       mark(gen, 'generator', ink);
       identify(gen, gen.dead ? 'BACKUP DISABLED' : G.power.backup ? 'BACKUP RUNNING' :
-        G.power.genFixer ? 'BACKUP STARTING' : 'BACKUP READY', ink, 3 * T);
+        !G.power.on ? 'BACKUP IN ' + HP.facility.backupRemaining() + 's' : 'BACKUP READY', ink, 3 * T);
     }
     for (const panel of G.panels) if (visible(panel)) {
       const ink = !panel.dead && lineLive ? '#ff9b83' : muted;

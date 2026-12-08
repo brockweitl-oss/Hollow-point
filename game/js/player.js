@@ -888,7 +888,7 @@
     doAction() {
       const c = this.lowShown && this.lowCtx && (!this.ctx || this.ctx.kind === 'vault') ? this.lowCtx : this.ctx; if (!c) return;
       if (c.kind === 'switch') G.setRoomLight(c.sw, c.sw.off);
-      else if (c.kind === 'power') { G.cutPower(this); this.an.sq.x = .9; }
+      else if (c.kind === 'power') { G.cutPower(this, c.b); this.an.sq.x = .9; }
       else if (c.kind === 'drop') this.dropDrag();
       else if (c.kind === 'unlock') { G.dir.unlocked[c.o.id] = 1; F.text(c.o.x, c.o.y - 34, 'KEYCARD ACCEPTED', '#7fe0a0', this.level, true); HP.audio.play('loot_rare'); }
       else if (c.kind === 'hack') { if (!G.dir.hack) { G.dir.hack = { o: c.o, t: 0 }; F.text(c.o.x, c.o.y - 34, 'HACKING: STAY CLOSE', '#8fd0ff', this.level, true); } }

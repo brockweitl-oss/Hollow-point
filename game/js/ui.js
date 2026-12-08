@@ -39,7 +39,7 @@
     ['drag', () => G.bodies.length > 0, 'ACT beside a body drags it into the dark. Gold and ammunition you just walk over.'],
     ['bagc', () => !!G.player.ctx && (G.player.ctx.kind === 'bagc' || G.player.ctx.kind === 'loot'), 'A gold marker means something worth carrying: search it and take what fits in your bag.'],
     ['bag', () => !!(G.bag && G.bag.items.length), 'What is in your bag is yours only if you reach the exfil. Tap your health bar to open the bag.'],
-    ['backup', () => !G.power.on && G.power.gen && !G.power.gen.dead, 'A guard can start the backup generator. It powers security while the lights stay off.'],
+    ['backup', () => !G.power.on && G.power.gen && !G.power.gen.dead, 'After 60 seconds without mains, the generator powers security. Sabotage it to keep security off.'],
     ['swap', () => !!G.player.weapons[1], 'Tap your weapon readout to swap guns. Tap NV for night vision.'],
     ['sniper', () => G.enemies.some(e => e.def.beh === 'sniper' && !e.dead), 'A red beam is a marksman. Cross his lane in the dark.'],
     ['boss', () => G.enemies.some(e => e.def.boss && !e.dead && e.state === 'combat'), 'Red lane: the boss is charging. Sidestep so he hits a wall.'],
@@ -271,8 +271,8 @@
     const o = G.objective(); if (o) { txt(c, o.text.toUpperCase() + (o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + ((G.mission.levelNames || ['PENTHOUSE', 'ROOF'])[o.level] || '') : ''), W / 2, statusY + 30 * s, 10 * s, '#d9dee5', 'center', 600); }
     if (!G.power.on) {
       const message = G.power.backup ? 'LIGHTS OFF · SECURITY ON BACKUP' :
-        G.power.genFixer ? 'BLACKOUT · GUARD STARTING BACKUP' :
-        G.power.fixer ? 'BLACKOUT · GUARD REPAIRING MAINS' : 'BLACKOUT · SECURITY POWER OFF';
+        G.power.fixer ? 'BLACKOUT · GUARD REPAIRING BREAKER' :
+        G.power.gen && !G.power.gen.dead ? 'BLACKOUT · BACKUP IN ' + HP.facility.backupRemaining() + 's' : 'BLACKOUT · SECURITY POWER OFF';
       txt(c, message, W / 2, statusY + yPower * s, 9 * s, '#a7d9f2', 'center', 800);
     }
     const activeBoss = G.enemies.find(e => e.def.boss && !e.dead && e.level === p.level && (e.state === 'combat' || e.hp < e.maxHp)); { const bs = activeBoss; if (bs) { const bw2 = Math.min(340, W * .36) * s, by = statusY + yBoss * s; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(W / 2 - bw2 / 2 - 2, by - 2, bw2 + 4, 7 * s + 4); c.fillStyle = '#c8322a'; c.fillRect(W / 2 - bw2 / 2, by, bw2 * HP.clamp(bs.hp / bs.maxHp, 0, 1), 7 * s); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(W / 2 - bw2 / 6, by, 2, 7 * s); c.fillRect(W / 2 + bw2 / 6, by, 2, 7 * s); txt(c, bs.name + (bs.stag > .5 ? '  ·  STUNNED' : ''), W / 2, by + 19 * s, 9.5 * s, bs.stag > .5 ? '#ffd070' : '#ff8a7a', 'center', 800); } }

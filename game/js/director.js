@@ -88,7 +88,8 @@
         })),
       } : null,
       missionState: G.mission.saveState?.(),
-      facility: { mains: G.power.on, backup: G.power.backup, wait: G.power.wait, bt: G.power.bt,
+      facility: { mains: G.power.on, backup: G.power.backup, wait: G.power.wait,
+        cutBox: G.power.boxes.indexOf(G.power.cutBox), outageTime: G.power.t,
         strikes: G.sec.strikes, loops: G.cams.map(c => c.loop || 0) },
       roomUsed: !!G.roomControl?.used, disguiseRank: p.disguised ? (p.disguiseRank || 'guard') : null,
       lsN: p.lsN, switches: G.roomSwitches.map(sw => sw.off), breached: G.levels.map(L => Array.from(L.doors).filter(([,d]) => d.breached).map(([i])=>i)),
@@ -182,7 +183,11 @@
       const f = cp.facility;
       G.power.on = f.mains;
       G.power.backup = !f.mains && !!f.backup && !!G.power.gen && !G.power.gen.dead;
-      G.power.wait = f.wait; G.power.bt = f.bt;
+      G.power.wait = f.wait;
+      G.power.t = f.mains ? 0 : (f.outageTime || 0);
+      // Older checkpoints only recorded the authored repair point.
+      const box = f.cutBox == null ? G.power.boxes.find(b => b.fix) : G.power.boxes[f.cutBox];
+      G.setCutBox(f.mains ? null : (box || null));
       if (!f.mains) G.setMainsLights(false);
       G.sec.strikes = f.strikes;
       G.cams.forEach((c, i) => { c.loop = f.loops[i] || 0; c.live = !c.dead && c.loop <= 0 && G.secPower() && !HP.secroom?.down?.(); });

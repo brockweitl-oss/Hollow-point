@@ -456,7 +456,7 @@
       st({ obj: 'Pull the breaker', tip: 'Use ACT at the main breaker. Main lights and security lose power. Guards can still use torches.', at: [12, 1], cp: [9, 6, 0], tick: () => !G.power.on }),
       st({ obj: 'Slip past the torch', tip: 'He carries a TORCH: in the dark, only its beam finds you. Stay out of it and reach the far corner.', at: [27, 11], cp: [14, 7, 0], fail: 'THE TORCH FOUND YOU',
         enter(S) { if (G.power.on) try { G.cutPower(null); } catch (e) { } S.g = spawn('guard', 22, 9, { patrol: [[18, 9], [26, 9], [26, 5]] }); S.g.flash = S.g.torch = true; }, tick: S => seen(S) ? 'reset' : near(27, 11, 70) }),
-      st({ obj: 'Sabotage the backup generator', tip: 'A guard can start this generator to restore security during a blackout. Main lights stay off. Use ACT to disable backup.', at: [27, 2], cp: [26, 9, -PI / 2], tick: () => G.power.gen && G.power.gen.dead }),
+      st({ obj: 'Sabotage the backup generator', tip: 'Backup starts after 60 seconds and powers security. Use ACT to disable the generator. Only the tripped breaker restores the main lights.', at: [27, 2], cp: [26, 9, -PI / 2], tick: () => G.power.gen && G.power.gen.dead }),
     ]);
   }
 

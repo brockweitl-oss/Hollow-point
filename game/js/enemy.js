@@ -198,13 +198,17 @@
     s_alarmrun(dt, L) {
       const a = this.alarmAt; if (this.goTo(a, this.def.run, dt, L) || HP.dist(this.x, this.y, a.x, a.y) < 40) { this.vx *= .5; this.vy *= .5; this.pressT = (this.pressT || 0) + dt; if (this.pressT > 1.1) { const pn = G.panelAt(a); if (G.secPower() && pn && !pn.dead) G.raiseAlarm(); else { F.text(this.x, this.y - 40, 'ALARM IS DEAD', '#8fd0ff', this.level, true); if (pn) pn.known = true; G.alarm.runner = null; G.alarm.deadT = G.time; } this.pressT = 0; this.setState('combat'); } }
     }
-    s_fixpower(dt, L) { // sent to work on something by hand: the breaker (lights back), the backup generator (security back) or an alarm panel (alarm off). nothing happens unless he gets there and finishes
-      const b = this.fixBox, P = G.power, over = !b || (b.gen ? P.on || P.backup || b.dead : b.panel ? !G.alarm.on || b.dead : P.on); if (over) { this.fixBox = null; this.setState('return'); return; }
-      if (this.goTo({ x: b.sx, y: b.sy }, this.def.run * .62, dt, L) || HP.dist(this.x, this.y, b.sx, b.sy) < 30) { this.vx *= .6; this.vy *= .6; this.look(Math.atan2(b.y - this.y, b.x - this.x), 6, dt);
+    s_fixpower(dt, L) {
+      const b = this.fixBox, P = G.power;
+      if (!b || b.level !== this.level || (b.panel ? !G.alarm.on || b.dead : P.on || (P.cutBox ? b !== P.cutBox : !b.fix) || P.fixer !== this)) {
+        this.fixBox = null; this.setState('return'); return;
+      }
+      this.goTo({ x: b.sx, y: b.sy }, this.def.run * .62, dt, L);
+      if (HP.dist(this.x, this.y, b.sx, b.sy) < 40 && L.los(this.x, this.y, b.sx, b.sy)) {
+        this.vx *= .6; this.vy *= .6; this.look(Math.atan2(b.y - this.y, b.x - this.x), 6, dt);
         if (Math.random() < dt * 5) F.p({ x: b.x, y: b.y, vx: HP.rand(-60, 60), vy: HP.rand(-60, 60), life: .25, size: 1.4, color: '160,210,255', layer: 2, kind: 'spark', level: this.level, drag: 4 });
-        if (b.gen) { this.fixProg += dt / 3.5 * HP.M.repair; if (this.fixProg >= 1) { P.backup = true; P.genFixer = null; HP.ui.banner('BACKUP GENERATOR', 'Security power restored. Main lights stay off.', '#ffd060', 2.8); HP.audio.play('power_down', b.x, b.y, .6, 1.6); this.fixBox = null; this.setState('return'); } }
-        else if (b.panel) { this.fixProg += dt / 2.4; if (this.fixProg >= 1) { G.alarm.on = false; G.alarm.resetter = null; G.sec.calm = 0; HP.ui.banner('ALARM RESET', 'A guard switched it off at the panel. They will not relax again.', '#ffd060', 2.6); G.cautionT = 70; this.fixBox = null; this.setState('return'); } }
-        else { P.prog += dt / 4.5 * HP.M.repair; if (P.prog >= 1) { G.restorePower(); this.fixBox = null; this.setState('return'); } } }
+        if (b.panel) { this.fixProg += dt / 2.4; if (this.fixProg >= 1) { G.alarm.on = false; G.alarm.resetter = null; G.sec.calm = 0; HP.ui.banner('ALARM RESET', 'A guard switched it off at the panel. They will not relax again.', '#ffd060', 2.6); G.cautionT = 70; this.fixBox = null; this.setState('return'); } }
+        else { P.prog += dt / 4.5 * HP.M.repair; if (P.prog >= 1) { G.restorePower(b); this.fixBox = null; this.setState('return'); } } }
     }
     // ---------- combat ----------
     s_combat(dt, L) {

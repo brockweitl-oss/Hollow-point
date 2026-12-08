@@ -63,7 +63,7 @@ module.exports = async function facility(page) {
           p.x = (d.sx ?? d.x) + dx;
           p.y = (d.sy ?? d.y) + dy;
           p.context();
-          if (p.ctx?.kind === kind || (kind === 'switch' && (!p.ctx || p.ctx.kind === 'vault') && p.lowCtx?.sw === d)) return;
+          if ((p.ctx?.kind === kind && (kind !== 'power' || p.ctx.b === d)) || (kind === 'switch' && (!p.ctx || p.ctx.kind === 'vault') && p.lowCtx?.sw === d)) return;
         }
       }
       throw Error('No usable ACT position for ' + kind + ' ' + index + ' (last prompt ' + p.ctx?.kind + ')');
@@ -89,22 +89,35 @@ module.exports = async function facility(page) {
   await act('panel');
   await state('Powered', 'Live', 'Armed');
   await page.evaluate(() => HP.game.raiseAlarm());
-  await act('power');
+  // The second Tower breaker is upstairs. The first is the legacy repair point.
+  await act('power', 1);
   await state('Blackout', 'No power', 'No power');
   await panelScreen();
 
-  await page.evaluate(() => {
-    const g = HP.game, power = g.power, gen = power.gen;
-    // Advance only the security clock and the dispatched technician's repair.
-    for (let i = 0; i < 200 && !power.backup; i++) {
-      g.updateSecurity(.1);
-      const worker = power.genFixer;
-      if (!worker) continue;
-      worker.x = gen.sx;
-      worker.y = gen.sy;
-      worker.s_fixpower(.1, g.levels[gen.level]);
+  const countdown = await page.evaluate(() => {
+    const g = HP.game;
+    function advanceTo(seconds) {
+      const guards = g.enemies;
+      g.enemies = [];
+      try {
+        for (let i = 0; g.power.t < seconds && i < 250; i++) {
+          const dt = Math.min(.25, seconds - g.power.t);
+          g.updateTactics(dt);
+          g.updateSecurity(dt);
+        }
+      } finally { g.enemies = guards; }
     }
+    advanceTo(24);
+    HP.snapshot();
+    HP.go('checkpoint');
+    g.player.vanishT = 999;
+    const restored = { time:g.power.t, box:g.power.boxes.indexOf(g.power.cutBox) };
+    advanceTo(59.75);
+    const early = g.secPower();
+    advanceTo(60);
+    return { restored, early, atSixty:g.secPower(), mains:g.power.on };
   });
+  assert.deepEqual(countdown, { restored:{time:24, box:1}, early:false, atSixty:true, mains:false });
   await state('Blackout', 'Live', 'Armed');
   assert.equal(await page.evaluate(() => HP.facility.status().backup), 'On backup');
   await page.evaluate(() => HP.game.raiseAlarm());
@@ -129,11 +142,60 @@ module.exports = async function facility(page) {
   await act('gen');
   assert.equal(await page.evaluate(() => HP.facility.status().backup), 'Backup disabled');
   await state('Blackout', 'No power', 'No power');
-  await page.evaluate(() => HP.game.restorePower());
+  const repair = await page.evaluate(() => {
+    const g = HP.game, power = g.power, [other, cut] = power.boxes;
+    const guard = new HP.Enemy('guard', cut.level, cut.sx, cut.sy, null, {});
+    g.enemies = [guard];
+    power.wait = 0;
+    g.updateTactics(.01);
+    const assigned = guard.fixBox === cut;
+    g.restorePower(other);
+    const wrongBreaker = power.on;
+    function at(box, level) {
+      guard.level = level;
+      guard.x = box.sx;
+      guard.y = box.sy;
+      guard.s_fixpower(5, g.levels[level]);
+      return power.on;
+    }
+    const farOnRightFloor = at(other, cut.level);
+    const atOtherBox = at(other, other.level);
+    const atWrongFloor = at(cut, other.level);
+    // A floor change interrupts the job. Let dispatch choose a worker again,
+    // and run the guard's normal movement and repair on the correct floor.
+    guard.level = cut.level;
+    const level = g.levels[cut.level];
+    const tx = Math.floor(cut.sx / HP.T), ty = Math.floor(cut.sy / HP.T);
+    const approach = [[2,0],[-2,0],[0,2],[0,-2]].find(([dx,dy]) => level.walkable(tx+dx,ty+dy) &&
+      level.path((tx+dx+.5)*HP.T,(ty+dy+.5)*HP.T,cut.sx,cut.sy,guard)?.length);
+    if (!approach) throw Error('No walkable approach to Tower upper breaker');
+    guard.x = (tx+approach[0]+.5)*HP.T;
+    guard.y = (ty+approach[1]+.5)*HP.T;
+    g.player.level = other.level;
+    for (let i = 0; i < 600 && !power.on; i++) {
+      g.updateTactics(.05);
+      guard.update(.05);
+    }
+    const arrived = HP.dist(guard.x, guard.y, cut.sx, cut.sy) < 40;
+    return { assigned, wrongBreaker, atOtherBox, atWrongFloor, farOnRightFloor, atCutBox:power.on && arrived };
+  });
+  assert.deepEqual(repair, { assigned:true, wrongBreaker:false, atOtherBox:false, atWrongFloor:false, farOnRightFloor:false, atCutBox:true });
   assert.ok(await page.evaluate(i => HP.game.roomSwitches[i].lamps.every(l => !l.on), sw));
   await act('panel', 1);
   await page.evaluate(() => HP.game.raiseAlarm());
   await state('Powered', 'Live', 'Disabled');
+
+  await act('power', 0);
+  const disabled = await page.evaluate(() => {
+    const g = HP.game;
+    g.enemies = [];
+    for (let i = 0; i < 61; i++) {
+      g.updateTactics(1);
+      g.updateSecurity(1);
+    }
+    return { box:g.power.boxes.indexOf(g.power.cutBox), mains:g.power.on, backup:g.power.backup };
+  });
+  assert.deepEqual(disabled, {box:0, mains:false, backup:false});
 
   await page.setViewport({width:844,height:390,isMobile:true,hasTouch:true});
   await page.reload({waitUntil:'load'});

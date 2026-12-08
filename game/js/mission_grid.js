@@ -261,7 +261,7 @@
       { on: 'obj:token', banner: ['TOKEN PULLED', 'The cage gate will open for you now. The shift lead will miss it.'] },
       { on: 'obj:tap', banner: ['TAP IS LIVE', 'Out. The roof line, or the loading bay.'] },
     ],
-    // mains breaker in the switch room (the one guards mend), sub-panel in the cooling plant. the backup set is in the yard.
+    // mains breaker in the switch room, sub-panel in the cooling plant. the backup set is in the yard.
     power: [{ level: 0, x: 22.5 * T, y: 19.14 * T, sx: 22.5 * T, sy: 20.3 * T, fix: 1 }, { level: 1, x: 15.5 * T, y: 9.14 * T, sx: 15.5 * T, sy: 10.3 * T }],
     emergency: [[0, 12, 16.4, 2.4], [0, 30.5, 16.4, 2.4], [0, 43.5, 10.4, 2.4], [0, 30.5, 28, 2.6], [1, 12.5, 23, 2.4], [1, 43.5, 10.4, 2.4], [1, 28.5, 25.6, 2.4], [1, 33.5, 15, 2.2], [2, 15.5, 22.6, 2.2]],
     generator: { level: 0, x: 5.7 * T, y: 21 * T },
@@ -305,7 +305,7 @@
         'Twelve on the night shift: five on the ground, five on the server floor, two on the roof. Four more come up stair B on an alarm.',
         'The rover walks the whole perimeter with a torch, through the generator yard, about two and a half minutes a lap.',
         'Hall aisle strips are on a timer: aisle A, the cross aisle, aisle C, then six seconds of dark. Aisle B, the hot aisle, never lights.',
-        'Pull the mains in the switch room and a guard walks to the yard to start the backup set. Kill the set first and cameras, tripwires and the alarm line all stay dead until someone mends the breaker.',
+        'Trip the switch-room breaker to cut the mains. The yard generator powers security after 60 seconds. Disable it first and security stays down until a guard reaches the breaker you tripped.',
         'The cage gate opens to the access token. On an alarm it locks for ninety seconds. The crawlway under the raised floor from the cooling plant comes up inside the cage either way.',
         'A second crawlway runs from the south-west corner of the hall to the back of the operations room.',
         'Tripwire across the south corridor (it cycles) and one inside the cage between the gate and C-14 (it cycles; the crawlway comes up behind it).',
