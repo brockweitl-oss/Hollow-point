@@ -410,19 +410,39 @@
 
   // ---------------- the TRAINING list ----------------
   function listHTML() {
-    const tr = P(); let h = '<div class="st-h">TRAINING · ' + LIST.filter(id => tr[id]).length + ' / ' + LIST.length + ' DONE</div><div class="st-grid"><div class="sf-card can" data-train="range"><b>PRACTICE RANGE</b><em>Cover, Dead Eye, takedowns and body hiding. Return to the green mat to reset.</em><i>▸ ENTER</i></div>';
-    LIST.forEach((id, i) => { const m = HP.missions[id]; h += `<div class="sf-card can" data-train="${id}"><b>${i + 1} · ${m.name}${tr[id] ? ' <span style="color:#58ff86">✔</span>' : ''}</b><em>${m.teach}</em><i>▸ ${tr[id] ? 'AGAIN' : 'START'}</i></div>`; });
-    return h + '</div><p style="max-width:none;font-size:11px;color:#7c8794">Lessons pay nothing and do not count toward the campaign. Fail a step and it starts again.</p>';
+    const completed = P(), count = LIST.filter(id => completed[id]).length;
+    const next = LIST.find(id => !completed[id]);
+    const lessons = LIST.map((id, i) => {
+      const mission = HP.missions[id];
+      const state = completed[id] ? 'Completed · replay' : id === next ? 'Up next' : '';
+      return `<button class="sf-card can lesson-card" data-train="${id}" ${id === next ? 'aria-current="step"' : ''}>
+        <span class="lesson-meta">Lesson ${i + 1}${state ? ' · ' + state : ''}</span>
+        <b>${mission.name}</b><em>${mission.teach}</em></button>`;
+    }).join('');
+    return `<div class="lesson-progress"><span>${count} of ${LIST.length} lessons complete</span>
+      <progress max="${LIST.length}" value="${count}" aria-label="Course completion"></progress></div>
+      <div class="lesson-grid">${lessons}</div>
+      <button class="sf-card can lesson-card" data-train="range"><b>Practice range</b>
+      <em>Rehearse cover, Dead Eye and takedowns. Return to the green mat to reset.</em></button>`;
   }
   { const d = document.createElement('div'); d.id = 'scr-training'; d.className = 'screen scr-x';
-    d.innerHTML = '<div class="ox-top"><div><div class="kicker">TRAINING</div><div class="small" style="margin:0">One mechanic at a time, against weak guards.</div></div><button class="primary" id="tr-exit" data-go="trainback">Done</button></div><div id="tr-body"></div>';
+    d.innerHTML = '<header class="ox-top"><h2>Training</h2><button class="primary" id="tr-exit" data-go="trainback">Done</button></header><div id="tr-body"></div>';
     document.body.insertBefore(d, $('rot'));
-    const row = document.querySelectorAll('#scr-title .row')[2]; if (row) { const bt = document.createElement('button'); bt.dataset.go = 'training'; bt.textContent = 'Training'; row.appendChild(bt); }
     if (HP.addSfTab) HP.addSfTab('training', 'Training', { html: listHTML }); }
   let from = 'title';
+  function openCourse() {
+    const body = $('tr-body');
+    body.innerHTML = listHTML();
+    $('tr-exit').textContent = from === 'campaign' ? 'Continue campaign' : 'Done';
+    U.show('training');
+    body.scrollTop = 0;
+    const next = body.querySelector('[aria-current="step"]');
+    if (next && next.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom)
+      next.scrollIntoView({block: 'center'});
+  }
   { const go0 = HP.go; HP.go = function (w) {
-      if (w === 'trainintro') { from = 'campaign'; $('tr-body').innerHTML = listHTML(); $('tr-exit').textContent = 'Continue campaign'; U.show('training'); return; }
-      if (w === 'training') { if (U.screen !== 'training' && U.screen !== 'play') from = U.screen === 'safe' ? 'safe' : 'title'; $('tr-body').innerHTML = listHTML(); $('tr-exit').textContent = from === 'campaign' ? 'Continue campaign' : 'Done'; U.show('training'); return; }
+      if (w === 'trainintro') { from = 'campaign'; openCourse(); return; }
+      if (w === 'training') { if (U.screen !== 'training' && U.screen !== 'play') from = U.screen === 'safe' ? 'safe' : 'title'; openCourse(); return; }
       if (w === 'trainback') { if (from === 'campaign') HP.go('brief'); else go0(from === 'safe' ? 'safe' : 'title'); return; }
       if (w === 'skiptut' && G.mission && G.mission.training) {
         const origin = from; G.done = true; leave(); go0('title');

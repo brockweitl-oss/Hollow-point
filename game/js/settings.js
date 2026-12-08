@@ -32,15 +32,13 @@
   #code-ta{width:100%;height:90px;background:#0b0f14;color:#b9c2cd;border:1px solid rgba(255,255,255,.2);font:11px monospace;padding:6px;-webkit-user-select:text;user-select:text}
   `));
   const mk = (id, html) => { const d = el('div', { id: 'scr-' + id, class: 'screen scr-x' }, html); document.body.insertBefore(d, $('rot')); return d; };
-  mk('opts', `<div class="ox-top"><div><div class="kicker">SETTINGS</div></div><div class="row" style="margin:0"><button data-go="layout">Edit controls</button><button data-go="career">Career</button><button class="primary" data-go="back">Done</button></div></div><div class="ox-grid" id="ox-body"></div>`);
+  mk('opts', `<header class="ox-top"><h2>Settings</h2><button class="primary" data-go="back">Done</button></header><div id="ox-body"></div>`);
   mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button></div><div id="lay-stage"></div><div class="small" style="position:fixed;left:0;right:0;bottom:8px;text-align:center;pointer-events:none">Drag a button to move it. Tap one, then Smaller or Bigger.</div>`).style.background = 'rgba(3,5,8,.6)';
   mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span></div>`);
   mk('career', `<div class="ox-top"><div><div class="kicker">CAREER</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
   document.body.appendChild(el('div', { id: 'hp-sub' }));
   // entry points on the existing screens
-  { const t = document.querySelectorAll('#scr-title .row')[2]; if (t) { t.appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); }
-    const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); }
-    const tr = document.querySelector('#scr-title .row'); if (tr) { const b = el('button', { 'data-go': 'continue', id: 'tt-cont', style: 'display:none;border-color:#58ff86;color:#58ff86' }, 'Resume contract'); tr.insertBefore(b, tr.children[1] || null); } }
+  { const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); } }
 
   // ---------- apply ----------
   const svg = el('div', { style: 'position:absolute;width:0;height:0;overflow:hidden' }, `<svg xmlns="http://www.w3.org/2000/svg"><defs>
@@ -77,15 +75,63 @@
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];
   function drawOpts() {
-    const b = $('ox-body'); b.innerHTML = '';
-    for (const r of ROWS) {
-      if (r[0] === 'h') { b.appendChild(el('div', { class: 'ox-h' }, r[1])); continue; }
-      const row = el('div', { class: 'ox-r' }, `<span>${r[2]}</span>`);
-      if (r[0] === 's') { const inp = el('input', { type: 'range', min: r[3], max: r[4], step: .05, value: O[r[1]] }), v = el('span', { class: 'v' }, Math.round(O[r[1]] * 100) + '%'); inp.addEventListener('input', () => { O[r[1]] = +inp.value; v.textContent = Math.round(O[r[1]] * 100) + '%'; saveOpt(); if (r[1] !== 'text') HP.applyOpt(); }); inp.addEventListener('change', () => HP.applyOpt()); row.appendChild(inp); row.appendChild(v); }
-      else if (r[0] === 't') { const bt = el('button', O[r[1]] ? { class: 'sel' } : {}, O[r[1]] ? 'On' : 'Off'); bt.addEventListener('click', () => { O[r[1]] = !O[r[1]]; saveOpt(); HP.applyOpt(); drawOpts(); }); row.appendChild(bt); }
-      else { const cur = r[1] === 'mode' ? (I.mode === 'twin' ? 'twin' : 'hold') : O[r[1]], i = Math.max(0, r[3].findIndex(q => q[0] === cur)), bt = el('button', {}, r[3][i][1]); bt.addEventListener('click', () => { const n = r[3][(i + 1) % r[3].length][0]; if (r[1] === 'mode') { I.setMode(n); U.modeButtons && U.modeButtons(); } else O[r[1]] = n; saveOpt(); HP.applyOpt(); drawOpts(); }); row.appendChild(bt); }
-      b.appendChild(row);
+    const body = $('ox-body');
+    body.replaceChildren();
+    const shortcuts = {
+      AUDIO: '<button data-snd>Sound</button><button data-mus>Music</button>',
+      CONTROLS: '<button data-go="layout">Edit controls</button><button data-tips>Tips</button>',
+      DISPLAY: '<button data-go="full">Full screen</button>',
+    };
+    let group;
+    for (const [kind, key, name, limits, max] of ROWS) {
+      if (kind === 'h') {
+        group = el('section', {class: 'opt-group'}, `<h3>${key}</h3>`);
+        body.appendChild(group);
+        if (shortcuts[key]) group.insertAdjacentHTML('beforeend', `<div class="opt-shortcuts">${shortcuts[key]}</div>`);
+        continue;
+      }
+      const id = 'opt-' + key;
+      const row = el('div', {class: 'ox-r'}, `<label for="${id}">${name}</label>`);
+      if (kind === 's') {
+        const slider = el('input', {id, type: 'range', min: limits, max, step: .05, value: O[key]});
+        const value = el('output', {for: id, class: 'v'});
+        const showValue = () => {
+          value.textContent = Math.round(O[key] * 100) + '%';
+          slider.setAttribute('aria-valuetext', value.textContent);
+        };
+        showValue();
+        slider.oninput = () => {
+          O[key] = +slider.value;
+          showValue();
+          saveOpt();
+          if (key !== 'text') HP.applyOpt();
+        };
+        slider.onchange = () => HP.applyOpt();
+        row.append(slider, value);
+      } else if (kind === 't') {
+        const button = el('button', {id, 'aria-label': name});
+        const sync = () => {
+          button.setAttribute('aria-pressed', String(!!O[key]));
+          button.textContent = O[key] ? 'On' : 'Off';
+        };
+        sync();
+        button.onclick = () => { O[key] = !O[key]; saveOpt(); HP.applyOpt(); sync(); };
+        row.appendChild(button);
+      } else {
+        const select = el('select', {id});
+        for (const [value, caption] of limits) select.appendChild(el('option', {value}, caption));
+        select.value = key === 'mode' ? (I.mode === 'twin' ? 'twin' : 'hold') : O[key];
+        select.onchange = () => {
+          const [value] = limits[select.selectedIndex];
+          if (key === 'mode') { I.setMode(value); U.modeButtons(); } else O[key] = value;
+          saveOpt(); HP.applyOpt();
+        };
+        row.appendChild(select);
+      }
+      group.appendChild(row);
     }
+    body.insertAdjacentHTML('beforeend', '<div class="opt-career"><button data-go="career">Career &amp; save code</button></div>');
+    U.modeButtons();
   }
   // ---------- control layout editor ----------
   let laySel = null;
@@ -191,12 +237,20 @@
   // ---------- navigation ----------
   const stack = [];
   { const go0 = HP.go; HP.go = (w) => {
-      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.hintOnUse(w); U.show(w); if (w === 'opts') drawOpts(); else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
+      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.hintOnUse(w); U.show(w); if (w === 'opts') { drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
       if (w === 'back') { const s = stack.pop() || 'title'; U.show(s); if (s === 'opts') drawOpts(); return; }
       if (w === 'continue') { const sv = HP.load('resume', null); if (!sv || !HP.missions[sv.mission]) return; HP.profile.mission = sv.mission; G.cp = sv.cp; go0('checkpoint'); return; }
+      if (w === 'full') { go0(w); return; }
       stack.length = 0; go0(w); if (w === 'title') refreshTitle();
     }; }
-  const refreshTitle = () => { const sv = HP.load('resume', null), b = $('tt-cont'); if (b) b.style.display = sv && HP.missions[sv.mission] ? '' : 'none'; };
+  const refreshTitle = () => {
+    const saved = HP.load('resume', null);
+    const mission = saved && HP.missions[saved.mission];
+    const resume = $('tt-cont');
+    resume.hidden = !mission;
+    resume.querySelector('small').textContent = mission ? mission.name : '';
+    document.querySelector('#scr-title [data-go="brief"]').classList.toggle('primary', !mission);
+  };
   { const sh0 = U.show; U.show = (n) => { sh0(n); if (n === 'title') refreshTitle(); if (n === 'pause') { const b = $('ps-cp'); if (b) b.style.display = G.cp ? '' : 'none'; } }; }
   // the last checkpoint is written to storage, so a closed tab is not a lost contract
   let lastCp = null;

@@ -2,7 +2,7 @@
 
 ## Current status
 
-The default regression passed 31 scenarios in phone-size Chromium. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes all 26 registered mission definitions. The sprite check passed 42 sheets, 535 atlases and 22,264 visible poses.
+The default regression covers 35 scenarios in phone-size Chromium. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes all 26 registered mission definitions. The sprite check passed 42 sheets, 535 atlases and 22,264 visible poses.
 
 ### Missions and maps
 
@@ -44,6 +44,8 @@ The default regression passed 31 scenarios in phone-size Chromium. The contract 
 
 ### Onboarding and interface
 
+The campaign board separates the 11 story contracts from the three independent jobs. The story archive recovers earned scenes on older saves, and replaying the prologue preserves the field checkpoint. Settings and training keep their navigation visible in both phone orientations. The debrief offers separate actions to replay the completed contract and open the next briefing.
+
 1. **Practice range — DONE.** The range offers repeatable combat and stealth practice alongside nine standalone lessons.
 2. **First-use controls — PARTLY.** Thirteen named first-use hints and the contextual lessons explain core touch actions, including finishers. Delivery for every HUD chip still needs a replay.
 3. **Portrait, left-handed and twin-stick layouts — PARTLY.** The browser checks cover mirrored controls, twin-stick input, portrait briefings and the armory and market cards at 844×390 and 390×844. Physical-handset usability, including the open bag, remains open.
@@ -59,7 +61,7 @@ The default regression passed 31 scenarios in phone-size Chromium. The contract 
 ### Testing
 
 1. **Contract bot on every approach and build — PARTLY.** Tower and Whiteout earned Ghost and Rampage in all three fresh profiles per route. Docks Rampage earned 3/3 following a rifle pickup correction, and its alternate exit passed a checkpoint retry. Docks Ghost earned 0/3. Cold Row earned 3/3 on both routes after the controller verified vent arrivals and used Shadow Step on the exposed return trip. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
-2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 27 scripted fixtures and four touch-played lessons. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Physical phone and headphone sign-off remain open.
+2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 31 scripted fixtures and four touch-played lessons. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Physical phone and headphone sign-off remain open.
 
 ## Build history
 
