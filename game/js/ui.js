@@ -60,7 +60,7 @@
     nv: 'NV changes your view in dark rooms. Guards still see by the light around you.',
     torch: 'LIGHT illuminates the space ahead. Guards can see the beam.',
     laser: 'The laser tightens your aim. A visible beam can give you away.',
-    twinAim: 'Drag AIM toward a guard. Wraith fires while your aim crosses them. Release to stop.',
+    twinAim: 'Drag AIM toward a guard. Amber chevrons mean Wraith can fire. Release to stop. Tap lights and cameras to shoot them.',
     swap: 'Tap the weapon readout to switch between your two equipped guns.',
     stance: 'Tap CROUCH to lower your stance. Hold it to go prone.',
     prone: 'Prone lets you crawl under tripwires. Stand up to move faster.',
@@ -135,6 +135,47 @@
     p.ang = angle;
     p.tryShoot(null, { x, y });
   };
+  // Mobile fixture hits are resolved along the wall-clipped bullet segment in world.js.
+  // This is the base security update, before civilian and drone collision handlers wrap it.
+  const updateSecurity = G.updateSecurity;
+  const cameraRounds = [];
+  G.updateSecurity = function (dt) {
+    const rounds = G.bullets;
+    if (!rounds.some(b => b.touchShot)) return updateSecurity.call(this, dt);
+    for (const round of rounds) if (!round.touchShot) cameraRounds.push(round);
+    G.bullets = cameraRounds;
+    try { return updateSecurity.call(this, dt); }
+    finally { G.bullets = rounds; cameraRounds.length = 0; }
+  };
+  // Remember the fixture touched, so camera motion cannot retarget a released tap.
+  U.fixtureAt = (x, y) => {
+    if (U.screen !== 'play' || HP.bag?.open) return null;
+    const p = G.player, point = HP.screenToWorld(x, y), L = G.levels[p.level];
+    const enemy = U.enemyAt(x, y);
+    let nearest = enemy ? Math.min(34, HP.dist(point.x, point.y, enemy.x, enemy.y)) : 34;
+    let target = null;
+    const consider = fixture => {
+      const d = HP.dist(point.x, point.y, fixture.x, fixture.y);
+      if (d < nearest) { nearest = d; target = fixture; }
+    };
+    for (const cam of G.cams) if (!cam.dead && cam.level === p.level) consider(cam);
+    for (const lamp of L.lights) if (lamp.breakable && lamp.on && !lamp.broken) consider(lamp);
+    return target;
+  };
+  U.tapFixture = target => {
+    if (U.screen !== 'play' || !I.touchAimMode || HP.bag?.open) return;
+    const p = G.player, L = G.levels[p.level];
+    if (p.dead || p.hidden || p.focusOn || p.execSeq || p.cover?.go || target.dead || target.broken) return;
+    if (!(G.cams.includes(target) && target.level === p.level) && !(L.lights.includes(target) && target.on)) return;
+    const d = HP.dist(p.x, p.y, target.x, target.y);
+    const angle = Math.atan2(target.y - p.y, target.x - p.x);
+    if (d > p.w.range * 1.2 || L.ray(p.x, p.y, angle, d, (tx, ty) => L.blocksShot(tx, ty)) < d ||
+        G.smokeBlocks(p.level, p.x, p.y, target.x, target.y)) {
+      F.text(target.x, target.y - 14, 'NO SHOT', '#889', p.level);
+      return;
+    }
+    p.shotLight = target;
+  };
   U.hudTap = (x, y) => {
     if (U.screen !== 'play') return false; const w = HP.render.w;
     if (U.pauseR && x >= U.pauseR[0] && x <= U.pauseR[2] && y >= U.pauseR[1] && y <= U.pauseR[3]) { U.hintOnUse('pause'); HP.pause(); return true; }
@@ -145,7 +186,7 @@
       if (be) p.tagEnemy(be);
       return true;
     }
-    if (be) return false;
+    if (be || I.touchAimMode) return false;
 
     for (const cm of G.cams) if (!cm.dead && cm.level === p.level && HP.dist(cm.x, cm.y, wp.x, wp.y) < 34) { if (HP.dist(p.x, p.y, cm.x, cm.y) < p.w.range * 1.2 && L.los(p.x, p.y, cm.x, cm.y)) p.shotLight = cm; else F.text(cm.x, cm.y - 14, 'NO SHOT', '#889', p.level); return true; }
     for (const l of L.lights) if (l.on && l.breakable && HP.dist(l.x, l.y, wp.x, wp.y) < 34) { if (HP.dist(p.x, p.y, l.x, l.y) < p.w.range * 1.2 && L.los(p.x, p.y, l.x, l.y)) { p.shotLight = l; } else F.text(l.x, l.y - 14, 'NO SHOT', '#889', p.level); return true; }

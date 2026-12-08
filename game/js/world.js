@@ -160,8 +160,14 @@
         return false;
       });
       let ex = b.x + Math.cos(b.a) * hitD, ey = b.y + Math.sin(b.a) * hitD; const wallHit = hitD < stepD - .01;
-      // lights
-      for (const l of L.lights) if (l.on && l.breakable && segCircle(b.x, b.y, ex, ey, l.x, l.y, 11) >= 0 && (b.lightTarget === l || b.team !== 0 || Math.random() < .5)) { G.breakLight(l, b.owner); if (b.lightTarget === l) { dead = true; } }
+      // Touch rounds can damage only the lamp or camera selected by a direct tap.
+      const fixture = b.touchShot && b.lightTarget;
+      if (fixture && !fixture.dead && fixture.level === b.level && G.cams.includes(fixture) &&
+          segCircle(b.x, b.y, ex, ey, fixture.x, fixture.y, 13) >= 0) {
+        G.killCam(fixture, b.owner);
+        dead = true;
+      }
+      for (const l of L.lights) if (l.on && l.breakable && segCircle(b.x, b.y, ex, ey, l.x, l.y, 11) >= 0 && (b.lightTarget === l || !b.touchShot && (b.team !== 0 || Math.random() < .5))) { G.breakLight(l, b.owner); if (b.lightTarget === l) { dead = true; } }
       // actors
       let best = null, bt = 2;
       const targets = b.team === 0 ? G.enemies : [G.player];

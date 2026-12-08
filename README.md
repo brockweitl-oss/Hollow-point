@@ -13,7 +13,7 @@ Training includes nine standalone lessons, the practice range and a 31-room Kill
 
 ## Playing on touch
 
-Move with one thumb and drag **AIM** with the other. Wraith fires while your aim crosses a visible hostile in range. Center the stick or lift your thumb to stop. For Dead Eye, tap **DEAD EYE**, tap the targets in order, then tap **SHOOT**.
+Move with one thumb and drag **AIM** with the other. The white brackets turn amber when a visible hostile enters the firing cone, and Wraith opens fire. Tap a lamp or camera directly to shoot it. Center the stick or lift your thumb to stop. For Dead Eye, tap **DEAD EYE**, tap the targets in order, then tap **SHOOT**.
 
 The sight brackets show where the next round can land. The pistol stays accurate on the move, the SMG opens up during a burst, and the Veil Scout settles as you stop. In cover, drag COVER to preview a landing and its firing angles. Release to move or drag back to center to stay.
 

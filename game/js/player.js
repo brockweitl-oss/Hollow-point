@@ -2,6 +2,7 @@
 'use strict';
 (function () {
   const T = HP.T, G = HP.game, F = HP.fx, I = HP.input;
+  const touchAssist = Math.PI / 60, assistSlope = Math.tan(touchAssist), assistCos = Math.cos(touchAssist);
   const SC = .43; // sprite scale -> world
   const SPEED = { sprint: 265, run: 195, walk: 105, crouch: 92, prone: 44, cover: 118 };
   const MOVES = [{ k: 'f_melee', D: .3, hit: .45, reach: 27, dm: 1 }, { k: 'f_melee2', D: .28, hit: .38, reach: 25, dm: .9 }, { k: 'f_kick', D: .4, hit: .34, reach: 40, dm: 1.25, kick: 1 }];
@@ -386,30 +387,53 @@
       }
       return best;
     }
-    // Test the stick ray against visible hit circles; never turn the shot toward a target.
+    touchAimRange() { return this.w.range * 1.12; }
+    touchFireAngle(origin, angle, target) {
+      const bearing = Math.atan2(target.y - origin.y, target.x - origin.x);
+      return angle + HP.clamp(HP.angDiff(angle, bearing), -touchAssist, touchAssist);
+    }
     touchAimHit(L, origin, angle) {
       if (G.whiteout > 1.1) return null;
-      const ax = Math.cos(angle), ay = Math.sin(angle), range = this.w.range;
-      let nearest = L.ray(origin.x, origin.y, angle, range, (tx, ty) => L.blocksShot(tx, ty));
-      let hit = null;
+      const range = this.touchAimRange(), ax = Math.cos(angle), ay = Math.sin(angle);
+      const solid = (tx, ty) => L.blocksShot(tx, ty);
+      let nearest = L.ray(origin.x, origin.y, angle, range, solid), hit = null;
+      const protectedActor = e => e.grabbed || e.gdSurr || e.type === 'dog' || e.invuln > 0;
       const consider = (actor, radius, eligible) => {
         if (actor.dead || actor.level !== this.level) return;
         const dx = actor.x - origin.x, dy = actor.y - origin.y;
-        const along = dx * ax + dy * ay, side = dx * ay - dy * ax;
-        if (along <= 0 || Math.abs(side) > radius) return;
-        const entry = Math.max(0, along - Math.sqrt(radius * radius - side * side));
+        const along = dx * ax + dy * ay, side = Math.abs(dx * ay - dy * ax);
+        if (along <= 0 || along > range + radius || side > radius / assistCos + along * assistSlope) return;
+        const fireAngle = eligible ? this.touchFireAngle(origin, angle, actor) : angle;
+        const offset = eligible ? Math.abs(dx * Math.sin(fireAngle) - dy * Math.cos(fireAngle)) : side;
+        if (offset > radius) return;
+        const forward = dx * Math.cos(fireAngle) + dy * Math.sin(fireAngle);
+        const entry = Math.max(0, forward - Math.sqrt(radius * radius - offset * offset));
         if (entry >= nearest) return;
+        if (eligible) {
+          const screen = HP.worldToScreen(actor.x, actor.y), pad = radius * HP.render.cam.zoom;
+          if (screen.x < -pad || screen.y < -pad || screen.x > HP.render.w + pad || screen.y > HP.render.h + pad ||
+              !L.los(origin.x, origin.y, actor.x, actor.y, actor.ducked?.()) ||
+              G.smokeBlocks(this.level, origin.x, origin.y, actor.x, actor.y) ||
+              L.ray(origin.x, origin.y, fireAngle, entry, solid) < entry) return;
+        }
         nearest = entry;
-        hit = null;
-        if (!eligible) return;
-        const screen = HP.worldToScreen(actor.x, actor.y), pad = radius * HP.render.cam.zoom;
-        if (screen.x < -pad || screen.y < -pad || screen.x > HP.render.w + pad || screen.y > HP.render.h + pad) return;
-        if (L.los(origin.x, origin.y, actor.x, actor.y, actor.ducked?.()) &&
-            !G.smokeBlocks(this.level, origin.x, origin.y, actor.x, actor.y)) hit = actor;
+        hit = eligible ? actor : null;
       };
-      for (const e of G.enemies) consider(e, e.hitR || e.r, e.shownA > .3 && !(e.invuln > 0) && !e.grabbed && !e.gdSurr && e.type !== 'dog');
+      for (const e of G.enemies) consider(e, e.hitR || e.r, e.shownA > .3 && !protectedActor(e));
       for (const d of G.drones || []) consider(d, 14, d.a > .3);
       for (const c of G.civs || []) if (c.state !== 'dead') consider(c, c.r, false);
+      if (!hit) return null;
+
+      // The small correction must also leave the actual firing lane clear of bystanders.
+      const heading = this.touchFireAngle(origin, angle, hit), x = Math.cos(heading), y = Math.sin(heading);
+      const inLane = actor => {
+        if (actor.dead || actor.level !== this.level) return false;
+        const dx = actor.x - origin.x, dy = actor.y - origin.y;
+        const along = dx * x + dy * y, side = dx * y - dy * x, r = actor.hitR || actor.r;
+        return along > 0 && Math.abs(side) <= r && along - Math.sqrt(r*r - side*side) < nearest;
+      };
+      if (G.enemies.some(e => protectedActor(e) && inLane(e)) ||
+          G.civs?.some(c => c.state !== 'dead' && inLane(c))) return null;
       return hit;
     }
     touchShotRequested(L) {
@@ -429,7 +453,7 @@
         if (aiming && !this.focusOn && !this.execSeq && !this.shotLight) {
           if (cover && !cover.low && !cover.go) {
             // Lean to inspect the aimed lane even before a hidden guard becomes visible.
-            const lane = (p) => L.ray(p.x, p.y, stickAngle, this.w.range, (tx, ty) => L.blocksShot(tx, ty));
+            const lane = (p) => L.ray(p.x, p.y, stickAngle, this.touchAimRange(), (tx, ty) => L.blocksShot(tx, ty));
             const straight = lane(home);
             if (straight < T) {
               let best = straight;
@@ -465,7 +489,7 @@
         const dx = cursor.x - this.x, dy = cursor.y - this.y;
         want = Math.hypot(dx, dy) > 4 ? Math.atan2(dy, dx) : this.ang;
       } else if (touch) {
-        want = aiming ? stickAngle : I.move.mag > .1 ? this.moveAng : this.ang;
+        want = stickHit ? this.touchFireAngle(this, stickAngle, stickHit) : aiming ? stickAngle : I.move.mag > .1 ? this.moveAng : this.ang;
       } else if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
       else if (twin && this.manualHeading != null) want = this.manualHeading;
       else if (tg) { want = Math.atan2(tg.y - this.y, tg.x - this.x); turn = 14; }
@@ -506,7 +530,7 @@
       const travel = w.id === 'veil' ? speed / 18 : w.kind === 'pistol' ? speed / 1100 : speed / 400;
       const posture = this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1;
       return posture * (1 + travel) * (this.focusOn || this.state === 'dive' ? .35 : 1) *
-        HP.M.spread * (this.laserLive() ? .65 : 1);
+        HP.M.spread * (this.laserLive() ? .65 : 1) * (I.touchAimMode && I.aim.active && !this.shotLight ? .92 : 1);
     }
     shotOrigin(target) {
       const m = this.muzzlePos(), L = G.levels[this.level];
@@ -527,7 +551,7 @@
       if (this.blindFire) this.critBonus = 0;
       const shotAngle = this.ang + (this.blindFire ? HP.rand(-.32, .32) : 0);
       const before = G.bullets.length; G.fire(this, w, m.x, m.y, shotAngle, 1);
-      for (let i = before; i < G.bullets.length; i++) { G.bullets[i].sx = m.x; G.bullets[i].sy = m.y; if (light) G.bullets[i].lightTarget = light; }
+      for (let i = before; i < G.bullets.length; i++) { G.bullets[i].touchShot = I.touchAimMode; G.bullets[i].sx = m.x; G.bullets[i].sy = m.y; if (light) G.bullets[i].lightTarget = light; }
       if (light) this.shotLight = null;
       // layered feedback: recoil spring, camera kick, shake, flash exposure
       this.an.recoil.v -= (w.big || 1) * (w.kind === 'smg' ? 55 : 95); F.kickCam(this.ang + Math.PI, (w.big || 1) * (w.suppressed ? 2.2 : 4)); F.addShake((w.big || 1) * (w.suppressed ? .7 : 1.8));

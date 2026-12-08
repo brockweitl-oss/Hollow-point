@@ -167,7 +167,11 @@
       I.hudContact = t.identifier;
       const tappedHud = !onMovePad && HP.ui && HP.ui.hudTap && HP.ui.hudTap(x, y); I.hudContact = null;
       if (tappedHud) continue;
-      if (!onMovePad && e.touches.length === 1) {
+      const fixture = !onMovePad && HP.ui?.fixtureAt?.(x, y);
+      const fixtureTap = fixture && {target:fixture, x0:x, y0:y, since:performance.now()};
+      // A short tap selects the fixture. A drag from the same spot still drives its usual stick or pan.
+      if (fixtureTap) touches.set(t.identifier, {kind:'fixture', fixtureTap});
+      if (!fixtureTap && !onMovePad && e.touches.length === 1) {
         const tile = HP.ui?.surfaceAt?.(x, y);
         if (tile) surfaceTap = { tile, x, y, id: t.identifier, since: performance.now() };
       }
@@ -180,6 +184,7 @@
         HP.ui?.hintOnUse?.('twinAim');
         const st = { kind: 'aim', ox: x, oy: y, x, y }; I.sticks.push(st); touches.set(t.identifier, { kind: 'stick', st });
       } else { touches.set(t.identifier, { kind: 'pan', x, y }); I.pan.n++; I.pan.idle = 0; }   // free screen: drag the camera
+      if (fixtureTap) touches.get(t.identifier).fixtureTap = fixtureTap;
     }
     e.preventDefault();
   };
@@ -187,6 +192,7 @@
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
       if (surfaceTap?.id === t.identifier && Math.hypot(t.clientX - surfaceTap.x, t.clientY - surfaceTap.y) > 8) surfaceTap = null;
+      if (o.fixtureTap && Math.hypot(t.clientX - o.fixtureTap.x0, t.clientY - o.fixtureTap.y0) > 8) o.fixtureTap = null;
       if (o.kind === 'cover-choice') aimCover(t, o);
       else if (o.st) stickUpdate(o.st, t.clientX, t.clientY);
       else if (o.kind === 'pan') {
@@ -205,6 +211,9 @@
     const releaseMove = I.move.mag > .28 ? { ...I.move } : null;
     for (const t of e.changedTouches) {
       const o = touches.get(t.identifier); if (!o) continue;
+      const f = o.fixtureTap;
+      if (f && e.type === 'touchend' && performance.now() - f.since <= 350 &&
+          Math.hypot(t.clientX - f.x0, t.clientY - f.y0) <= 8) HP.ui.tapFixture(f.target);
       if (tap?.id === t.identifier && e.type === 'touchend' && HP.ui?.screen === 'play' && !HP.bag?.open &&
           performance.now() - tap.since <= 350 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) <= 8) {
         HP.ui.tapSurface(tap.tile);

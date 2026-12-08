@@ -356,6 +356,39 @@
     if (L.dirty || !L.floorC) R.buildLevel(L);
     return L;
   };
+  // Draw in CSS pixels after world effects. Only the projectile spread scales with distance and zoom.
+  function drawTouchSight(c, p, zoom, ox, oy) {
+    const target = p.touchTarget;
+    const locked = !!target && !target.dead && target.level === p.level;
+    const origin = p.shotOrigin(locked && target);
+    const along = locked ? (target.x - origin.x) * Math.cos(p.ang) + (target.y - origin.y) * Math.sin(p.ang) : 105;
+    const distance = Math.max(4, along) * zoom;
+    const angles = HP.gunfeel.sightAngles(p, p.w);
+    c.save();
+    c.translate(origin.x * zoom + ox, origin.y * zoom + oy);
+    c.rotate(p.ang);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    for (const side of [-1, 1]) {
+      const angle = side < 0 ? angles.left : angles.right;
+      const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance;
+      if (locked) {
+        // Inward chevrons point to the actual edges of the shot pattern.
+        c.moveTo(x - 4.5, y + side * 8); c.lineTo(x, y); c.lineTo(x + 4.5, y + side * 8);
+      } else {
+        c.moveTo(x - 5, y + side * 7); c.lineTo(x, y + side * 7); c.lineTo(x, y);
+      }
+    }
+    if (distance > 45) {
+      c.moveTo(distance - 18, 0); c.lineTo(distance - 11, 0);
+    }
+    c.strokeStyle = '#101419'; c.lineWidth = 5; c.stroke();
+    c.strokeStyle = locked ? '#ffdb89' : '#f3fbff'; c.lineWidth = 2.25; c.stroke();
+    c.beginPath(); c.arc(distance, 0, 1.8, 0, HP.TAU);
+    c.strokeStyle = '#101419'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = '#fff'; c.fill();
+    c.restore();
+  }
   // ---------- frame ----------
   function visPoly(L, x, y, ang, half, range, n, lowAsWall) { const pts = [[x, y]]; for (let i = 0; i <= n; i++) { const a = ang - half + (2 * half) * i / n; const d = L.ray(x, y, a, range, (tx, ty) => L.blocksSight(tx, ty, false)); pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d]); } return pts; }
   R.frame = (dt, rdt) => {
@@ -629,19 +662,14 @@
     // The brackets mark both angular extremes of the next round at the aimed distance.
     const touchSight = I.touchAimMode && I.aim.active;
     const mouseSight = !I.touchAimMode && I.mouse.used;
-    if ((touchSight || mouseSight) && !p.focusOn && !p.execSeq && p.state === 'normal' && !p.hidden) {
-      const target = touchSight ? p.touchTarget : tg;
-      const linedUp = target && !target.dead && target.level === p.level;
-      const origin = p.shotOrigin(touchSight && target);
-      const point = mouseSight ? HP.screenToWorld(I.mouse.x, I.mouse.y) : linedUp ? target : null;
+    if (mouseSight && !p.focusOn && !p.execSeq && p.state === 'normal' && !p.hidden) {
+      const linedUp = tg && !tg.dead && tg.level === p.level;
+      const origin = p.shotOrigin(false);
+      const point = HP.screenToWorld(I.mouse.x, I.mouse.y);
       const ca = Math.cos(p.ang), sa = Math.sin(p.ang);
-      const range = point ? HP.clamp((point.x - origin.x) * ca + (point.y - origin.y) * sa, 4, p.w.range) : 105;
+      const range = HP.clamp((point.x - origin.x) * ca + (point.y - origin.y) * sa, 4, p.w.range);
       const angles = HP.gunfeel.sightAngles(p, p.w);
       c.save(); c.translate(origin.x, origin.y); c.rotate(p.ang);
-      if (touchSight) {
-        c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.min(range * .5, 28), 0);
-        c.strokeStyle = 'rgba(202,222,229,.55)'; c.lineWidth = 1.5; c.stroke();
-      }
       c.beginPath();
       for (const side of [-1, 1]) {
         const angle = side < 0 ? angles.left : angles.right;
@@ -728,6 +756,9 @@
     const vg = c.createRadialGradient(R.w / 2, R.h / 2, R.h * .35, R.w / 2, R.h / 2, Math.max(R.w, R.h) * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = vg; c.fillRect(0, 0, R.w, R.h);
     const hurt = Math.max(F.vignette, p.hp < 35 && !p.dead ? .35 + Math.sin(R.t * 5) * .15 : 0); F.vignette *= Math.pow(.2, rdt);
     if (hurt > .02) { const g = c.createRadialGradient(R.w / 2, R.h / 2, R.h * .3, R.w / 2, R.h / 2, Math.max(R.w, R.h) * .65); g.addColorStop(0, 'rgba(150,0,0,0)'); g.addColorStop(1, `rgba(150,0,0,${hurt * .6})`); c.fillStyle = g; c.fillRect(0, 0, R.w, R.h); }
+    if (touchSight && !p.focusOn && !p.execSeq && p.state === 'normal' && !p.hidden) {
+      drawTouchSight(c, p, cam.zoom, ox / R.dpr, oy / R.dpr);
+    }
     if (G.whiteout > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(1, G.whiteout * .9)})`; c.fillRect(0, 0, R.w, R.h); }
     if (p.lastStand > 0) { c.fillStyle = 'rgba(120,0,0,.2)'; c.fillRect(0, 0, R.w, R.h); }
     HP.ui.draw(c, R.w, R.h, rdt);
