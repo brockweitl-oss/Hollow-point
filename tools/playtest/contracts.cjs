@@ -10,12 +10,14 @@ const galaRoute = [
 const galaHunterRoute = [...galaRoute, [17, 40]];
 const gridRoute = [
   [9, 16, 'STAIRS'],
-  [18, 24, 'VENT'],
+  [18, 24, 'VENT', [38, 24]],
   [40, 22, 'PULL TOKEN'],
-  [38, 24, 'VENT'],
-  [11, 9, 'VENT'],
+  [38, 24, 'VENT', [18, 24]],
+  [18, 19], [16, 19], [12, 19], [12, 11],
+  [11, 9, 'VENT', [36, 9]],
   [34, 11, 'PLANT TAP'],
-  [36, 9, 'VENT'],
+  [36, 9, 'VENT', [11, 9]],
+  [12, 15],
   [9, 16, 'STAIRS'],
   [13, 3, 'SLIP OUT'],
 ];
@@ -112,7 +114,24 @@ async function observe(page) {
     };
   });
 }
+async function debrief(page, style) {
+  await page.waitForFunction(() => HP.ui.screen === 'result' && document.querySelector('#res-route')?.textContent, { timeout: 5000 });
+  const mark = await page.evaluate(() => ({
+    won: HP.game.result,
+    key: HP.game.rt.key,
+    text: document.querySelector('#res-route').textContent,
+  }));
+  if (!mark.won || mark.key !== style) throw Error('Requested ' + style + '; ' + mark.text);
+  return mark.text;
+}
 async function playContract(page, c, id, style) {
+  if (['tower', 'docks', 'tenement'].includes(id) && ['ghost', 'loud'].includes(style)) {
+    await require('./' + id + '.cjs')(page, c, id, style, basePlay);
+    return debrief(page, style);
+  }
+  return basePlay(page, c, id, style);
+}
+async function basePlay(page, c, id, style) {
   const limit = Number(process.env.HP_TEST_SECONDS || (id === 'gala' ? 420 : 300));
   if (!Number.isFinite(limit) || limit <= 0) throw Error('HP_TEST_SECONDS must be positive');
   const deadline = Date.now() + limit * 1000,
@@ -125,12 +144,11 @@ async function playContract(page, c, id, style) {
     raises++;
     const foe = s.foes.find((f) => f.visible && f.near < 520);
     if (foe) await c.press('fire', 900);
-    else if (raises % 4 === 0 && s.foes[0]) await c.walk(Math.floor(s.foes[0].at[0]), Math.floor(s.foes[0].at[1]), 'run', 2200);
-    else {
-      await c.press('fire', 260);
-      await c.wait(700);
-    }
-    if (raises > 60) throw Error('Nobody answered the gunfire near ' + s.pos.map(Math.floor).join(','));
+    else if (s.foes[0]) {
+      const [x,y] = s.foes[0].at;
+      await c.walk(Math.floor(x), Math.floor(y), 'run', 2200);
+    } else await c.wait(700);
+    if (raises > 60) throw Error('Could not engage a guard near ' + s.pos.map(Math.floor).join(','));
   };
   const exterior = [
     [5, 11],
@@ -149,15 +167,7 @@ async function playContract(page, c, id, style) {
     if (process.env.HP_TRACE > 1 && s.trace) console.log('  ' + JSON.stringify(s.trace) + ' obj ' + s.objective + ' L' + s.level);
     if (s.done) {
       if (!s.won) throw Error(s.reason || 'Contract failed');
-      await page.waitForFunction(() => !!document.querySelector('#res-route')?.textContent, {
-        timeout: 5000,
-      });
-      const mark = await page.evaluate(() => ({
-        key: HP.game.rt.key,
-        text: document.querySelector('#res-route').textContent,
-      }));
-      if (mark.key !== style) throw Error('Requested ' + style + '; ' + mark.text);
-      return mark.text;
+      return debrief(page, style);
     }
     const key = [s.objective, s.level, ...s.pos.map(Math.floor)].join('/');
     stalled = key === last ? stalled + 1 : 0;
@@ -210,7 +220,7 @@ async function playContract(page, c, id, style) {
       }
     }
     if (id === 'grid' && step < gridRoute.length) {
-      const [x, y, action] = gridRoute[step];
+      const [x, y, action, landing] = gridRoute[step];
       if (step === gridRoute.length - 1 && s.mode !== style && style !== 'ghost') {
         const guard = s.foes.find((f) => f.visible && f.near < 400);
         if (guard && style === 'hunter') await c.tag(guard.screenIndex);
@@ -221,6 +231,10 @@ async function playContract(page, c, id, style) {
       }
       await c.walk(x, y, 'sneak', 6500, false, action);
       const reached = await c.state();
+      if (!action) {
+        if (Math.hypot(reached.at[0] - x - 0.5, reached.at[1] - y - 0.5) < 0.8) step++;
+        continue;
+      }
       if (style === 'loud' && s.mode !== 'loud' && step === gridRoute.length - 1 && reached.act?.includes(action)) {
         await raise(s);
         stalled = 0;
@@ -230,8 +244,17 @@ async function playContract(page, c, id, style) {
         reached.act?.includes(action) &&
         Math.hypot(reached.at[0] - x - 0.5, reached.at[1] - y - 0.5) < 1.8
       ) {
+        // Shadow Step covers the exposed west grate as Wraith emerges beside the patrolling aisle guard.
+        if (landing?.[0] === 18 && ['ghost', 'loud'].includes(style)) {
+          const rect = await page.evaluate(() => HP.ui.chips.find(chip => chip.id === 'sig').r);
+          await page.touchscreen.tap((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2);
+        }
         await c.press('action');
         await c.wait(1300);
+        if (landing) {
+          const after = await c.state();
+          if (Math.hypot(after.at[0] - landing[0] - 0.5, after.at[1] - landing[1] - 0.5) > 1.5) continue;
+        }
         console.log('  ' + action);
         step++;
       }

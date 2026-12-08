@@ -16,9 +16,9 @@
   .ox-h{font-size:10px;letter-spacing:.3em;font-weight:800;color:#ffcf70;margin:12px 0 4px;grid-column:1/-1}
   .ox-r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#c9d1db;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);min-height:40px}
   .ox-r input[type=range]{width:46%;accent-color:#58ff86;touch-action:none}.ox-r button{padding:6px 12px;min-height:34px;font-size:10.5px}.ox-r span.v{color:#7c8794;font-size:10px;min-width:34px;text-align:right}
-  #lay-stage{position:fixed;inset:0;touch-action:none}#lay-stage .lb{position:absolute;border:1.6px solid rgba(255,255,255,.6);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:rgba(255,255,255,.08);touch-action:none;transform:translate(-50%,-50%)}
+  #lay-stage{position:fixed;inset:0;touch-action:none}#lay-stage .lb{position:absolute;border:1.6px solid rgba(255,255,255,.6);border-radius:50%;display:flex;align-items:center;justify-content:center;clip-path:none;padding:0;min-height:0;min-width:0;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:rgba(255,255,255,.08);touch-action:none;transform:translate(-50%,-50%)}
   #lay-stage .lb.sel{border-color:#58ff86;color:#58ff86;background:rgba(88,255,134,.14)}
-  #lay-bar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:2;background:rgba(3,5,8,.8);padding:6px 8px;border:1px solid rgba(255,255,255,.16)}#lay-bar button{padding:6px 10px;min-height:34px;font-size:10px}
+  #lay-bar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:100%;flex-wrap:wrap;justify-content:center;display:flex;gap:4px;align-items:center;z-index:2;background:rgba(3,5,8,.8);padding:6px 8px;border:1px solid rgba(255,255,255,.16)}#lay-bar button{padding:6px 8px;min-height:40px;font-size:10px}#lay-bar button:disabled{opacity:.45}#lay-note{flex-basis:100%;text-align:center;color:#b8c6d0;font-size:11px}
   #map-cv{align-self:center;display:block;flex:none;outline:1px solid #354757}
   #scr-map .ox-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
   #map-lv{grid-row:2;grid-column:1/-1;flex-wrap:nowrap;max-width:100%;overflow-x:auto;touch-action:pan-x}
@@ -32,15 +32,13 @@
   #code-ta{width:100%;height:90px;background:#0b0f14;color:#b9c2cd;border:1px solid rgba(255,255,255,.2);font:11px monospace;padding:6px;-webkit-user-select:text;user-select:text}
   `));
   const mk = (id, html) => { const d = el('div', { id: 'scr-' + id, class: 'screen scr-x' }, html); document.body.insertBefore(d, $('rot')); return d; };
-  mk('opts', `<div class="ox-top"><div><div class="kicker">SETTINGS</div></div><div class="row" style="margin:0"><button data-go="layout">Edit controls</button><button data-go="career">Career</button><button class="primary" data-go="back">Done</button></div></div><div class="ox-grid" id="ox-body"></div>`);
-  mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button></div><div id="lay-stage"></div><div class="small" style="position:fixed;left:0;right:0;bottom:8px;text-align:center;pointer-events:none">Drag a button to move it. Tap one, then Smaller or Bigger.</div>`).style.background = 'rgba(3,5,8,.6)';
+  mk('opts', `<header class="ox-top"><h2>Settings</h2><button class="primary" data-go="back">Done</button></header><div id="ox-body"></div>`);
+  mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button><span id="lay-note"></span></div><div id="lay-stage"></div>`).style.background = 'rgba(3,5,8,.6)';
   mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span></div>`);
   mk('career', `<div class="ox-top"><div><div class="kicker">CAREER</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
   document.body.appendChild(el('div', { id: 'hp-sub' }));
   // entry points on the existing screens
-  { const t = document.querySelectorAll('#scr-title .row')[2]; if (t) { t.appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); }
-    const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); }
-    const tr = document.querySelector('#scr-title .row'); if (tr) { const b = el('button', { 'data-go': 'continue', id: 'tt-cont', style: 'display:none;border-color:#58ff86;color:#58ff86' }, 'Resume contract'); tr.insertBefore(b, tr.children[1] || null); } }
+  { const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); } }
 
   // ---------- apply ----------
   const svg = el('div', { style: 'position:absolute;width:0;height:0;overflow:hidden' }, `<svg xmlns="http://www.w3.org/2000/svg"><defs>
@@ -49,13 +47,20 @@
     <filter id="cb-trit" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0.3 0 0  0 1 0.3 0 0  0 0 0.6 0 0  0 0 0 1 0"/></filter></defs></svg>`);
   document.body.appendChild(svg);
   HP.applyOpt = () => {
-    AU.applyVol && AU.applyVol(); I.lefty = !!O.lefty; I.custom = O.layout; I.btnAlpha = O.btnAlpha; R.quality = O.quality !== 'low';
+    AU.applyVol && AU.applyVol(); I.lefty = !!O.lefty; I.btnAlpha = O.btnAlpha; R.quality = O.quality !== 'low';
     const cv = $('game'); if (cv) cv.style.filter = O.cb === 'off' ? '' : `url(#cb-${O.cb})`;
     document.documentElement.style.setProperty('--tz', O.text); for (const s of document.querySelectorAll('.screen')) s.style.zoom = O.text === 1 ? '' : O.text;
     if (R.resize && $('game') && R.w) R.resize();
   };
   // HUD scale rides on the layout scale every screen already uses
-  { const lay0 = I.layout; I.layout = (w, h, sc) => lay0(w, h, sc * (O.hudScale || 1)); }
+  const layoutKey = (w, h) => w < h ? 'portraitLayout' : 'landscapeLayout';
+  { const lay0 = I.layout; I.layout = (w, h, sc) => {
+      const key = layoutKey(w, h);
+      // Before orientation-specific layouts, one layout applied in both orientations.
+      I.custom = O[key] === undefined ? O.layout : O[key];
+      lay0(w, h, sc * (O.hudScale || 1));
+      if (U.screen === 'layout') drawLayout();
+    }; }
   { const sh0 = F.addShake; F.addShake = a => sh0(a * O.shake); const up0 = F.update; F.update = (dt, rdt) => { if (F.flash > O.flash) F.flash = O.flash; up0(dt, rdt); };
     const tx0 = F.text; F.text = (x, y, s, col, lvl, big) => { if (!O.dmgNum && /^\d+!?$/.test(String(s))) return; tx0(x, y, s, col, lvl, big); };
     const pl0 = AU.play; AU.play = function (id, x, y, v, r) { if (typeof id === 'string' && id.indexOf('vo_') === 0) v = (v == null ? 1 : v) * O.vVoice / Math.max(.05, O.vSfx); return pl0.call(AU, id, x, y, v, r); }; }
@@ -72,34 +77,124 @@
   // ---------- settings screen ----------
   const ROWS = [
     ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
-    ['h', 'CONTROLS'], ['c', 'mode', 'Fire control', [['hold', 'Fire button'], ['twin', 'Twin-stick']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'CONTROLS'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
     ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];
   function drawOpts() {
-    const b = $('ox-body'); b.innerHTML = '';
-    for (const r of ROWS) {
-      if (r[0] === 'h') { b.appendChild(el('div', { class: 'ox-h' }, r[1])); continue; }
-      const row = el('div', { class: 'ox-r' }, `<span>${r[2]}</span>`);
-      if (r[0] === 's') { const inp = el('input', { type: 'range', min: r[3], max: r[4], step: .05, value: O[r[1]] }), v = el('span', { class: 'v' }, Math.round(O[r[1]] * 100) + '%'); inp.addEventListener('input', () => { O[r[1]] = +inp.value; v.textContent = Math.round(O[r[1]] * 100) + '%'; saveOpt(); if (r[1] !== 'text') HP.applyOpt(); }); inp.addEventListener('change', () => HP.applyOpt()); row.appendChild(inp); row.appendChild(v); }
-      else if (r[0] === 't') { const bt = el('button', O[r[1]] ? { class: 'sel' } : {}, O[r[1]] ? 'On' : 'Off'); bt.addEventListener('click', () => { O[r[1]] = !O[r[1]]; saveOpt(); HP.applyOpt(); drawOpts(); }); row.appendChild(bt); }
-      else { const cur = r[1] === 'mode' ? (I.mode === 'twin' ? 'twin' : 'hold') : O[r[1]], i = Math.max(0, r[3].findIndex(q => q[0] === cur)), bt = el('button', {}, r[3][i][1]); bt.addEventListener('click', () => { const n = r[3][(i + 1) % r[3].length][0]; if (r[1] === 'mode') { I.setMode(n); U.modeButtons && U.modeButtons(); } else O[r[1]] = n; saveOpt(); HP.applyOpt(); drawOpts(); }); row.appendChild(bt); }
-      b.appendChild(row);
+    const body = $('ox-body');
+    body.replaceChildren();
+    const shortcuts = {
+      AUDIO: '<button data-snd>Sound</button><button data-mus>Music</button>',
+      CONTROLS: '<button data-go="layout">Edit controls</button><button data-tips>Tips</button>',
+      DISPLAY: '<button data-go="full">Full screen</button>',
+    };
+    let group;
+    for (const [kind, key, name, limits, max] of ROWS) {
+      if (kind === 'h') {
+        group = el('section', {class: 'opt-group'}, `<h3>${key}</h3>`);
+        body.appendChild(group);
+        if (shortcuts[key]) group.insertAdjacentHTML('beforeend', `<div class="opt-shortcuts">${shortcuts[key]}</div>`);
+        continue;
+      }
+      const id = 'opt-' + key;
+      const row = el('div', {class: 'ox-r'}, `<label for="${id}">${name}</label>`);
+      if (kind === 's') {
+        const slider = el('input', {id, type: 'range', min: limits, max, step: .05, value: O[key]});
+        const value = el('output', {for: id, class: 'v'});
+        const showValue = () => {
+          value.textContent = Math.round(O[key] * 100) + '%';
+          slider.setAttribute('aria-valuetext', value.textContent);
+        };
+        showValue();
+        slider.oninput = () => {
+          O[key] = +slider.value;
+          showValue();
+          saveOpt();
+          if (key !== 'text') HP.applyOpt();
+        };
+        slider.onchange = () => HP.applyOpt();
+        row.append(slider, value);
+      } else if (kind === 't') {
+        const button = el('button', {id, 'aria-label': name});
+        const sync = () => {
+          button.setAttribute('aria-pressed', String(!!O[key]));
+          button.textContent = O[key] ? 'On' : 'Off';
+        };
+        sync();
+        button.onclick = () => { O[key] = !O[key]; saveOpt(); HP.applyOpt(); sync(); };
+        row.appendChild(button);
+      } else {
+        const select = el('select', {id});
+        for (const [value, caption] of limits) select.appendChild(el('option', {value}, caption));
+        select.value = key === 'mode' ? (I.mode === 'twin' ? 'twin' : 'hold') : O[key];
+        select.onchange = () => {
+          const [value] = limits[select.selectedIndex];
+          if (key === 'mode') { I.setMode(value); U.modeButtons(); } else O[key] = value;
+          saveOpt(); HP.applyOpt();
+        };
+        row.appendChild(select);
+      }
+      group.appendChild(row);
     }
+    body.insertAdjacentHTML('beforeend', '<div class="opt-career"><button data-go="career">Career &amp; save code</button></div>');
+    U.modeButtons();
   }
   // ---------- control layout editor ----------
   let laySel = null;
+  function saveButton(b, x, y, radius) {
+    const s = I.uiScale, W = R.w, H = R.h;
+    x = HP.clamp(x, radius, W - radius);
+    y = HP.clamp(y, radius, H - radius);
+    const key = layoutKey(W, H);
+    O[key] = { ...I.custom, [b.id]: { rx: (I.lefty ? x : W - x) / s, ry: (H - y) / s, r: radius / s } };
+    saveOpt(); R.resize();
+  }
+  function selectLayoutButton(id) {
+    laySel = id;
+    for (const d of $('lay-stage').children) {
+      const selected = d.dataset.control === id;
+      d.classList.toggle('sel', selected);
+      d.setAttribute('aria-pressed', String(selected));
+    }
+    for (const d of document.querySelectorAll('#lay-bar [data-lay="plus"], #lay-bar [data-lay="minus"]')) d.disabled = !id;
+  }
   function drawLayout() {
-    const st = $('lay-stage'); st.innerHTML = ''; const s = I.uiScale || 1, W = innerWidth, H = innerHeight;
+    const st = $('lay-stage'), W = R.w, H = R.h;
+    st.replaceChildren();
+    $('lay-note').textContent = (W < H ? 'Portrait' : 'Landscape') + ' · Drag to move. Select to resize.';
+    const position = (d, x, y) => {
+      d.style.left = (100 * x / W) + '%';
+      d.style.top = (100 * y / H) + '%';
+    };
     for (const b of I.buttons) {
-      const q = (O.layout && O.layout[b.id]) || b, d = el('div', { class: 'lb' + (laySel === b.id ? ' sel' : '') }, b.label);
-      const x = O.lefty ? q.rx * s : W - q.rx * s, y = H - q.ry * s; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.width = d.style.height = q.r * 2 * s + 'px';
+      const d = el('button', { type: 'button', class: 'lb', 'data-control': b.id }, b.label);
+      position(d, b.x, b.y);
+      d.style.width = (200 * b.rr / W) + '%';
+      d.style.height = (200 * b.rr / H) + '%';
       let drag = null;
-      d.addEventListener('pointerdown', e => { laySel = b.id; drag = { x: e.clientX, y: e.clientY, rx: q.rx, ry: q.ry }; d.setPointerCapture(e.pointerId); for (const o of st.children) o.classList.toggle('sel', o === d); e.preventDefault(); });
-      d.addEventListener('pointermove', e => { if (!drag) return; const L = O.layout = O.layout || {}; const c = L[b.id] = L[b.id] || { rx: b.rx, ry: b.ry, r: b.r }; const dx = (e.clientX - drag.x) / s, dy = (e.clientY - drag.y) / s; c.rx = HP.clamp(drag.rx + (O.lefty ? dx : -dx), c.r, W / s - c.r); c.ry = HP.clamp(drag.ry - dy, c.r, H / s - c.r); d.style.left = (O.lefty ? c.rx * s : W - c.rx * s) + 'px'; d.style.top = (H - c.ry * s) + 'px'; });
-      const end = () => { if (drag) { drag = null; saveOpt(); HP.applyOpt(); } }; d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
+      d.onclick = () => selectLayoutButton(b.id);
+      d.onpointerdown = e => {
+        if (drag || e.button !== 0) return;
+        selectLayoutButton(b.id);
+        drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: b.x, y: b.y };
+        d.setPointerCapture(e.pointerId); e.preventDefault();
+      };
+      d.onpointermove = e => {
+        if (drag?.id !== e.pointerId) return;
+        drag.x = HP.clamp(b.x + e.clientX - drag.startX, b.rr, W - b.rr);
+        drag.y = HP.clamp(b.y + e.clientY - drag.startY, b.rr, H - b.rr);
+        position(d, drag.x, drag.y);
+      };
+      d.onpointerup = e => {
+        if (drag?.id !== e.pointerId) return;
+        const { x, y } = drag; drag = null;
+        if (x !== b.x || y !== b.y) saveButton(b, x, y, b.rr);
+      };
+      d.onpointercancel = () => { drag = null; position(d, b.x, b.y); };
       st.appendChild(d);
     }
+    selectLayoutButton(laySel);
   }
   // ---------- gamepad ----------
   const GP = { 0: 'action', 1: 'roll', 2: 'reload', 3: 'swap', 4: 'cover', 5: 'melee', 6: 'util', 7: 'fire', 8: 'utilsel', 9: 'pause', 10: 'sprint', 11: 'focus', 12: 'nv', 13: 'stance', 14: 'torch', 15: 'laser' }, gpHeld = {};
@@ -107,6 +202,7 @@
       up0(dt); let pad = null; try { for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) if (g && g.connected) { pad = g; break; } } catch (e) { }
       if (!pad) { if (I.padOn) { I.padOn = false; I.move.x = I.move.y = I.move.mag = 0; I.aim.active = false; } return; }
       const dz = v => Math.abs(v) < .18 ? 0 : v, lx = dz(pad.axes[0] || 0), ly = dz(pad.axes[1] || 0), rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0), lm = Math.min(1, Math.hypot(lx, ly)), rm = Math.min(1, Math.hypot(rx, ry));
+      if (lm || rm > .3 || pad.buttons.some(b => b.pressed || b.value > .45)) { I.useManualFire(); I.desktop = I.mouse.used = false; }
       if (lm > 0 || I.padMove) { I.move.x = lx; I.move.y = ly; I.move.mag = lm; I.padMove = lm > 0; I.padOn = true; }
       if (rm > .3) { I.aim.x = rx / rm; I.aim.y = ry / rm; I.aim.mag = rm; I.aim.active = true; I.padAim = true; I.padOn = true; } else if (I.padAim) { I.padAim = false; I.aim.active = false; I.aim.mag = 0; }
       for (const k in GP) { const b = pad.buttons[k], on = !!(b && (b.pressed || b.value > .45)), id = GP[k]; if (on && !gpHeld[k]) { gpHeld[k] = true; I.padOn = true; if (!I.held[id]) { I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; } else if (!on && gpHeld[k]) { gpHeld[k] = false; I.held[id] = Math.max(0, (I.held[id] || 1) - 1); if (!I.held[id]) I.released[id] = true; } }
@@ -186,17 +282,31 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.code === 'export') { HP.saveProfile(); const s = 'HP1.' + btoa(unescape(encodeURIComponent(JSON.stringify(saveKeys())))); $('code-ta').value = s; $('code-ta').select(); try { navigator.clipboard && navigator.clipboard.writeText(s); } catch (er) { } $('code-msg').textContent = 'Copied. Keep it somewhere safe.'; }
     if (b.dataset.code === 'import') { try { const s = $('code-ta').value.trim(); if (s.indexOf('HP1.') !== 0) throw 0; const o = JSON.parse(decodeURIComponent(escape(atob(s.slice(4))))); if (!o.hp_profile) throw 0; for (const k in o) if (k.indexOf('hp_') === 0) localStorage.setItem(k, o[k]); $('code-msg').textContent = 'Imported. Reloading.'; setTimeout(() => location.reload(), 600); } catch (er) { $('code-msg').textContent = 'That code is not valid.'; } }
-    if (b.dataset.lay) { const L = O.layout = O.layout || {}; if (b.dataset.lay === 'reset') { O.layout = null; laySel = null; } else if (laySel) { const d = I.buttons.find(q => q.id === laySel), c = L[laySel] = L[laySel] || { rx: d.rx, ry: d.ry, r: d.r }; c.r = HP.clamp(c.r * (b.dataset.lay === 'plus' ? 1.1 : .9), 16, 72); } saveOpt(); HP.applyOpt(); drawLayout(); }
+    if (b.dataset.lay === 'reset') {
+      O[layoutKey(R.w, R.h)] = null; laySel = null; saveOpt(); R.resize();
+    } else if (b.dataset.lay && laySel) {
+      const control = I.buttons.find(q => q.id === laySel);
+      const radius = HP.clamp(control.rr * (b.dataset.lay === 'plus' ? 1.1 : .9), 22, 72 * I.uiScale);
+      saveButton(control, control.x, control.y, radius);
+    }
   });
   // ---------- navigation ----------
   const stack = [];
   { const go0 = HP.go; HP.go = (w) => {
-      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.hintOnUse(w); U.show(w); if (w === 'opts') drawOpts(); else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
-      if (w === 'back') { const s = stack.pop() || 'title'; U.show(s); if (s === 'opts') drawOpts(); return; }
+      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); if (w === 'map' && U.screen === 'play') HP.pause(); U.hintOnUse(w); U.show(w); if (w === 'opts') { drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
+      if (w === 'back') { const s = stack.pop() || 'title'; if (s === 'play') { go0('resume'); return; } U.show(s); if (s === 'opts') drawOpts(); return; }
       if (w === 'continue') { const sv = HP.load('resume', null); if (!sv || !HP.missions[sv.mission]) return; HP.profile.mission = sv.mission; G.cp = sv.cp; go0('checkpoint'); return; }
+      if (w === 'full') { go0(w); return; }
       stack.length = 0; go0(w); if (w === 'title') refreshTitle();
     }; }
-  const refreshTitle = () => { const sv = HP.load('resume', null), b = $('tt-cont'); if (b) b.style.display = sv && HP.missions[sv.mission] ? '' : 'none'; };
+  const refreshTitle = () => {
+    const saved = HP.load('resume', null);
+    const mission = saved && HP.missions[saved.mission];
+    const resume = $('tt-cont');
+    resume.hidden = !mission;
+    resume.querySelector('small').textContent = mission ? mission.name : '';
+    document.querySelector('#scr-title [data-go="brief"]').classList.toggle('primary', !mission);
+  };
   { const sh0 = U.show; U.show = (n) => { sh0(n); if (n === 'title') refreshTitle(); if (n === 'pause') { const b = $('ps-cp'); if (b) b.style.display = G.cp ? '' : 'none'; } }; }
   // the last checkpoint is written to storage, so a closed tab is not a lost contract
   let lastCp = null;

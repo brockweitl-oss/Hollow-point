@@ -27,8 +27,8 @@
   // Each step: obj (HUD objective), tip (small prompt), line (Juno, see story.js), at (marker tile), cp (restart tile + facing),
   // enter(S) sets it up, tick(S, dt) returns true when the lesson is learned or 'reset' to run it again.
   const steps = [
-    { id: 'move', obj: 'Reach the service door', tip: 'MOVE with the left stick (WASD). Push it to the edge to SPRINT (hold Shift).', line: 'p1', at: [3, 4], cp: [2, 13, -PI / 2],
-      tick(S, api) { const p = HP.game.player; S.spr = S.spr || p.sprinting; if (!near(3, 4, 76)) return false; if (!S.spr) { api.tip('SPRINT once to go on: push the stick to its edge (hold Shift).'); return false; } return true; } },
+    { id: 'move', obj: 'Reach the service door', pcTip: 'Move with WASD. Hold Shift while moving to sprint.', tip: 'MOVE with the left stick (WASD). Push it to the edge to SPRINT (hold Shift).', line: 'p1', at: [3, 4], cp: [2, 13, -PI / 2],
+      tick(S, api) { const p = HP.game.player; S.spr = S.spr || p.sprinting; if (!near(3, 4, 76)) return false; if (!S.spr) { api.tip(HP.input.desktop ? 'Hold Shift while moving to sprint past the service door.' : 'SPRINT once to go on: push the stick to its edge (hold Shift).'); return false; } return true; } },
     { id: 'crouch', obj: 'Cross the storeroom unseen', tip: 'CROUCH (C) is quiet. Stay behind him and out of the pale cone.', line: 'p2', at: [10, 5], cp: [3, 4, 0], fail: 'HE SAW YOU',
       enter(S) { S.g = spawn('crouch', 'guard', 8, 10, null, { face: PI / 2 }); },
       tick(S) { const p = HP.game.player; S.cr = S.cr || p.stance === 'crouch'; if (!S.g.dead && S.g.state === 'combat') return 'reset'; return near(10, 5, 60) && S.cr; } },
@@ -42,7 +42,7 @@
       tick(S, api, dt) { const p = HP.game.player; if (!S.g.dead && S.g.state === 'combat') return 'reset'; if (p.hidden) S.h += dt; return S.h > 1.4 || S.g.dead; } },
     { id: 'fight', obj: 'Take cover and return fire', tip: 'Step out. COVER (Q) snaps you to the crates.', line: 'p6', at: [19, 9], cp: [18.6, 9, 0],
       enter(S) { S.es = alive(); let n = 0; while (S.es.length < 2) S.es.push(spawn('fight', 'guard', 27, 7 + (n++) * 2)); for (const e of S.es) { e.tut = 'fight'; hunt(e); } },
-      tick(S, api) { const p = HP.game.player; if (!S.cov && (p.cover || S.es.some(e => e.dead))) { S.cov = 1; api.tip('FIRE: hold the fire button (mouse). He aims at whoever you face.'); } return S.es.every(e => e.dead); } },
+      tick(S, api) { const p = HP.game.player; if (!S.cov && (p.cover || S.es.some(e => e.dead))) { S.cov = 1; api.tip(HP.input.desktop ? 'Aim at the guard with the mouse and hold the left button to fire from cover.' : 'Drag AIM toward a guard. Keep the sight on him to peek and fire. Release to duck back.'); } return S.es.every(e => e.dead); } },
     { id: 'reload', obj: 'Reload', tip: 'RELOAD (R) between fights, never in the middle of one.', line: 'p7', at: [26, 8], cp: [18.6, 9, 0],
       enter() { const w = HP.game.player.w; if (w.ammo >= w.mag) w.ammo = Math.max(1, Math.floor(w.mag / 3)); if (w.reserve < w.mag) w.reserve = w.mag * 2; },
       tick(S) { const p = HP.game.player; S.r = S.r || p.reloadT > 0; return !!S.r; } },

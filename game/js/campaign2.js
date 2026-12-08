@@ -16,13 +16,32 @@
   HP.unlocked = () => { migrate(); const P = HP.profile, cl = P.cleared || {}, lg = P.legacy || {}; return HP.CAMPAIGN.filter((id, i) => i === 0 || cl[HP.CAMPAIGN[i - 1]] || cl[id] || lg[id]); };
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   HP.opsHTML = () => {
-    const P = HP.profile, un = HP.unlocked(); let h = '<div class="sf-grid" style="grid-template-columns:repeat(3,1fr)">', act = null;
-    HP.CAMPAIGN.forEach((id, i) => {
-      const m = HP.missions[id], open = un.indexOf(id) >= 0, ch = HP.challenges(m), got = ch.filter(q => ((P.chal || {})[id] || {})[q.id]).length, b = (P.best || {})[id], side = (m.bonus || []).filter(q => q.reward).length;
-      if (m.act !== act) { act = m.act; h += `<div class="sf-act" style="grid-column:1/-1;font-size:11px;letter-spacing:.18em;color:#ffcf70;border-bottom:1px solid rgba(255,207,112,.25);padding:6px 2px 3px;margin-top:${i ? 6 : 0}px">${act}</div>`; }
-      h += `<div class="sf-card${P.mission === id || (!P.mission && i === 0) ? ' on' : open ? ' can' : ' lock'}" data-sf="op:${id}"><b>${i + 1} · ${m.name}</b><em>${m.act} · ${m.type || ''}${(P.cleared || {})[id] ? ' · cleared' : open ? '' : ' · locked'}</em>${open ? m.brief.split('. ')[0] + '.' : 'Clear the contract before it.'}<br><span style="color:#ffcf70">Challenges ${got}/${ch.length}</span>${side ? ' · <span style="color:#8fd0ff">side job</span>' : ''}${b ? ` · <span style="color:#7fd0a0">${b.rating} ${fmt(b.time)}</span>` : ''}</div>`;
-    });
-    return h + '</div><p style="max-width:none;font-size:11px;color:#7c8794">Each challenge pays 150 gold the first time. Contracts unlock in order.</p>';
+    const profile = HP.profile, cleared = profile.cleared || {}, unlocked = new Set(HP.unlocked());
+    const story = order.filter(id => HP.missions[id]);
+    const independent = HP.CAMPAIGN.filter(id => !story.includes(id));
+    const complete = story.filter(id => cleared[id]).length;
+    const next = story.find(id => !cleared[id] && unlocked.has(id));
+    const card = (id, featured = false) => {
+      const m = HP.missions[id], open = unlocked.has(id);
+      const checks = HP.challenges(m), earned = checks.filter(q => profile.chal?.[id]?.[q.id]).length;
+      const record = profile.best?.[id], selected = id === (profile.mission || story[0]);
+      const previous = story[story.indexOf(id) - 1];
+      const status = !open ? 'Locked' : cleared[id] ? 'Replay' : featured ? m.act + ' · Next contract' : 'Available';
+      const summary = !open && previous ? 'Clear ' + HP.missions[previous].name + ' to unlock.'
+        : (m.brief || '').split(/(?<=[.!?])\s/)[0];
+      const objective = featured && m.objectives?.find(o => o.text)?.text;
+      const side = open && (m.bonus || []).some(q => q.reward);
+      return `<button type="button" class="sf-card campaign-card ${selected && open ? 'on' : open ? 'can' : 'lock'}${featured ? ' campaign-lead' : ''}" data-sf="op:${id}"${open ? '' : ' disabled'}>
+        <span class="campaign-state">${status}</span><b>${m.name}</b><em>${m.type || ''}</em>
+        <span class="campaign-copy">${summary}</span>
+        ${objective ? `<span class="campaign-task"><span>First objective</span>${objective}</span>` : ''}
+        ${open ? `<span class="campaign-record">${earned}/${checks.length} challenges${side ? ' · Side job' : ''}${record && Number.isFinite(record.time) ? ' · Best ' + (record.rating || '') + ' ' + fmt(record.time) : ''}</span>` : ''}
+      </button>`;
+    };
+    const section = (title, ids) => ids.length ? `<section class="campaign-section"><h3>${title}</h3><div class="sf-grid">${ids.map(id => card(id)).join('')}</div></section>` : '';
+    const progress = `<header class="campaign-progress"><div><h2>${complete === story.length ? 'Campaign complete' : 'Story campaign'}</h2><span>${complete} of ${story.length} cleared</span></div><progress aria-label="Story contracts cleared" max="${story.length}" value="${complete}"></progress></header>`;
+    const acts = ACTS.map(([label, ids], i) => section(HP.story?.scene('act', 'act' + (i + 1))?.title || label, ids.filter(id => id !== next && story.includes(id)))).join('');
+    return progress + (next ? card(next, true) : '') + acts + section('Independent contracts · Play in any order', independent);
   };
   // ---------------- side objectives ----------------
   const sides = () => (G.mission && G.mission.bonus || []).filter(b => b.reward);

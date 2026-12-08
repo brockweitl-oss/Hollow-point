@@ -1,0 +1,103 @@
+/* Campaign entry and the supporting phone menus */
+#scr-title .title-nav {
+  width: min(100%, 330px);
+  display: grid;
+  gap: 8px;
+  margin-top: clamp(16px, 4vh, 38px);
+}
+#scr-title .title-nav button {
+  min-height: 44px;
+  padding: 10px 14px;
+  line-height: 1.15;
+  text-align: left;
+  font-size: 12px;
+  letter-spacing: .095em;
+  background: rgba(12, 23, 29, .9);
+  color: #e4ebef;
+  border: 1px solid #42525d;
+}
+#scr-title .title-nav .title-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#scr-title .title-nav .title-lead[hidden] {display: none}
+#scr-title .title-nav button.primary {background: #d9e9dd; color: #0a1512; border-color: #d9e9dd}
+#scr-title .title-nav .primary::after {content: "›"; font: 24px/14px system-ui; margin-left: auto}
+#scr-title .title-nav small {font-size: 10px; letter-spacing: .035em; font-weight: 600}
+#scr-title .title-links {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px}
+#scr-title .title-nav button:focus-visible,
+#scr-opts :is(button,input,select):focus-visible,
+.lesson-card:focus-visible {outline: 2px solid #aee8d5; outline-offset: 2px}
+#scr-training, #scr-opts {background: linear-gradient(130deg, #172631 0%, #0a1219 52%, #080d12)}
+#scr-training > header.ox-top, #scr-opts > header.ox-top {
+  width: min(100%, 1050px);
+  margin: 0 auto;
+  flex: none;
+  border-bottom: 1px solid #3b4a54;
+  padding-bottom: 9px;
+}
+#scr-opts > header.ox-top h2, #scr-training > header.ox-top h2 {
+  font-size: clamp(23px, 5vh, 34px);
+  letter-spacing: .015em;
+  margin: 0;
+}
+#scr-opts > header.ox-top button, #scr-training > header.ox-top button {min-height: 44px}
+#ox-body, #tr-body {
+  width: min(100%, 1050px);
+  min-height: 0;
+  margin: 0 auto;
+  padding: 14px 3px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #435560 transparent;
+}
+#ox-body {display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px}
+.opt-group, .opt-career {
+  border: 1px solid #32414b;
+  background: #101a21;
+  padding: 10px 14px;
+}
+.opt-group h3 {
+  margin: 0 0 4px;
+  color: #b9d1c6;
+  font: 700 12px/1.5 system-ui, sans-serif;
+  letter-spacing: .16em;
+}
+#ox-body .ox-r {min-height: 48px; font-size: 14px}
+#ox-body .ox-r label {flex: 1; min-width: 0; overflow-wrap: anywhere}
+#ox-body .ox-r input {width: 33%; height: 36px}
+#ox-body .ox-r output {min-width: 37px; color: #d0dce3; font: 12px/1.2 ui-monospace, monospace; text-align: right}
+#ox-body .ox-r button, #ox-body select, #ox-body .opt-shortcuts button, #ox-body .opt-career button {
+  min-height: 44px;
+  padding: 7px 11px;
+}
+#ox-body .ox-r button {min-width: 58px}
+#ox-body .ox-r button[aria-pressed=true] {color: #a7dbbe; border-color: #668e78}
+#ox-body select {
+  max-width: 57%;
+  font: 600 13px system-ui, sans-serif;
+  color-scheme: dark;
+  background: #14212a;
+  color: #e5ecf0;
+  border: 1px solid #53626c;
+}
+.opt-shortcuts {display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px}
+.opt-career {grid-column: 1 / -1}
+.lesson-progress {display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; color: #d8e1e4; font-size: 13px}
+.lesson-progress progress {height: 6px; width: min(180px,100%); accent-color: #a4cdb7}
+.lesson-grid {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); gap: 9px}
+.lesson-grid .lesson-card, button.lesson-card[data-train=range] {text-align: left; white-space: normal; letter-spacing: normal; text-transform: none}
+.lesson-grid .lesson-card[aria-current=step] {border-top-color: #9ad6b2; background: linear-gradient(145deg,#20382e,#101a1b 78%)}
+.lesson-grid .lesson-meta {color: #c3d6d3; font-size: 11px; font-weight: 600; letter-spacing: .04em}
+.lesson-grid .sf-card em, button.lesson-card[data-train=range] em {font-weight: 400}
+button.lesson-card[data-train=range] {margin-top: 14px; width: 100%}
+@media (orientation:portrait) {
+  #scr-title .title-nav {width: min(100%, 420px); margin-top: 24px}
+}
+@media (max-height:340px) {
+  #scr-title.screen {justify-content: flex-start; touch-action: pan-y}
+  #scr-title .title-nav {margin-bottom: 4px}
+}

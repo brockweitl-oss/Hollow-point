@@ -131,16 +131,28 @@
   }
 
   // ---------- building power ----------
+  G.setMainsLights = on => {
+    for (const L of G.levels) {
+      for (const lamp of L.lights) {
+        if (lamp.emergency) lamp.on = !on && !lamp.broken;
+        else if (!on && lamp.on) { lamp.on = false; lamp.cut = true; }
+        else if (on && lamp.cut) { lamp.cut = false; lamp.on = !lamp.broken; }
+      }
+      G.bakeLight(L);
+    }
+  };
   G.cutPower = (by) => {
     const P = G.power; if (!P.on) return; P.on = false; P.t = 0; P.prog = 0; P.fixer = null; P.wait = 16;
-    for (const L of G.levels) { for (const l of L.lights) { if (l.emergency) l.on = true; else if (l.on) { l.on = false; l.cut = true; } } G.bakeLight(L); }
-    HP.audio.play('power_down', null, null, 1); HP.ui.banner('POWER CUT', G.power.gen && !G.power.gen.dead ? 'Dark until a guard reaches the breaker. One in three carries a torch. Another goes for the generator.' : 'Dark until a guard reaches the breaker. One in three carries a torch', '#8fd0ff', 2.6);
+    G.setMainsLights(false);
+    const silenced = G.alarm.on && !G.secPower();
+    if (silenced) HP.facility.stopSiren();
+    HP.audio.play('power_down', null, null, 1); HP.ui.banner('POWER CUT', silenced ? 'Main lights off. Alarm silenced.' : 'Main lights off. Security has lost mains power.', '#8fd0ff', 2.6);
     let said = false; for (const e of G.enemies) { if (e.dead) continue; if (e.weapon && (e.def.light || e.state === 'combat' || e.state === 'search' || G.enemies.indexOf(e) % 3 === 0)) e.flash = true; if (e.state === 'idle' || e.state === 'patrol' || e.state === 'return') { e.sus = Math.max(e.sus, .32); e.pause = Math.max(e.pause, HP.rand(1, 2.2)); e.lookBase = e.aim; if (!said && e.level === G.player.level) { e.say('power'); said = true; } } }
     G.cautionT = Math.max(G.cautionT || 0, 6);
   };
   G.restorePower = () => {
     const P = G.power; if (P.on) return; P.on = true; P.fixer = null;
-    for (const L of G.levels) { for (const l of L.lights) { if (l.emergency) l.on = false; else if (l.cut) { l.cut = false; if (!l.broken) l.on = true; } } G.bakeLight(L); }
+    G.setMainsLights(true);
     HP.audio.play('power_up', null, null, .7); HP.ui.banner('POWER RESTORED', '', '#ffd27a', 1.8); if (G.player) F.flash = Math.max(F.flash, .25);
     for (const e of G.enemies) if (!e.dead && !e.torch && e.state !== 'combat' && e.state !== 'search') e.flash = false; P.backup = false; P.bt = 0;
   };

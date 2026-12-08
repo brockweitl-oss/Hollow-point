@@ -153,6 +153,11 @@
   const SWEEP = [[[22, 11.5], [22, 19.5]], [[25, 15], [19.2, 15]], [[28, 11.5], [28, 19.5]], []], SWEEP_T = 6;   // hall aisle strips: A, cross, C, dark
   const FLOOD = [[[17, 13.6]], [[36, 15.5]]], FLOOD_T = 8;                                                        // roof floods: west bank, east bank
 
+  const AISLE_START = [25, 18.5], AISLE_POST = [24, 14], RADIO_POST = [28, 17], RADIO_CROSS = [25, 15];
+  const aislePair = [
+    [1, 'rifle', ...AISLE_POST, null, { name: 'AISLE RIFLE', face: PI * .84, light: 1 }],
+    [1, 'guard', ...RADIO_POST, null, { name: 'RADIO WATCH', face: PI / 2 }],
+  ];
   HP.missions.grid = {
     id: 'grid', name: 'COLD ROW', act: 'SIDE CONTRACT', type: 'INFILTRATION', par: 600, art: 'c_grid', noSeal: true, maxAlarms: 1, reserve: 2,
     alarmFail: 'Second alarm. Halden Vault wiped the cage and called it in. Contract void.',
@@ -225,6 +230,8 @@
           line(33.5, y, 36.5, y, pipe, 2);
           line(36.5, y, 36.5, 9.65, pipe, 2);
         }
+        label('B  /  CROSS AISLE', 24.9, 18.7, 10, 'rgba(202,215,225,.55)');
+        label('C  ↑  CAGE', 28, 18.7, 11, 'rgba(185,216,224,.64)');
         label('COOLING DUCT ↑', 35.3, 13.25, 13, '#b3e2ec');
         label('CAGE  ↔  PLANT', 12.1, 9.55, 12, '#b3e2ec');
         label('STAIR A ↓', 12.05, 21.94, 12, '#e1d7a5');
@@ -275,12 +282,11 @@
       [0, 'rifle', 26, 34, [[26, 34], [50, 34.4], [50.6, 6], [36, 6.4], [12, 4.6], [5, 6], [5.6, 11], [6, 20], [5.6, 30], [8, 34.4]], { light: 1 }],
       [0, 'guard', 19, 6.4, null, { face: -PI / 2 }],
       [0, 'guard', 13, 16.4, [[13.5, 16.4], [28, 16], [43, 16.4], [40.5, 11.6], [43, 16.4], [28, 16]], {}],
-      // ---- server floor: NOC operator, the shift lead on his round, the cage post, the aisle walker, the corridor man
+      // ---- server floor: NOC operator, the shift lead on his round, the cage post, the covering rifle and the crossing radio guard
       [1, 'guard', 42, 20.4, null, { face: -PI / 2 }],
       [1, 'officer', 42.6, 22.4, [[42.6, 22.4], [35, 21.4], [33.6, 17.4], [35, 23.4], [42.6, 22.4], [41, 27], [31, 27.4], [41, 27]], { name: 'SHIFT LEAD' }],
       [1, 'guard', 33, 16.3, null, { face: PI / 2 }],
-      [1, 'rifle', 19, 10, [[18.6, 10], [18.6, 23.4], [21.6, 23.4], [21.6, 9.2], [24.6, 9.2], [24.6, 23.4], [27.6, 23.4], [27.6, 15.4], [19, 15.4]], { light: 1 }],
-      [1, 'guard', 13, 27, [[13, 27], [36, 27.2], [21, 27], [13.4, 23.4]], {}],
+      ...aislePair,
       // ---- roof: one man walking the plant, one out of the rain by the tank
       [2, 'rifle', 19, 18, [[19, 18.6], [26, 23.6], [33, 21.4], [38.6, 16], [34, 11.4], [25, 11.6], [20, 15]], { light: 1 }],
       [2, 'guard', 38.4, 24.6, null, { face: PI }],
@@ -312,7 +318,7 @@
       ['WAY IN', ['the yard gate, the ladder up the west face and the plant door on the ledge', 'the fire escape on the east face to the fire door on the east landing', 'the loading bay doors behind the dock man: he watches the apron, not the wall at his back', 'the lobby and the mantrap, past the desk and a camera', 'the badge office door beside the mantrap, into the switch room']],
       ['THE ALARM', ['cut all three panels: Security Control, the loading bay, the operations room', 'pull the mains with the yard generator dead: the alarm line dies with it', 'never be seen: one alarm costs ninety seconds and four men, two ends it']],
       ['THE LIGHTS', ['sabotage the generator in the yard, then pull the mains in the switch room', 'the sub-panel in the cooling plant does the same job from upstairs', 'walk the hall with the aisle timer: move in the six dark seconds', 'shoot out the cage lamp and the corridor lamps one at a time', 'stay in aisle B: the hot aisle is never lit']],
-      ['THE GUARDS', ['wait out the rover: he is gone for two minutes at a time', 'the aisle walker follows the same path every lap: take the aisle he just left', 'takedown the cage post from the cross aisle, hide him in aisle B', 'the shift lead leaves the operations room on his round: go in behind him', 'run the fan purge from the panel in the cooling plant: nine seconds of roar covers your steps in the aisles and walks the cage post off his gate', 'response team comes up stair B: hold the east landing door from the hall']],
+      ['THE GUARDS', ['wait out the rover: he is gone for two minutes at a time', 'the rifle holds aisle B while Radio Watch crosses from C: slip up C during the crossing, or switch rack ends for a shot at his radio', 'takedown the cage post from the cross aisle, hide him in aisle B', 'the shift lead leaves the operations room on his round: go in behind him', 'run the fan purge from the panel in the cooling plant: nine seconds of roar covers your steps in the aisles and walks the cage post off his gate', 'response team comes up stair B: hold the east landing door from the hall']],
       ['THE ACCESS TOKEN (NETWORK OPERATIONS ROOM)', ['hall door, while the shift lead is on his round and the operator watches the wall', 'the crawlway from the hall corner to the back of the room', 'south corridor door, timing the tripwire', 'rope off the east parapet and breach the window (loud)', 'kill the lights first: the room is glass on two sides']],
       ['THE TAP (SECURE CAGE, RACK C-14)', ['the gate with the token, behind the cage post\'s back', 'the crawlway from the cooling plant, straight in behind the tripwire', 'drop the post in the dark, then the gate', 'after an alarm: wait ninety seconds, or use the crawlway']],
       ['THE CAMERA ARCHIVE (SECURITY CONTROL, OPTIONAL)', ['the crawlway from the UPS room comes up in the riser closet: its side door opens at the operator\'s shoulder', 'the lobby door behind the desk man: the operator faces his console and the cabinet is on the south wall behind him', 'takedown at the console, then the cabinet', 'cut the alarm panel on the east wall while you are in there', 'put him down through the hatch window from the lobby, if quiet no longer matters']],
@@ -329,12 +335,152 @@
     },
   };
 
+  // Regular perception, radios and combat still interrupt the pair's assigned duty.
+  function installWatch() {
+    const rifle = G.enemies.find(e => e.name === 'AISLE RIFLE');
+    const radio = G.enemies.find(e => e.name === 'RADIO WATCH');
+    if (!rifle || !radio) return;
+    const watch = radio.aisleWatch = { phase: 'hold', remaining: 2.8, left: true };
+    rifle.fixedDuty = radio.fixedDuty = true;
+    rifle.gh = radio.gh = null;
+    radio.gdRadK = .65;
+    rifle.def = { ...rifle.def, radio: 0 };
+    const spot = rifle.spot;
+    rifle.spot = function () {
+      const enteringCombat = this.state !== 'combat';
+      spot.call(this);
+      if (enteringCombat && this.state === 'combat') this.callT = 0; // the stock shout still reaches listeners
+    };
+    rifle.radio = function (pos, range) {
+      for (const e of G.enemies) {
+        if (e !== this && !e.dead && !e.gdSurr && e.level === this.level && dist(e, this) < Math.min(range, 340))
+          e.alertTo(pos, true);
+      }
+    };
+    const available = e => !e.dead && !e.grabbed && !e.gdSurr && !(e.stag > 0 || e.blind > 0);
+    const idle = radio.s_idle, radioTactics = radio.b_tac, rifleTactics = rifle.b_tac;
+    function cycle(dt, L) {
+      if (G.player.level !== radio.level || dist(G.player, radio) > 11 * T || !available(radio) ||
+          !available(rifle) || !G.enemies.includes(rifle) || !['idle', 'combat'].includes(rifle.state)) return false;
+      if (watch.phase === 'hold') {
+        watch.remaining -= dt;
+        if (watch.remaining <= 0) {
+          watch.phase = 'call'; watch.remaining = 1.15; radio.radioT = .8;
+          const line = watch.left ? 'Crossing left. Hold B.' : 'Crossing right. Hold B.';
+          const speaker = radio.shownA > .3 ? radio : rifle.shownA > .3 ? rifle : null;
+          if (speaker) F.text(speaker.x, speaker.y - 50, line, '#b2dbea', speaker.level);
+          HP.audio.play('radio', radio.x, radio.y, .48);
+        }
+      } else if (watch.phase === 'call') {
+        watch.remaining -= dt;
+        if (watch.remaining <= 0) { watch.phase = 'cross'; radio.path = null; }
+      } else {
+        const goal = c(...(watch.left ? RADIO_CROSS : RADIO_POST));
+        if (radio.goTo(goal, radio.def.walk * 1.18, dt, L)) {
+          watch.left = !watch.left; watch.phase = 'hold'; watch.remaining = 4.4;
+          radio.home = { ...goal, ang: watch.left ? PI / 2 : PI };
+        } else radio.look(radio.moveAng, 6, dt);
+        return true;
+      }
+      return false;
+    }
+    radio.s_idle = function (dt, L) { if (!cycle(dt, L)) idle.call(this, dt, L); };
+    radio.b_tac = function (dt, L, ...args) { if (!cycle(dt, L)) radioTactics.call(this, dt, L, ...args); };
+    rifle.b_tac = function (dt, L, player, distance, visible, ...args) {
+      if (G.enemies.includes(radio) && available(radio) && ['idle', 'combat'].includes(radio.state) && (watch.phase === 'cross' || watch.phase === 'call')) {
+        this.steer(0, 0, dt); this.shootLogic(dt, L, player, distance, visible, this.weapon.range);
+      } else rifleTactics.call(this, dt, L, player, distance, visible, ...args);
+    };
+  }
+
+  // Practice reuses the contract floor and C-14 pickup inside training's save isolation.
+  const grid = HP.missions.grid;
+  const onServer = entries => entries.filter(a => a[0] === 1).map(a => [0, ...a.slice(1)]);
+  const practice = HP.missions.gridAisle = {
+    id: 'gridAisle', name: 'COLD ROW · CROSS AISLE', act: 'PRACTICE', type: 'TRAINING',
+    art: grid.art, training: true, returnBrief: 'grid', noSeal: true, reserve: 0, par: 120,
+    brief: 'Rehearse the server aisle and plant the tap on C-14.',
+    intro: 'Access token loaded. Reach rack C-14.',
+    levels: [grid.levels[1]], levelNames: ['SERVER FLOOR'], start: { level: 0, ...c(...AISLE_START), ang: -PI / 2 },
+    ambient: grid.ambient, outMul: [grid.outMul[1]], visAdd: [grid.visAdd[1]], base: [grid.base[1]],
+    grade: grid.grade, floors: { 0: grid.floors[1] }, props: onServer(grid.props), lights: onServer(grid.lights),
+    paint(lv, ...args) { grid.paint(1, ...args); },
+    enemies: onServer(aislePair), links: [], anchors: [], decor: [], bonus: [], events: [],
+    power: [], emergency: [], cameras: [], alarms: [], lasers: onServer(grid.lasers), pickups: [],
+    reinforce: { level: 0, ...c(...AISLE_POST), squad: [] },
+    objectives: [{ id: 'tut', text: '', level: 0, ...c(...AISLE_START), kind: 'mark' },
+      { ...grid.objectives.find(o => o.id === 'tap'), level: 0, after: 'tut' }],
+    tutorial: { hides: [], endCp: [...AISLE_START, -PI / 2], steps: [{
+      obj: 'Plant the tap on C-14', cp: [...AISLE_START, -PI / 2],
+      tip: 'The rifle holds B. Watch the radio guard leave C, or switch rack ends to get a shot.',
+      enter() { G.obj.tut.done = true; },
+      tick(S) {
+        if (G.obj.tap.done && !S.finished) {
+          S.finished = true; HP.story.tut.tip = ''; HP.pause();
+          document.getElementById('pause-contract').textContent = 'C-14 · TAP PLANTED';
+        }
+        return false;
+      }
+    }] }
+  };
+  grid.saveState = () => {
+    const watch = G.enemies.find(e => e.name === 'RADIO WATCH')?.aisleWatch;
+    return { watch: watch && { ...watch }, cageLock: G.grid.lockT, alarms: G.grid.alarms };
+  };
+  grid.restoreState = saved => {
+    const radio = G.enemies.find(e => e.name === 'RADIO WATCH');
+    if (radio && saved.watch) {
+      Object.assign(radio.aisleWatch, saved.watch);
+      radio.home = { ...c(...(saved.watch.left ? RADIO_POST : RADIO_CROSS)), ang: saved.watch.left ? PI / 2 : PI };
+    }
+    G.grid.lockT = saved.cageLock || 0; G.grid.alarms = saved.alarms || 0;
+  };
+  const tutorialFail = HP.story.tut.fail;
+  HP.story.tut.fail = function () {
+    if (G.mission === practice) { HP.go('play'); return; }
+    return tutorialFail.apply(this, arguments);
+  };
+  const menus = [['brief', '#scr-brief [data-go="play"]'], ['result', '#res-replay']];
+  const practiceButtons = menus.map(([name, selector]) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.hidden = true; button.textContent = 'Rehearse server aisle';
+    button.dataset.aisle = name; button.onclick = () => HP.training.start(practice.id);
+    document.querySelector(selector).after(button);
+    return button;
+  });
+  const pauseRestart = document.querySelector('#scr-pause [data-go="play"]');
+  const restartRow = pauseRestart.parentNode;
+  const pauseResume = document.querySelector('#scr-pause [data-go="resume"]');
+  const show = U.show;
+  U.show = function (name) {
+    show.apply(this, arguments);
+    for (const button of practiceButtons) {
+      const relevant = name === button.dataset.aisle && (name === 'brief' ? HP.mission() === grid : G.mission === grid);
+      button.hidden = !relevant; button.style.display = relevant ? '' : 'none';
+    }
+    if (name === 'pause') {
+      const rehearsing = G.mission === practice, finished = rehearsing && G.obj.tap.done;
+      pauseRestart.textContent = rehearsing ? 'Replay aisle' : 'Restart';
+      pauseRestart.classList.toggle('primary', finished);
+      pauseResume.style.display = finished ? 'none' : '';
+      if (finished) pauseResume.after(pauseRestart);
+      else if (pauseRestart.parentNode !== restartRow) restartRow.prepend(pauseRestart);
+    }
+  };
+
   // =========================================================================== mission services
   const mine = () => G.mission && G.mission.id === 'grid' && G.grid;
   const feed = (t, col) => { if (U && U.addFeed) U.addFeed(t, col || '#8fd0ff'); };
   const findLight = (L, tx, ty) => L.lights.find(l => Math.abs(l.x - tx * T) < 2 && Math.abs(l.y - ty * T) < 2);
   const st0 = G.start; G.start = (m) => {
-    buildArt(); st0(m); G.grid = null; if (m.id !== 'grid') return;
+    buildArt(); st0(m); G.grid = null;
+    if (m === grid || m === practice) installWatch();
+    if (m === practice) {
+      const level = G.levels[0];
+      G.aisleSweep = SWEEP.map(group => group.map(([x, y]) => findLight(level, x, y)).filter(Boolean));
+      G.aisleBank = 0; bank(G.aisleSweep, 0, level);
+    }
+    if (m.id !== 'grid') return;
     const S = G.grid = { lockT: 0, alarms: 0, told: {}, swI: -1, flI: -1, inside: false, wiped: false, gateT: 0, nag: 0 };
     // crawlways join the vents the engine already knows how to use
     if (G.s2 && G.s2.vents) { G.s2.vents.length = 0; if (G.rt && G.rt.opps) G.rt.opps = G.rt.opps.filter(q => q.k !== 'VENT'); } if (G.s2 && G.s2.vents) for (const [lv, ax, ay, bx, by] of m.crawl) { const a = { level: lv, ...c(ax, ay), use: 0, crawl: 1 }, b = { level: lv, ...c(bx, by), use: 0, crawl: 1 }; a.o = b; b.o = a; G.s2.vents.push(a, b); }
@@ -374,7 +520,14 @@
     // the other way out: the alt point marks the objective done, the contract ends here
     if (G.obj.exfil.done && !G.done) HP.endMission(true);
   }
-  const us0 = G.updateSecurity; G.updateSecurity = (dt) => { us0(dt); if (mine() && !G.done) tick(dt); };
+  const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
+    us0(dt);
+    if (mine() && !G.done) tick(dt);
+    if (G.mission === practice) {
+      const i = Math.floor(G.time / SWEEP_T) % SWEEP.length;
+      if (G.aisleBank !== i) { G.aisleBank = i; bank(G.aisleSweep, i, G.levels[0]); }
+    }
+  };
   // the ghost bonus is paid as he leaves
   const em0 = HP.endMission; HP.endMission = (win) => {
     if (win && mine() && !G.done) { const St = G.stats, R = G.rt, b = G.mission.bonus.find(q => q.id === 'spectre'), lethal = R ? R.lethal : St.kills - St.takedowns;

@@ -21,7 +21,7 @@
     nerv: { name: 'NERVOUS', vis: 1.05, rad: .85, roll: .2, torch: 1, col: '#ffd060' },
   };
   const on = m => m && m.id !== 'prologue' && !m.training && !m.raid && !m.endless;
-  const reg = e => !e.dead && e.weapon && !e.vip && !e.tag && !e.def.boss && !e.def.hold && !e.reinforce;
+  const reg = e => !e.fixedDuty && !e.dead && e.weapon && !e.vip && !e.tag && !e.def.boss && !e.def.hold && !e.reinforce && !e.led;
   const roll = m => { const ks = Object.keys(COND); return Math.random() < .2 ? null : ks[Math.floor(Math.random() * ks.length)]; };
   HP.vary = { COND, TRAIT, next: null, forId: null };
   const go0 = HP.go; HP.go = function (w) { if (w === 'brief') { const m = HP.mission && HP.mission(); if (on(m) && HP.vary.forId !== m.id) { HP.vary.forId = m.id; HP.vary.next = roll(m); } if (!on(m)) HP.vary.next = null; } return go0.apply(this, arguments); };

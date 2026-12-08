@@ -71,13 +71,14 @@
   // the DEAD EYE shot draws its own tracer
   { const t0 = F.tracer; F.tracer = function (x0, y0, x1, y1, level, color, w) { if (color === '255,240,210' && G.player && G.player.w && G.player.w.tcol) color = G.player.w.tcol; return t0.apply(F, [x0, y0, x1, y1, level, color, w].concat([].slice.call(arguments, 7))); }; }
   // HUD: a small colour tag beside the weapon's name plate
-  { const d0 = U.draw; U.draw = function (c, W, H, rdt) { const r = d0.apply(U, arguments); const p = G.player, w = p && p.w, k = w && w.tcol && HP.SKINS[w.skin]; if (k && U.wpR && U.screen === 'play') { const s = (W - U.wpR[0]) / 170, wy = U.wpR[1] + 26 * s; c.save(); c.font = `800 ${10 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; const tw = c.measureText(w.name.toUpperCase()).width, x = W - 16 - tw - 15 * s; c.fillStyle = `rgb(${k.col})`; c.fillRect(x, wy - 7.5 * s, 9 * s, 7 * s); c.restore(); U.skinTag = [x, wy - 7.5 * s, k.col]; } else U.skinTag = null; return r; }; }
+  { const d0 = U.draw; U.draw = function (c, W, H, rdt) { const r = d0.apply(U, arguments); const p = G.player, w = p && p.w, k = w && w.tcol && HP.SKINS[w.skin]; if (k && U.wpR && U.screen === 'play') { const s = HP.input.uiScale || 1, wy = U.wpR[1] + 26 * s; c.save(); c.font = `800 ${10 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; const tw = c.measureText(w.name.toUpperCase()).width, x = U.weaponX - tw - 15 * s; c.fillStyle = `rgb(${k.col})`; c.fillRect(x, wy - 7.5 * s, 9 * s, 7 * s); c.restore(); U.skinTag = [x, wy - 7.5 * s, k.col]; } else U.skinTag = null; return r; }; }
 
   // =====================================================================================================
   // STYLESHEET: one language for every menu
   // =====================================================================================================
   document.head.appendChild(el('style', { id: 'pz-style' }, `
   :root{--pz-cond:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--pz-ink:#e8ecf1;--pz-dim:#8b96a3;--pz-line:rgba(255,255,255,.11);--pz-amber:#ffb454;--pz-green:#58ff86;--pz-blue:#8fd0ff;--pz-panel:rgba(9,12,17,.8)}
+  body:has(#scr-play.on) #game{cursor:crosshair}
   /* type and buttons */
   h1,h2,.kicker,.small,.sf-h,.ox-h,button{font-family:var(--pz-cond);font-stretch:86%}
   h1{font-weight:700;letter-spacing:.07em;font-size:clamp(44px,15vh,104px);line-height:.86}
@@ -127,8 +128,10 @@
   .brief-copy{grid-area:2/1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:8px;scrollbar-width:thin;scrollbar-color:#475462 transparent}
   #br-text{margin:0 0 12px;max-width:54ch;color:#d7dfe3}
   #br-load{clear:both;color:#b7c5ce;border-left:2px solid #729c95;padding:2px 0 2px 10px;line-height:1.5}
-  #scr-brief .keys{font-size:11px;line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer;max-width:62ch}
-  #scr-brief .keys.open{-webkit-line-clamp:unset;display:block}
+  .brief-controls{font-size:12px;line-height:1.5;color:#bccbd2;max-width:60ch}
+  .brief-controls summary{display:list-item;width:fit-content;cursor:pointer;color:#dce6ed;font-weight:650;padding:10px 2px}
+  .brief-controls summary:focus-visible{outline:2px solid #ffcf70;outline-offset:2px}
+  .brief-controls p{margin:0 0 7px;color:inherit;font-size:inherit}
   #scr-brief>.row{grid-area:3/1;align-self:end;align-items:stretch;gap:5px;margin:0;border-top:1px solid #45515a;padding-top:8px}
   #scr-brief>.row button{padding:6px 10px;font-size:11px;letter-spacing:.09em}
   #scr-brief>.row button.primary{padding-inline:15px}
@@ -167,7 +170,6 @@
     .brief-copy{overflow:visible;padding:0;margin:6px 0;overscroll-behavior:auto}
     .brief-heading{align-self:stretch}
     #scr-brief .row{align-self:stretch}
-    #scr-brief .keys{max-width:100%}
   }
   /* pause and debrief */
   #scr-pause,#scr-result{background:radial-gradient(ellipse at 50% 45%,rgba(3,5,8,.74),rgba(3,5,8,.95))}
@@ -341,7 +343,7 @@
     const wl = (w, lab) => `<dt>${lab}</dt><dd${w ? ` style="color:${HP.RARITY[Math.min(w.rar | 0, HP.RARITY.length - 1)].c}"` : ''}>${w ? esc(w.name) + (w.tcol ? `<i style="background:rgb(${w.tcol})"></i>` : '') : '<span style="color:#5d6773">empty</span>'}</dd>`;
     const kit = g.kit.map(id => (HP.GEAR.kit[id] || {}).name).filter(Boolean);
     $('pz-hid').innerHTML = `<div class="pz-k">THE WRAITH</div><div class="pz-cls"><b style="color:${c.col}">${c.name.toUpperCase()}</b><span>LEVEL ${p.level}</span></div>
-      <div class="pz-xp"><i style="width:${Math.min(100, p.xp / need * 100)}%"></i></div><div class="pz-st"><span>${p.xp} / ${need} XP</span><span>${pts ? `<u>${pts} PT${pts === 1 ? '' : 'S'}</u> Â· ` : ''}<b>${p.gold}</b> GOLD</span></div>
+      <div class="pz-xp"><i style="width:${Math.min(100, p.xp / need * 100)}%"></i></div><div class="pz-st"><span>${p.xp} / ${need} XP</span><span>${pts ? `<u>${pts} PT${pts === 1 ? '' : 'S'}</u> · ` : ''}<b>${p.gold}</b> GOLD</span></div>
       <dl class="pz-load">${wl(ws[0], 'SLOT 1')}${wl(ws[1], 'SLOT 2')}<dt>ARMOR</dt><dd>${esc((HP.GEAR.armor[g.armor] || {}).name || '')}</dd><dt>KIT</dt><dd>${kit.length ? esc(kit.join(', ')) : '<span style="color:#5d6773">none</span>'}</dd><dt>SUIT</dt><dd>${esc(suit.name)}<i style="background:${suit.sw}"></i></dd></dl>`;
     heroSig = sigOf(); heroUp = ws[0] && ws[0].up || 'pistol';
   }
@@ -366,7 +368,7 @@
     g = c.createRadialGradient(cx, cy, R * .5, cx, cy, Math.max(w, h) * .75); g.addColorStop(0, 'rgba(4,6,9,0)'); g.addColorStop(1, 'rgba(4,6,9,.86)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     // it is a ceiling camera's picture: scan lines, a label, a clock
     c.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 0; y < h; y += 3) c.fillRect(0, y, w, 1);
-    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 Â· SAFEHOUSE', 9, 8);
+    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 · SAFEHOUSE', 9, 8);
     { const d = new Date(), z = n => String(n).padStart(2, '0'); c.textAlign = 'right'; c.fillText(z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()), w - 9, 8); }
     if (still() || (heroT % 1.6) < 1.1) { c.fillStyle = 'rgba(255,74,74,.85)'; c.beginPath(); c.arc(w - 13, h - 12, 3, 0, 6.2832); c.fill(); }
     HP.heroPanel.frames++; HP.heroPanel.drawn = !!ok; HP.heroPanel.suit = cos().suit; HP.heroPanel.up = heroUp;
@@ -405,8 +407,8 @@
   function previewCard(s, i) {
     const w = dress(HP.buildWeapon(s)), r = HP.RARITY[Math.min(s.rar | 0, HP.RARITY.length - 1)], slot = HP.profile.equip.indexOf(i), u = s.uniq && HP.UNIQUES && HP.UNIQUES[s.uniq], k = HP.SKINS[w.skin];
     const chip = (n, v) => `<span><i>${n}</i>${v}</span>`;
-    const d = el('div', { class: 'pz-wp', style: '--rc:' + (u ? '#ff6a4a' : r.c) }, `<canvas class="pz-gun"></canvas><div class="pz-wn"><b style="color:${u ? '#ff6a4a' : r.c}">${esc(w.name)}</b><em>${u ? 'Legendary' : r.n}${w.affix ? ' Â· ' + esc(w.affix) : ''}${slot >= 0 ? ' Â· slot ' + (slot + 1) : ''}${k ? ` Â· ${k.name} <i class="pz-skin" style="background:rgb(${k.col})"></i>` : ''}</em></div>
-      <div class="pz-chips">${chip('DMG', w.dmg + (w.pellets ? 'Ã—' + w.pellets : ''))}${chip('ROF', w.rof.toFixed(1))}${chip('MAG', w.mag)}${chip('RANGE', Math.round(w.range))}${chip('RELOAD', w.reload.toFixed(1) + 's')}${chip('SOUND', w.suppressed ? 'QUIET' : 'LOUD')}</div>`);
+    const d = el('div', { class: 'pz-wp', style: '--rc:' + (u ? '#ff6a4a' : r.c) }, `<canvas class="pz-gun"></canvas><div class="pz-wn"><b style="color:${u ? '#ff6a4a' : r.c}">${esc(w.name)}</b><em>${u ? 'Legendary' : r.n}${w.affix ? ' · ' + esc(w.affix) : ''}${slot >= 0 ? ' · slot ' + (slot + 1) : ''}${k ? ` · ${k.name} <i class="pz-skin" style="background:rgb(${k.col})"></i>` : ''}</em></div>
+      <div class="pz-chips">${chip('DMG', w.dmg + (w.pellets ? '×' + w.pellets : ''))}${chip('ROF', w.rof.toFixed(1))}${chip('MAG', w.mag)}${chip('RANGE', Math.round(w.range))}${chip('RELOAD', w.reload.toFixed(1) + 's')}${chip('SOUND', w.suppressed ? 'QUIET' : 'LOUD')}</div>`);
     d.pzDraw = () => drawGun(qs('canvas', d), w, s); return d;
   }
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -513,7 +515,6 @@
       if (n === 'safe') { lastTab = null; enhance(); heroStart(); }
     }; }
   document.addEventListener('animationend', e => { if (e.target.classList && e.target.classList.contains('pz-enter')) e.target.classList.remove('pz-enter'); });
-  { const go0 = HP.go; HP.go = (w) => { const r = go0(w); if ((w === 'title' || w === 'safe' || w === 'brief') && AU.setLocation) AU.setLocation('menu'); if (w === 'brief') { const k = qs('#scr-brief .keys'); if (k) k.classList.remove('open'); } return r; }; }
-  { const k = qs('#scr-brief .keys'); if (k) { k.title = 'Tap to show all controls'; k.addEventListener('click', () => k.classList.toggle('open')); } }
+  { const go0 = HP.go; HP.go = (w) => { const r = go0(w); if ((w === 'title' || w === 'safe' || w === 'brief') && AU.setLocation) AU.setLocation('menu'); if (w === 'brief') { const k = qs('.brief-controls'); if (k) k.open = false; } return r; }; }
   enhance();
 })();

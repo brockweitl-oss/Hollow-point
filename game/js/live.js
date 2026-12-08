@@ -79,10 +79,10 @@
   HP.modHooks.push((M) => { const c = P.charms[P.charm]; if (c) for (const [k, v] of c.st) { const r = ROLLS.find(q => q.k === k); if (r) r.f(M, v); } });
 
   // ---------- black market ----------
-  const SALV = [2, 4, 8, 15, 30, 60];
+  const prices = HP.weaponPrices;
   const stock = () => { const r = rng(dayN() * 7919 + (P.live.reroll || 0) * 104729 + 17), rk = HP.rank(), ids = ['stiletto', 'pdw', 'auto12', 'dmr', 'rifle', 'revolver', 'lmg', 'sniper', 'crossbow', 'smg', 'shotgun'], out = [];
-    for (let i = 0; i < 5; i++) { const id = pickR(r, ids), rar = Math.min(4, 1 + Math.floor(r() * (1.6 + rk * .55))), aff = pickR(r, Object.keys(HP.AFFIX)); out.push({ t: 'w', id, rar, aff, gold: [0, 1800, 5500, 12000, 22000][rar], salv: rar >= 3 ? (rar - 2) * 12 : 0 }); }
-    if (rk >= 2) out.push({ t: 'u', uid: 'nightingale', gold: 24000, salv: 45 }); return out; };
+    for (let i = 0; i < 5; i++) { const id = pickR(r, ids), rar = Math.min(4, 1 + Math.floor(r() * (1.6 + rk * .55))), aff = pickR(r, Object.keys(HP.AFFIX)); out.push({ t: 'w', id, rar, aff, gold: prices.buyGold[rar], salv: prices.buySalvage[rar] }); }
+    if (rk >= 2) out.push({ t: 'u', uid: 'nightingale', gold: prices.buyGold[5], salv: prices.buySalvage[5] }); return out; };
   const bought = () => { const key = dayN() + ':' + (P.live.reroll || 0); if (P.live.bKey !== key) { P.live.bKey = key; P.live.bought = {}; } return P.live.bought; };
 
   // ---------- daily / weekly / open contracts ----------
@@ -170,7 +170,7 @@
       if (k === 'craft') { if (P.salv >= 30 && P.charms.length < 8) { P.salv -= 30; P.charms.push(craft()); HP.audio.play('loot_rare'); checkAch(); } return true; }
       if (k === 'scrap') { const i = +v; if (P.charms[i]) { P.charms.splice(i, 1); P.salv += 10; if (P.charm === i) P.charm = -1; else if (P.charm > i) P.charm--; HP.audio.play('coin'); } return true; }
       if (k === 'charm') { P.charm = P.charm === +v ? -1 : +v; return true; }
-      if (k === 'sell') { const s = P.stash[HP.sfSel()]; if (s && P.equip.indexOf(HP.sfSel()) < 0 && P.stash.length > 1) P.salv += SALV[s.rar] || 2; return a0 ? a0(a, k, v) : false; }
+      if (k === 'sell') { const s = P.stash[HP.sfSel()]; if (s && P.equip.indexOf(HP.sfSel()) < 0 && P.stash.length > 1) P.salv += prices.sellSalvage[s.rar] || 2; return a0 ? a0(a, k, v) : false; }
       if (k === 'op' || k === 'mis') HP.run = null;
       return a0 ? a0(a, k, v) : false;
     }; }

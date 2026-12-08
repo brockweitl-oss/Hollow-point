@@ -58,7 +58,11 @@
       // regen to next third after a quiet moment
       this.regenT -= dt; if (this.regenT <= 0 && this.hp < this.maxHp) { const seg = this.maxHp / 3, cap = Math.ceil(this.hp / seg - .001) * seg; this.hp = Math.min(Math.min(cap, this.maxHp), this.hp + 9 * dt); }
       // focus (bullet time)
-      if (I.pressed.focus) this.onFocusButton();
+      if (I.pressed.cancelFocus && this.focusOn) this.onFocusButton();
+      else if (I.pressed.focus) {
+        if (I.desktop && this.focusOn && this.tags.length) this.endFocus(true);
+        else this.onFocusButton();
+      }
       if (this.focusOn) { this.focus -= 11 * HP.M.focusDrain * rdt; F.slowmo(.1, .12); if (this.focus <= 0) { this.focus = 0; this.endFocus(true); } else if (I.pressed.fire && this.tags.length) this.endFocus(true); else if (this.state !== 'normal' && this.state !== 'dive' && this.state !== 'roll') this.endFocus(false); }
       if (I.pressed.nv) this.toggleNV(); if (I.pressed.torch) this.toggleTorch(); if (I.pressed.laser) this.toggleLaser();
       if (I.pressed.melee && this.state === 'melee' && this.st > .1) this.meleeBuf = true;
@@ -72,7 +76,7 @@
       if (this.bloom > 0) this.bloom = Math.max(0, this.bloom - dt * (this.stance === 'stand' ? 2.4 : 3.4) * HP.M.bloomRec);
       if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const w = this.w, cap = w.mag + (this.chambered && w.kind !== 'shotgun' ? 1 : 0), take = Math.min(cap - w.ammo, w.reserve); if (w.id === 'shotgun') {
         if (take > 0) { w.ammo++; w.reserve--; HP.audio.play('reload', this.x, this.y, .35, 1.25); }
-        if (w.ammo < cap && w.reserve > 0 && !I.held.fire) this.reloadT = .42;
+        if (w.ammo < cap && w.reserve > 0 && !(I.touchAimMode ? this.touchShotRequested(L) : I.held.fire)) this.reloadT = .42;
       } else { w.ammo += take; w.reserve -= take; } } }   // a round left in the chamber stays there: mag + 1
       // light / visibility
       this.light = G.lightAt(this.level, this.x, this.y);
@@ -95,14 +99,41 @@
       if (I.held.stance) { this._stHold = (this._stHold || 0) + rdt; if (this._stHold > .32 && this.stance !== 'prone' && !this._stProned) { this.setStance('prone'); this._stProned = true; } }
       if (I.released.stance) { if (!this._stProned) this.setStance(this.stance === 'stand' ? 'crouch' : 'stand'); this._stProned = false; }
       if (I.pressed.prone) this.setStance(this.stance === 'prone' ? 'crouch' : 'prone');
-      // cover
-      if (I.pressed.cover) { if (this.cover) this.leaveCover(); else { const c = this.findCover(L); if (c) this.enterCover(c); else F.text(this.x, this.y - 30, 'NO COVER', '#889', this.level); } }
+      // Keep the displayed landing still while the cover thumb is choosing.
+      if (this.cover && I.coverGesture) { mx = my = mag = 0; this.vx = this.vy = 0; }
+      if (I.pressed.cover) {
+        const direction = I.coverGesture || I.move;
+        if (this.cover && (this.cover.go || direction.mag <= .28)) this.leaveCover();
+        else {
+          const destination = this.coverChoice(L, !I.coverGesture);
+          if (destination) this.enterCover(destination);
+          else {
+            if (this.cover) this.cover.pullT = 0;
+            F.text(this.x, this.y - 30, this.cover ? 'NO COVER THAT WAY' : 'NO COVER', '#889', this.level);
+          }
+        }
+      }
       if (this.cover && this.cover.go) {
-        // the slide in: a fast, committed move to the cover spot
-        const c = this.cover, dx = c.go.x - this.x, dy = c.go.y - this.y, d = Math.hypot(dx, dy), stp = 440 * dt; c.goT += dt;
-        if (d <= stp + 2) { this.x = c.go.x; this.y = c.go.y; c.go = null; an.sq.x = .8; an.land = 1; F.dust(this.x, this.y, this.level, c.far ? 6 : 3); HP.audio.play('step', this.x, this.y, .8); if (c.far) F.addShake(1.5); }
-        else if (c.goT > .55) this.leaveCover();
-        else { this.x += dx / d * stp; this.y += dy / d * stp; L.collide(this); this.moveAng = Math.atan2(dy, dx); if (c.far && Math.random() < .5) F.p({ x: this.x, y: this.y, vx: -dx / d * 40, vy: -dy / d * 40, life: .3, size: 5, color: '160,160,170', layer: 0, kind: 'smoke', level: this.level, grow: 14, alpha: .16 }); }
+        const c = this.cover, next = c.bend || c.go;
+        const dx = next.x - this.x, dy = next.y - this.y, distance = Math.hypot(dx, dy);
+        const fraction = distance ? Math.min(1, 440 * dt / distance) : 1;
+        const x = this.x + dx * fraction, y = this.y + dy * fraction;
+        const tile = L.P(c.tx, c.ty);
+        if (!(tile.wall || tile.low) || tile.anchor || pairPath(L, this, this.x, this.y, x, y) < 1) {
+          this.leaveCover();
+        } else {
+          this.x = x; this.y = y;
+          if (distance > .01) this.moveAng = Math.atan2(dy, dx);
+          if (fraction === 1) {
+            if (c.bend) c.bend = null;
+            else {
+              c.go = null; c.pullT = -.12; an.sq.x = .8; an.land = 1;
+              F.dust(this.x, this.y, this.level, c.far ? 6 : 3);
+              HP.audio.play('step', this.x, this.y, .8);
+              if (c.far) F.addShake(1.5);
+            }
+          }
+        }
         mx = my = mag = 0; this.vx = this.vy = 0;
       }
       else if (this.cover) {
@@ -116,9 +147,19 @@
           if (c.k > .3) this.peekT = Math.max(this.peekT, .1); if (c.k <= 0) { c.home = null; c.lp = null; }
         }
         // slide along the wall; pull away to leave
-        else if (mx * c.nx + my * c.ny > .72 && mag > .6) { this.leaveCover(); }
-        else { const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along);
-          const ahead = L.coverNear(this.x + mx * 12, this.y + my * 12, 30); if (!ahead && mag > .1) { mx = my = mag = 0; } else if (ahead) { c.low = ahead.low; }
+        else if (mx * c.nx + my * c.ny > .62 && mag > .6) {
+          c.pullT = (c.pullT || 0) + rdt;
+          if (c.pullT >= .22) this.leaveCover(); else mx = my = mag = 0;
+        }
+        else { c.pullT = 0; const tx = -c.ny, ty = c.nx, along = mx * tx + my * ty; mx = tx * along; my = ty * along; mag = Math.abs(along);
+          // Follow this face until its actual end. A different crate across the
+          // aisle cannot keep Wraith attached to empty space while he slides.
+          const frontX = Math.floor((this.x + mx * 12 - c.nx * (this.r + 3)) / T);
+          const frontY = Math.floor((this.y + my * 12 - c.ny * (this.r + 3)) / T);
+          const front = L.P(frontX, frontY);
+          if (!(front.wall || front.low) || front.anchor || !L.walkable(frontX + c.nx, frontY + c.ny)) {
+            mx = my = mag = 0;
+          } else { c.low = !!front.low; c.tx = frontX; c.ty = frontY; }
           this.x += (c.wx + c.nx * (this.r + 1) - this.x) * (c.nx ? 1 : 0) * Math.min(1, dt * 12); this.y += (c.wy + c.ny * (this.r + 1) - this.y) * (c.ny ? 1 : 0) * Math.min(1, dt * 12); }
       }
       // speed
@@ -191,18 +232,19 @@
       HP.audio.play('ui', null, null, .5); }
     utilInput() {
       if (I.held.util && this.util[this.utilSel] <= 0) { if (I.pressed.util) { this.cycleUtil(); if (this.util[this.utilSel] <= 0) F.text(this.x, this.y - 30, 'NO UTILITY', '#889', this.level); } return; }
-      if (I.held.util) {
+      if (I.held.util || (I.mouse.used && I.pressed.util && this.util[this.utilSel] > 0)) {
         let tx, ty; const tg = this.target;
-        if (I.mode === 'twin' && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
-        else if (I.mouse.used && !('ontouchstart' in window)) { const w = HP.screenToWorld(I.mouse.x, I.mouse.y); tx = w.x; ty = w.y; }
+        if (I.mouse.used) { const w = HP.screenToWorld(I.mouse.x, I.mouse.y); tx = w.x; ty = w.y; }
+        else if ((I.touchAimMode || I.mode === 'twin') && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
         else if (I.drag.util && Math.hypot(I.drag.util.x, I.drag.util.y) > 14) { const k = 4.4 / (HP.render.cam.zoom || 1); tx = this.x + I.drag.util.x * k; ty = this.y + I.drag.util.y * k; this.utilDragged = true; }
         else if (tg) { tx = tg.x; ty = tg.y; }
         else if (I.move.mag > .25) { tx = this.x + I.move.x / I.move.mag * 250; ty = this.y + I.move.y / I.move.mag * 250; }
         else { tx = this.x + Math.cos(this.ang) * 250; ty = this.y + Math.sin(this.ang) * 250; }
         const d = HP.dist(this.x, this.y, tx, ty), k = HP.clamp(d, 70, 380) / (d || 1); this.aimUtil = { x: this.x + (tx - this.x) * k, y: this.y + (ty - this.y) * k, kind: this.utilSel };
-      } else if (this.aimUtil) {
+      }
+      if (!I.held.util && this.aimUtil) {
         const dragged = this.utilDragged; this.utilDragged = false;
-        if (I.released.util && I.holdTime.util < .25 && !dragged && ('ontouchstart' in window)) this.cycleUtil();   // a quick tap swaps what is in hand
+        if (I.released.util && I.holdTime.util < .25 && !dragged && !I.mouse.used && ('ontouchstart' in window)) this.cycleUtil();   // a quick tap swaps what is in hand
         else if (I.released.util) { const a = this.aimUtil; if (a.kind !== 'coin') this.util[a.kind]--; this.ang = Math.atan2(a.y - this.y, a.x - this.x); G.throwUtil(this, a.kind, a.x, a.y); if (this.cover) this.peekT = .4; if (this.util[a.kind] <= 0) this.cycleUtil(); }
         this.aimUtil = null;
       }
@@ -265,20 +307,53 @@
       this.stance = s; this.an.sq.x = s === 'stand' ? 1.12 : .86; if (s === 'prone') { this.leaveCover(); F.dust(this.x, this.y, this.level, 3); }
       HP.audio.play('roll', this.x, this.y, .25);
     }
-    // COVER: the nearest cover the way the stick points, else the nearest at all; it has to be a clear run
-    findCover(L) {
-      const m = I.move, n = Math.hypot(m.x, m.y) || 1, r = this.r + 1;
-      const clear = c => { const gx = c.nx ? c.wx + c.nx * r : c.wx, gy = c.ny ? c.wy + c.ny * r : c.wy, d = Math.hypot(gx - this.x, gy - this.y), k = Math.ceil(d / 12);
-        for (let i = 1; i <= k; i++) { const x = this.x + (gx - this.x) * i / k, y = this.y + (gy - this.y) * i / k; if (!L.walkable(Math.floor(x / T), Math.floor(y / T))) return null; }
-        c.go = { x: gx, y: gy }; c.goT = 0; c.far = d > 56; return c; };
-      let c = m.mag > .3 ? L.coverNear(this.x + m.x / n * 62, this.y + m.y / n * 62, 80) : null; c = c && clear(c);
-      if (!c) { c = L.coverNear(this.x, this.y, 124); c = c && clear(c); }
-      if (!c) { c = L.coverNear(this.x, this.y, 46); if (c) { c.go = null; } }
-      return c;
+    // The preview and the command use the same search. Distance is the first
+    // criterion on entry; a transfer also accounts for the intended direction.
+    coverChoice(L, fresh = false) {
+      const from = this.cover, m = I.coverGesture || I.move;
+      if (this.state !== 'normal' || this.dead || from?.go || (from && (m.mag <= .28 || from.home))) return null;
+      const len = Math.hypot(m.x, m.y) || 1;
+      const ux = from ? m.x / len : 0, uy = from ? m.y / len : 0;
+      const last = this.coverPreview;
+      if (!fresh && last && last.level === L && last.from === from && G.time >= last.time && G.time - last.time < .12 &&
+          Math.hypot(this.x - last.x, this.y - last.y) < 8 && Math.hypot(ux - last.ux, uy - last.uy) < .12) return last.pick;
+      const range = (from ? 4 : 3) * T, choices = [];
+      for (const c of L.coverFaces(this.x, this.y, range, this.r)) {
+        const dx = c.go.x - this.x, dy = c.go.y - this.y, d = Math.hypot(dx, dy);
+        let penalty = 0;
+        if (from) {
+          if (d < this.r || L.sameCoverRun(from, c)) continue;
+          const align = (ux * dx + uy * dy) / d;
+          if (align < .48) continue;
+          penalty = (1 - align) * range + (c.nx === from.nx && c.ny === from.ny ? 0 : T * .55);
+        }
+        choices.push({ c, d, score: d + penalty });
+      }
+      choices.sort((a, b) => a.score - b.score);
+      let pick = null, best = Infinity;
+      for (const { c, d, score } of choices) {
+        if (score >= best) break;
+        const gx = c.go.x, gy = c.go.y;
+        if (pairPath(L, this, this.x, this.y, gx, gy) === 1) {
+          pick = c; best = score; break;
+        }
+        // An L-shaped route wraps an exposed corner without cutting across its solid tile.
+        const length = Math.abs(gx - this.x) + Math.abs(gy - this.y), cost = score + length - d;
+        if (cost >= best || length > range) continue;
+        for (const bend of [{ x: gx, y: this.y }, { x: this.x, y: gy }]) {
+          if (pairPath(L, this, this.x, this.y, bend.x, bend.y) === 1 &&
+              pairPath(L, this, bend.x, bend.y, gx, gy) === 1) {
+            c.bend = bend; best = cost; pick = c; break;
+          }
+        }
+      }
+      if (pick) pick.far = Math.hypot(pick.go.x - this.x, pick.go.y - this.y) > 56;
+      this.coverPreview = { level: L, from, x: this.x, y: this.y, ux, uy, time: G.time, pick };
+      return pick;
     }
     // high cover: the spots just past each end of the wall he can lean out to
-    coverPeeks(L, hx, hy) {
-      const c = this.cover, px = Math.floor(hx / T), py = Math.floor(hy / T), tx = -c.ny, ty = c.nx, out = [];
+    coverPeeks(L, hx, hy, c = this.cover) {
+      const px = Math.floor(hx / T), py = Math.floor(hy / T), tx = -c.ny, ty = c.nx, out = [];
       for (const s of [1, -1]) {
         if (L.blocksSight(px - c.nx + s * tx, py - c.ny + s * ty, false) || !L.walkable(px + s * tx, py + s * ty)) continue;
         const dx = s * tx, dy = s * ty; out.push({ x: dx ? (dx > 0 ? (px + 1) * T : px * T) + dx * (this.r - 2) : hx, y: dy ? (dy > 0 ? (py + 1) * T : py * T) + dy * (this.r - 2) : hy });
@@ -292,7 +367,7 @@
       if (!t) for (const pk of this.coverPeeks(L, hx, hy)) { this.x = pk.x; this.y = pk.y; t = this.pickTarget(L); if (t) { c.peek = pk; break; } }
       this.x = x; this.y = y; return t;
     }
-    enterCover(c) { this.cover = c; this.an.sq.x = .88; HP.audio.play(c.far ? 'whoosh' : 'roll', this.x, this.y, c.far ? .4 : .3); if (c.low && this.stance === 'stand') this.stance = 'crouch'; }
+    enterCover(c) { this.cover = { ...c }; this.coverPreview = null; this.an.sq.x = .88; HP.audio.play(c.far ? 'whoosh' : 'roll', this.x, this.y, c.far ? .4 : .3); if (c.low && this.stance === 'stand') this.stance = 'crouch'; }
     leaveCover() { if (!this.cover) return; this.cover = null; }
     // ---------------- aiming and firing ----------------
     pickTarget(L) {
@@ -309,20 +384,97 @@
       }
       return best;
     }
+    // Test the stick ray against visible hit circles; never turn the shot toward a target.
+    touchAimHit(L, origin, angle) {
+      if (G.whiteout > 1.1) return null;
+      const ax = Math.cos(angle), ay = Math.sin(angle), range = this.w.range;
+      let nearest = L.ray(origin.x, origin.y, angle, range, (tx, ty) => L.blocksShot(tx, ty));
+      let hit = null;
+      const consider = (actor, radius, eligible) => {
+        if (actor.dead || actor.level !== this.level) return;
+        const dx = actor.x - origin.x, dy = actor.y - origin.y;
+        const along = dx * ax + dy * ay, side = dx * ay - dy * ax;
+        if (along <= 0 || Math.abs(side) > radius) return;
+        const entry = Math.max(0, along - Math.sqrt(radius * radius - side * side));
+        if (entry >= nearest) return;
+        nearest = entry;
+        hit = null;
+        if (!eligible) return;
+        const screen = HP.worldToScreen(actor.x, actor.y), pad = radius * HP.render.cam.zoom;
+        if (screen.x < -pad || screen.y < -pad || screen.x > HP.render.w + pad || screen.y > HP.render.h + pad) return;
+        if (L.los(origin.x, origin.y, actor.x, actor.y, actor.ducked?.()) &&
+            !G.smokeBlocks(this.level, origin.x, origin.y, actor.x, actor.y)) hit = actor;
+      };
+      for (const e of G.enemies) consider(e, e.hitR || e.r, e.shownA > .3 && !(e.invuln > 0) && !e.grabbed && !e.gdSurr);
+      for (const d of G.drones || []) consider(d, 14, d.a > .3);
+      for (const c of G.civs || []) if (c.state !== 'dead') consider(c, c.r, false);
+      return hit;
+    }
+    touchShotRequested(L) {
+      if (!I.aim.active || this.dead || this.focusOn || this.execSeq || this.cover?.go ||
+          !['normal', 'dive', 'slide', 'hang'].includes(this.state)) return false;
+      return !!this.touchAimHit(L, this, Math.atan2(I.aim.y, I.aim.x));
+    }
     aimAndFire(dt, rdt, L) {
       const w = this.w, twin = I.mode === 'twin';
-      if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.cover && !this.cover.low && !this.cover.go ? this.coverPick(L) : this.pickTarget(L); this.lockT = .12; }
+      const touch = I.touchAimMode, aiming = touch && I.aim.active;
+      const stickAngle = aiming ? Math.atan2(I.aim.y, I.aim.x) : this.ang;
+      const cursor = !touch && I.mouse.used ? HP.screenToWorld(I.mouse.x, I.mouse.y) : null;
+      let stickHit = null;
+      if (touch) {
+        const cover = this.cover, home = cover?.home || this;
+        if (cover) cover.peek = null;
+        if (aiming && !this.focusOn && !this.execSeq && !this.shotLight) {
+          if (cover && !cover.low && !cover.go) {
+            // Lean to inspect the aimed lane even before a hidden guard becomes visible.
+            const lane = (p) => L.ray(p.x, p.y, stickAngle, this.w.range, (tx, ty) => L.blocksShot(tx, ty));
+            const straight = lane(home);
+            if (straight < T) {
+              let best = straight;
+              for (const peek of this.coverPeeks(L, home.x, home.y)) {
+                const reach = lane(peek);
+                if (reach > best + 1) { best = reach; cover.peek = peek; }
+              }
+            }
+          }
+          stickHit = this.touchAimHit(L, this, stickAngle);
+        }
+        this.touchTarget = stickHit;
+        this.target = stickHit && !stickHit.op ? stickHit : null;
+        this.lockT = 0;
+      } else if (cursor) {
+        const enemy = HP.ui.enemyAt(I.mouse.x, I.mouse.y);
+        const cover = this.cover;
+        if (cover && !cover.low && !cover.go) {
+          const home = cover.home || this;
+          cover.peek = L.los(home.x, home.y, cursor.x, cursor.y) ? null :
+            this.coverPeeks(L, home.x, home.y).find(p => L.los(p.x, p.y, cursor.x, cursor.y));
+        }
+        const origin = cover?.peek || this;
+        this.target = enemy && !enemy.grabbed && !(G.whiteout > 1.1) &&
+          HP.dist(cursor.x, cursor.y, enemy.x, enemy.y) <= enemy.r + 4 &&
+          HP.dist(origin.x, origin.y, enemy.x, enemy.y) <= w.range &&
+          L.los(origin.x, origin.y, enemy.x, enemy.y) && !G.smokeBlocks(this.level, origin.x, origin.y, enemy.x, enemy.y)
+          ? enemy : null;
+        this.lockT = 0;
+      } else if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.cover && !this.cover.low && !this.cover.go ? this.coverPick(L) : this.pickTarget(L); this.lockT = .12; }
       let want = this.moveAng, turn = 9; this.firing = false; const tg = this.target;
-      if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
-      else if (I.mouse.used && twin) { const wp = HP.screenToWorld(I.mouse.x, I.mouse.y); want = Math.atan2(wp.y - this.y, wp.x - this.x); turn = 20; this.manualHeading = want; }
+      if (cursor) {
+        const dx = cursor.x - this.x, dy = cursor.y - this.y;
+        want = Math.hypot(dx, dy) > 4 ? Math.atan2(dy, dx) : this.ang;
+      } else if (touch) {
+        want = aiming ? stickAngle : I.move.mag > .1 ? this.moveAng : this.ang;
+      } else if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
       else if (twin && this.manualHeading != null) want = this.manualHeading;
       else if (tg) { want = Math.atan2(tg.y - this.y, tg.x - this.x); turn = 14; }
       else if (this.cover) want = Math.atan2(-this.cover.ny, -this.cover.nx) + Math.PI; // back to wall
       if (this.shotLight) { want = Math.atan2(this.shotLight.y - this.y, this.shotLight.x - this.x); turn = 18; }
-      this.ang = HP.turnTo(this.ang, want, turn * dt * (this.focusOn ? 2.2 : 1));
+      this.ang = cursor || aiming && !this.shotLight ? want : HP.turnTo(this.ang, want, turn * dt * (this.focusOn ? 2.2 : 1));
       // decide to fire
       let fire = false; const aimed = Math.abs(HP.angDiff(this.ang, want)) < .09;
       if (this.shotLight) { fire = aimed; }
+      else if (touch) fire = !!stickHit;
+      else if (cursor) fire = !this.focusOn && !!(I.held.fire || I.pressed.fire);
       else if (twin) fire = !!I.held.fire;
       else if (this.focusOn) fire = false;   // dead eye: you are choosing shots, not taking them
       else if (I.held.fire) fire = true;
@@ -338,29 +490,38 @@
         if (flanked && !cv.flanked) HP.ui.addFeed('FLANKED  change cover', '#ff976e');
         cv.flanked = flanked;
       }
-      this.blindFire = !!(cv && !cv.go && !cv.home && I.move.mag > .4 && I.move.x * cv.nx + I.move.y * cv.ny < -.5 && I.held.fire && !this.focusOn && !this.shotLight);
+      this.blindFire = !!(!touch && cv && !cv.go && !cv.home && I.move.mag > .4 && I.move.x * cv.nx + I.move.y * cv.ny < -.5 && I.held.fire && !this.focusOn && !this.shotLight);
       if (cv && this.blindFire) { cv.fire = false; fire = true; }
-      else if (cv) { cv.fire = fire && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
+      else if (cv) { cv.fire = (fire || (aiming && !this.focusOn && !this.execSeq && (cv.low || cv.peek))) && this.reloadT <= 0 && !cv.go; if (cv.fire && (cv.low || !cv.peek)) this.peekT = Math.max(this.peekT, .14); if (fire && (cv.go || (!cv.low && cv.peek && !(cv.k > .85)) || (cv.low && this.an.pop < .55))) fire = false; }
       if (tg && !aimed && !twin && !this.blindFire) fire = false;
       if (this.stance === 'prone' && Math.hypot(this.vx, this.vy) > 30) fire = false;
-      if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight); }
+      if (fire) { this.firing = true; this.tryShoot(tg, this.shotLight || (stickHit?.op ? stickHit : null)); }
     }
     muzzlePos() { const lg = this.w.up !== 'pistol', d = this.stance === 'prone' ? (lg ? 54 : 50) : this.w.up === 'pistol' ? 38 : this.w.up === 'smg' ? 37 : 43; return { x: this.x + Math.cos(this.ang) * d, y: this.y + Math.sin(this.ang) * d }; }
+    shotSpreadScale(w) {
+      const speed = Math.hypot(this.vx, this.vy);
+      // Actual velocity falls as the feet plant, so the sight tightens during braking.
+      const travel = w.id === 'veil' ? speed / 18 : w.kind === 'pistol' ? speed / 1100 : speed / 400;
+      const posture = this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1;
+      return posture * (1 + travel) * (this.focusOn || this.state === 'dive' ? .35 : 1) *
+        HP.M.spread * (this.laserLive() ? .65 : 1);
+    }
+    shotOrigin(target) {
+      const m = this.muzzlePos(), L = G.levels[this.level];
+      if (this.blindFire && this.cover?.peek && !this.cover.low) return this.cover.peek;
+      const insideWall = L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T));
+      const tooClose = target && HP.dist(this.x, this.y, target.x, target.y) < HP.dist(this.x, this.y, m.x, m.y);
+      return insideWall || tooClose ? this : m;
+    }
     tryShoot(tg, light) {
       const w = this.w; if (this.fireCd > 0 || this.reloadT > 0) return false;
       if (w.ammo <= 0) { if (w.reserve > 0) this.startReload(); else { HP.audio.play('empty', this.x, this.y, .5); this.fireCd = .3; if (this.weapons[1 - this.wi]) this.swap(); } return false; }
       w.ammo--; this.fireCd = 1 / w.rof; G.stats.shots++;
       if (this.cover && !this.blindFire) this.peekT = Math.max(this.peekT, .2);
-      const m = this.muzzlePos(); const L = G.levels[this.level];
-      // muzzle inside a wall (hugging it) -> fire from the body
-      if (L.blocksShot(Math.floor(m.x / T), Math.floor(m.y / T))) { m.x = this.x; m.y = this.y; }
-      const sp = Math.hypot(this.vx, this.vy); this.spreadMul = (this.stance === 'crouch' ? .7 : this.stance === 'prone' ? .45 : 1) * (1 + sp / 400) * (this.focusOn || this.state === 'dive' ? .35 : 1) * HP.M.spread * (this.laserLive() ? .65 : 1);
+      const m = this.shotOrigin(I.touchAimMode && (tg || light));
       this.critBonus = tg && tg.state !== 'combat' && !(tg.hostileT > 0) ? .75 : (this.state === 'dive' ? .25 : 0); // unaware targets: near-certain headshot
       if (tg && HP.dist(this.x, this.y, tg.x, tg.y) < 95) { this.critBonus = Math.max(this.critBonus, .55); this.fireCd *= .72; }   // point blank: faster follow-up shots, and they go to the head
-      if (this.blindFire) {
-        this.critBonus = 0;
-        if (this.cover.peek && !this.cover.low) { m.x = this.cover.peek.x; m.y = this.cover.peek.y; }
-      }
+      if (this.blindFire) this.critBonus = 0;
       const shotAngle = this.ang + (this.blindFire ? HP.rand(-.32, .32) : 0);
       const before = G.bullets.length; G.fire(this, w, m.x, m.y, shotAngle, 1);
       for (let i = before; i < G.bullets.length; i++) { G.bullets[i].sx = m.x; G.bullets[i].sy = m.y; if (light) G.bullets[i].lightTarget = light; }
@@ -382,11 +543,8 @@
       const cv = this.cover; if (cv && !cv.go && !cv.home && mag > .4) {
         const n = Math.hypot(I.move.x, I.move.y) || 1, ux = I.move.x / n, uy = I.move.y / n, tx = -cv.ny, ty = cv.nx, al = ux * tx + uy * ty, s = Math.sign(al), L = G.levels[this.level];
         if (cv.low && ux * cv.nx + uy * cv.ny < -.6) { const v = this.findVault(Math.atan2(-cv.ny, -cv.nx)); if (v) return this.startVault(v); }
-        if (Math.abs(al) > .6 && !L.coverNear(this.x + tx * s * 20, this.y + ty * s * 20, 30)) for (const d of [70, 96, 122, 148, 174]) {
-          const q = L.coverNear(this.x + tx * s * d, this.y + ty * s * d, 30); if (!q || q.nx !== cv.nx || q.ny !== cv.ny) continue;
-          const gx = q.nx ? q.wx + q.nx * (this.r + 1) : q.wx, gy = q.ny ? q.wy + q.ny * (this.r + 1) : q.wy; let ok = true;
-          for (let i = 1; i <= 12; i++) if (!L.walkable(Math.floor((this.x + (gx - this.x) * i / 12) / T), Math.floor((this.y + (gy - this.y) * i / 12) / T))) ok = false;
-          if (ok) { q.go = { x: gx, y: gy }; q.goT = 0; q.far = true; this.enterCover(q); return; }
+        if (Math.abs(al) > .6 && !L.coverNear(this.x + tx * s * 20, this.y + ty * s * 20, 30)) {
+          const q = this.coverChoice(L, true); if (q) { this.enterCover(q); return; }
         }
       }
       this.leaveCover(); this.rollDir = dir; this.st = 0; this.reloadKeep = this.reloadT;
@@ -838,7 +996,7 @@
       const pre = (crouch ? 'uc_' : 'u_') + wk + '_', fired = tm - (an.fireAt == null ? -9 : an.fireAt); let uk, uf;
       if (this.reloadT > 0) { uk = 'reload'; uf = Math.floor((1 - this.reloadT / this.w.reload) * 4); }
       else if (fired < .125) { uk = 'fire'; uf = Math.floor(fired * 24); }
-      else if (this.target || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
+      else if (this.target || (I.touchAimMode && I.aim.active) || fired < 1.5 || this.firing) { uk = 'aim'; uf = A.frame(CH, pre + 'aim', tm); }
       else if (run && this.sprinting) { uk = 'run'; uf = (lf >> 1) % 4; }
       else { uk = 'low'; uf = A.frame(CH, pre + 'low', tm); }
       if (this.drag) {
@@ -847,7 +1005,13 @@
         const cs = this.drag.spr; if (A.get(cs, 'carried') && A.get(CH, 'carry_e')) {
           if (an.carryOf !== this.drag) { an.carryOf = this.drag; an.carryAng = a; } if (moving) an.carryAng = this.moveAng;
           const cf = moving ? Math.floor(((((an.gait || 0) % 1) + 1) % 1) * 8) : 0, ca = an.carryAng, body = put('carry_e', cf, ca, x, y), facing = an.bodyFacing;
-          A.draw(c, cs, 'carried', cf, ca, x, y, { facing, shadow: sh, shadowOnly: true }); body(); A.draw(c, cs, 'carried', cf, ca, x, y, { facing }); return;
+          // The grip trails differently on turns and against walls. Anchor the load
+          // where releasing ACT will lay it down; only Wraith inherits his lean.
+          const bx = this.drag.x, by = this.drag.y;
+          A.draw(c, cs, 'carried', cf, ca, bx, by, { facing, shadow: sh, shadowOnly: true });
+          body();
+          A.draw(c, cs, 'carried', cf, ca, bx, by, { facing });
+          return;
         }
         const legs = A.legs(grip, this.moveAng, an.gait || 0, 8);
         const lower = put(lk, moving ? legs.f : 0, moving ? legs.ang : grip, x, y);

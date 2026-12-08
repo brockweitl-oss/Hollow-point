@@ -7,7 +7,7 @@
   fen();
   const rng = seed => { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
   const dayN = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-  const WSELL = [15, 40, 90, 180, 350, 600], STASH_MAX = 24;
+  const STASH_MAX = 24;
 
   // ---------- icons: tiny vector drawings in a unit box ----------
   const r = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x * c.W, y * c.H, w * c.W, h * c.H); };
@@ -67,7 +67,7 @@
   const gunIc = (c, d) => { const col = HP.RARITY[Math.min(d.rar, HP.RARITY.length - 1)].c, lg = longGun(d), b = '#7c8794';
     if (lg) { r(c, b, .05, .38, .88, .15); r(c, b, .05, .38, .15, .34); r(c, b, .44, .5, .07, .3); r(c, '#aeb8c2', .3, .3, .2, .07); r(c, col, .05, .34, .88, .04); }
     else { r(c, b, .14, .3, .7, .2); r(c, b, .2, .46, .15, .36); if (d.kind === 'smg') r(c, b, .5, .46, .09, .34); r(c, col, .14, .26, .7, .045); } };
-  const D = it => it.wd ? { name: it.wd.name, cat: 'wpn', val: WSELL[Math.min(it.wd.rar, 5)], col: HP.RARITY[Math.min(it.wd.rar, HP.RARITY.length - 1)].c, rar: it.wd.rar, w: longGun(it.wd) ? 3 : 2, h: 1 } : IT[it.id];
+  const D = it => it.wd ? { name: it.wd.name, cat: 'wpn', val: HP.weaponPrices.resale(it.wd), col: HP.RARITY[Math.min(it.wd.rar, HP.RARITY.length - 1)].c, rar: it.wd.rar, w: longGun(it.wd) ? 3 : 2, h: 1 } : IT[it.id];
   const icache = {};
   const icon = (it, noRot) => { const d = it.wd, rot = it.r && !noRot, key = (d ? 'w' + d.kind + d.rar : it.id) + (rot ? 'r' : ''); if (icache[key]) return icache[key];
     const S = 44, q = D(it), cv = document.createElement('canvas'); cv.width = q.w * S; cv.height = q.h * S; const c = cv.getContext('2d'); c.W = cv.width; c.H = cv.height; if (d) gunIc(c, d); else q.ic(c);
@@ -246,7 +246,7 @@
   const flash = (s, i) => { B.msg = { s, t: performance.now() + 900 }; B.bad = i == null ? -1 : i; HP.audio.play('ui', null, null, .6); HP.buzz && HP.buzz(30); paint(); setTimeout(() => { B.bad = -1; paint(); }, 950); };
   const ground = () => { const p = G.player, pile = (G.boxes || []).find(b => b.type === 'pile' && b.level === p.level && HP.dist(b.x, b.y, p.x, p.y) < 56); return pile ? { kind: 'pile', items: pile.items, title: 'DROPPED HERE', x: pile.x, y: pile.y, c: pile } : { kind: 'ground', items: [], title: 'AT YOUR FEET', x: p.x, y: p.y, level: p.level }; };
   const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) put(near.items, items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
-  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
+  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); I.clearDesktopControls(); I.cancelTouchAim(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
   function closeP() {
     if (!B.open) return; B.open = false; el.style.display = 'none'; endDrag(); hideBtns(false); const s = B.src; B.src = null; B.sel = null; if (!s) return;
     if (s.kind === 'body') { const e = s.e; e.looted = true; if (s.items.length) { const p = G.player, d = HP.dist(e.x, e.y, p.x, p.y) || 1, k = Math.min(1, 26 / d); mkPile(e.level, e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k, s.items.splice(0)); } }
@@ -326,7 +326,7 @@
     addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('resize', () => { if (B.open) { endDrag(); paint(); } }); }
   document.body.addEventListener('click', ev => { const b = ev.target.closest('[data-bag="pause"]'); if (!b) return; HP.go('resume'); openP(); });
   { const row = document.querySelector('#scr-pause .row'); if (row) { const b = document.createElement('button'); b.dataset.bag = 'pause'; b.textContent = 'Bag'; row.appendChild(b); } }
-  addEventListener('keydown', ev => { if ((ev.key === 'b' || ev.key === 'B') && U.screen === 'play' && !ev.repeat) { if (B.open) closeP(); else openP(); } });
+  addEventListener('keydown', ev => { if (ev.code === 'KeyB' && U.screen === 'play' && !HP.story?.cs?.open && !ev.ctrlKey && !ev.metaKey && !ev.repeat) { if (B.open) closeP(); else openP(); } });
 
   // ---------- searching ----------
   const openBox = (b) => { const p = G.player; if (!b.seen) { b.seen = 1; G.stats.loot = (G.stats.loot || 0) + 1; } b.opened = true; if (!b.items.length) { F.text(b.x, b.y - 26, 'EMPTY', '#889', b.level); return; } if (b.type !== 'pile') { HP.audio.play('door', b.x, b.y, .35, 1.5); G.noise(b.x, b.y, b.level, 70, 'step', null); } openP({ kind: b.type === 'pile' ? 'pile' : 'box', items: b.items, title: TITLE[b.type], x: b.ax, y: b.ay, c: b }); HP.audio.play('pickup', null, null, .4); p.an.sq.x = .92; };
@@ -389,10 +389,10 @@
       for (const t of e.changedTouches) releaseBag(t.identifier,t.clientX,t.clientY,name==='touchcancel');
     });
     addEventListener('blur', () => { pressing = null; });
-    const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const s = I.uiScale || 1; if (U.screen === 'play' && x > 6 && x < 20 + 150 * s && y < 12 + 68 * s && x < HP.render.w - 60) {
+    const tap0 = U.hudTap; U.hudTap = (x, y) => { if (U.screen === 'play' && B.open) { closeP(); return !(TCH && (I.lefty ? x > innerWidth * .55 : x < innerWidth * .45)); } const r = U.bagR; if (U.screen === 'play' && r && x > r[0] && x < r[2] && y >= r[1] && y < r[3]) {
       if (IT[P.quickUse]?.use) pressing = {id:I.hudContact ?? null, x, y, start:performance.now(), player:G.player};
       else openP(); return true; } return tap0(x, y); };
-    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows + (IT[P.quickUse]?.use ? ' · HOLD ' + IT[P.quickUse].name.toUpperCase() : ''), 14 + (p.keycard ? 50 * s : 0), 12 + 62 * s); }; }
+    const d0 = U.draw; U.draw = (c, W, H, rdt) => { hideBtns(B.open && U.screen === 'play'); d0(c, W, H, rdt); if (U.screen !== 'play' || !G.bag || !G.bag.items.length) return; const s = I.uiScale || 1, p = G.player, b = G.bag, n = used(), full = n >= b.cols * b.rows; c.font = `800 ${8 * s}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'left'; c.fillStyle = full ? '#ff9a6a' : '#c9a860'; c.fillText('BAG ' + n + '/' + b.cols * b.rows + (IT[P.quickUse]?.use ? ' · HOLD ' + IT[P.quickUse].name.toUpperCase() : ''), (U.bagR?.[0] || 0) + 8 + (p.keycard ? 50 * s : 0), (U.bagR?.[3] || 80) - 6 * s, Math.max(32, (U.bagR?.[2] || 170) - (U.bagR?.[0] || 0) - (p.keycard ? 50 * s : 0) - 12)); }; }
 
   // ---------- extraction: the bag is yours only if you get out ----------
   const GOALS = [
@@ -406,7 +406,7 @@
   { const r0 = U.results; U.results = (win) => {
       closeP(); const f = fen(), b = G.bag, all = b ? b.items : [], sg = !win && siege(), items = win ? all : sg ? all.filter(it => it.sec) : [], n = total(items), lost = total(all) - n, val = worth(items), keep = win || n > 0; let extra = '';
       if (keep && n) { let sold = 0;
-        for (const it of items) { if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + cnt(it); continue; } const w = it.wd; if (w.stash) continue; if (P.stash.length < STASH_MAX) { const s = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null }; if (w.uniq) { s.uniq = w.uniq; (P.uniq || (P.uniq = {}))[w.uniq] = 1; } P.stash.push(s); } else { P.gold += WSELL[Math.min(w.rar, 5)]; sold++; } }
+        for (const it of items) { if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + cnt(it); continue; } const w = it.wd; if (w.stash) continue; if (P.stash.length < STASH_MAX) { const s = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null }; if (w.fieldGold != null) s.fieldGold = w.fieldGold; if (w.uniq) { s.uniq = w.uniq; (P.uniq || (P.uniq = {}))[w.uniq] = 1; } P.stash.push(s); } else { P.gold += HP.weaponPrices.resale(w); sold++; } }
         f.ext += n; f.val += val; f.best = Math.max(f.best, n); const C = HP.career ? HP.career() : null; if (C) { C.loot = (C.loot || 0) + n; C.lootVal = (C.lootVal || 0) + val; } if (sold) extra = ' · stash full, ' + sold + ' weapon' + (sold > 1 ? 's' : '') + ' sold';
       }
       const goals = keep ? checkGoals() : []; if (b) b.items = [];
@@ -471,7 +471,7 @@
         P.gold += q.gold || 0; P.salv = (P.salv || 0) + (q.salv || 0); f.tokens += q.tok || 0; if (q.charm) { if ((P.charms || (P.charms = [])).length < 8) P.charms.push(mkCharm('Fence\'s Favour')); else P.salv += 30; } if (q.row) P.bagRows = Math.min(6, (P.bagRows || 4) + 1); if (q.wpn) P.stash.push({ id: q.wpn, rar: 3, affix: HP.pick(Object.keys(HP.AFFIX)) });
         HP.audio.play('loot_rare'); checkGoals(); return true; }
       if (k === 'fc') { const q = RECIPES[+v]; if (!q || !canFill(q.need) || (q.ok && !q.ok())) return true; spend(q.need); q.fn(); HP.audio.play('loot_rare'); return true; }
-      if (k === 'ftok') { const s = P.stash[HP.sfSel()]; if (s && !s.uniq && s.rar < 3 && f.tokens > 0) { f.tokens--; s.rar++; if (!s.affix) s.affix = HP.pick(Object.keys(HP.AFFIX)); HP.audio.play('loot_rare'); } return true; }
+      if (k === 'ftok') { const s = P.stash[HP.sfSel()]; if (s && !s.uniq && s.rar < 3 && f.tokens > 0) { f.tokens--; s.rar++; delete s.fieldGold; if (!s.affix) s.affix = HP.pick(Object.keys(HP.AFFIX)); HP.audio.play('loot_rare'); } return true; }
       return a0 ? a0(a, k, v) : false;
     };
     const x0 = HP.sfArmExtra; HP.sfArmExtra = (s, sel) => { const f = fen(), base = x0 ? x0(s, sel) : ''; if (!s || !f.tokens) return base; const ok = !s.uniq && s.rar < 3; return base + `<div class="sf-bar"><button data-sf="ftok"${ok ? '' : ' disabled'}>Use upgrade token · +1 tier</button><span>${f.tokens} token${f.tokens === 1 ? '' : 's'} from the Fence workshop. Works up to Black Label.</span></div>`; }; }

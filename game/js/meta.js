@@ -64,13 +64,26 @@
     stock: { pad: { name: 'Recoil Stock', cost: 250, desc: 'Recoil builds 40% slower', fn: w => { w.bloomK = .6; } }, trigger: { name: 'Light Trigger', cost: 250, desc: '+12% fire rate, 10% wider spread', fn: w => { w.rof *= 1.12; w.spread *= 1.1; } } },
     optic: { dot: { name: 'Red Dot', cost: 200, desc: '+6% headshot chance', fn: w => { w.crit += .06; } }, scope: { name: 'Marksman Scope', cost: 350, desc: '+25% range, 15% tighter, -8% fire rate', fn: w => { w.range *= 1.25; w.spread *= .85; w.rof *= .92; } } },
   };
-  const UPCOST = [1500, 4000, 8000, 14000], SELL = [15, 40, 90, 180, 350, 600], STASH_MAX = 24;
+  // Index prices by the rarity being purchased, upgraded to, or sold.
+  // Later tiers account for the increase in clean contract pay through the campaign.
+  const prices = HP.weaponPrices = {
+    buyGold: [null, 2200, 7000, 13400, 21700, 31600],
+    buySalvage: [0, 0, 0, 12, 24, 45],
+    upgradeGold: [null, 1800, 6300, 12600, 20400],
+    sellGold: [15, 40, 90, 180, 350, 600],
+    sellSalvage: [2, 4, 8, 15, 30, 60],
+    resale(w) {
+      const value = prices.sellGold[w.rar];
+      return Number.isSafeInteger(w.fieldGold) && w.fieldGold >= 0 ? Math.min(value, w.fieldGold) : value;
+    },
+  };
+  const STASH_MAX = 24;
   // Tuning: each tier is reached in five paid steps. A step is worth a fifth of the gap to the next tier, and the fifth step is the tier itself.
-  const TUNE = 5, tuneCost = s => Math.round(UPCOST[s.rar] / TUNE / 50) * 50, rarCap = () => HP.pace && HP.pace.on ? HP.pace.rarCap() : 4;
+  const TUNE = 5, tuneCost = s => Math.round(prices.upgradeGold[Number(s.rar) + 1] / TUNE / 50) * 50, rarCap = () => HP.pace && HP.pace.on ? HP.pace.rarCap() : 4;
   const tuneK = s => { const a = HP.RARITY[s.rar].m, b = (HP.RARITY[s.rar + 1] || HP.RARITY[s.rar]).m; return 1 + (b / a - 1) * ((s.tune | 0) / TUNE); };
   HP.tuneInfo = s => ({ step: s.tune | 0, of: TUNE, cost: s.rar < 4 ? tuneCost(s) : 0, k: tuneK(s), capped: s.rar >= 4 || ((s.tune | 0) >= TUNE - 1 && s.rar + 1 > rarCap()) });
   // ---- profile ----
-  const P = HP.profile; if (!P.cls) P.cls = 'ghost'; if (!P.skills) P.skills = {}; if (!P.stash || !P.stash.length) { P.stash = [{ id: 'pistol', rar: 0, affix: null }]; P.equip = [0, -1]; } if (!P.equip) P.equip = [0, -1]; if (!P.granted) P.granted = {}; if (!P.gear) P.gear = { armor: 'suit', eyes: 'nvg', melee: 'fists', kit: [] }; if (!P.owned) P.owned = { suit: 1, nvg: 1, fists: 1 }; if (!P.gearGift) P.gearGift = 1; if (!P.marks) P.marks = {};
+  const P = HP.profile; if (!P.cls) P.cls = 'ghost'; if (!P.skills) P.skills = {}; if (!P.stash || !P.stash.length) { P.stash = [{ id: 'pistol', rar: 0, affix: null }]; P.equip = [0, -1]; } if (!P.equip) P.equip = [0, -1]; if (!P.granted) P.granted = {}; if (!P.gear) P.gear = { armor: 'suit', eyes: 'nvg', melee: 'fists', kit: [] }; if (!P.owned) P.owned = { suit: 1, nvg: 1, fists: 1 }; if (!P.gearGift) { P.gearGift = 1; P.gold += 1500; } if (!P.marks) P.marks = {};
   function grant(c) { if (P.granted[c]) return; P.granted[c] = 1; if (P.stash.length < STASH_MAX) { P.stash.push({ id: HP.CLASSES[c].starter, rar: 0, affix: null }); if (P.equip[1] < 0) P.equip[1] = P.stash.length - 1; } }
   HP.grantClass = grant;
   setTimeout(() => { for (const id in P.skills) if (!HP.SKILLS.find(q => q.id === id)) delete P.skills[id]; }, 0);
@@ -100,11 +113,11 @@
     base.speed *= 1 + .05 * (kit.boots || 0); for (const f of (HP.modHooks || [])) f(base, P); return base;
   };
   HP.calcMods();
-  const build = s => { const w = HP.makeWeapon(s.id, s.rar, s.affix || null); w.stash = true; if (s.tune) w.dmg = Math.round(w.dmg * tuneK(s)); if (s.uniq && HP.applyUnique) HP.applyUnique(w, s.uniq); if (s.skin) w.skin = s.skin; const m = s.mods || {}; for (const sl in HP.WMODS) { if (!open('m:' + sl)) continue; const d = HP.WMODS[sl][m[sl]]; if (d && (!d.ok || d.ok(w))) d.fn(w); } w.ammo = w.mag; w.reserve = w.mag * 3; return w; };
+  const build = s => { const w = HP.makeWeapon(s.id, s.rar, s.affix || null); w.stash = true; if (s.fieldGold != null) w.fieldGold = prices.resale(s); if (s.tune) w.dmg = Math.round(w.dmg * tuneK(s)); if (s.uniq && HP.applyUnique) HP.applyUnique(w, s.uniq); if (s.skin) w.skin = s.skin; const m = s.mods || {}; for (const sl in HP.WMODS) { if (!open('m:' + sl)) continue; const d = HP.WMODS[sl][m[sl]]; if (d && (!d.ok || d.ok(w))) d.fn(w); } w.ammo = w.mag; w.reserve = w.mag * 3; return w; };
   HP.buildWeapon = build;
   HP.loadoutWeapons = () => { const a = P.stash[P.equip[0]] || P.stash[0], b = open('second') ? P.stash[P.equip[1]] : null; return [build(a), b && b !== a ? build(b) : null]; };
   // weapons carried out of a won contract join the stash
-  HP.extract = (win) => { const got = []; if (!win || !G.player) return got; for (const w of G.player.weapons) { if (!w || w.stash || P.stash.length >= STASH_MAX) continue; w.stash = true; const s = { id: w.id, rar: w.rar, affix: w.affix || null }; if (w.uniq) s.uniq = w.uniq; P.stash.push(s); got.push(s); } return got; };
+  HP.extract = (win) => { const got = []; if (!win || !G.player) return got; for (const w of G.player.weapons) { if (!w || w.stash || P.stash.length >= STASH_MAX) continue; w.stash = true; const s = { id: w.id, rar: w.rar, affix: w.affix || null }; if (w.fieldGold != null) s.fieldGold = prices.resale(w); if (w.uniq) s.uniq = w.uniq; P.stash.push(s); got.push(s); } return got; };
   // ---- safehouse ----
   let tab = 'class', sel = -1;
   const wcard = (s, i) => { const w = build(s), r = HP.RARITY[s.rar], slot = P.equip.indexOf(i), ms = Object.keys(HP.WMODS).map(sl => (HP.WMODS[sl][(s.mods || {})[sl]] || {}).name).filter(Boolean); return `<div class="sf-card${slot >= 0 ? ' on' : ''}${sel === i ? ' sel' : ''}" data-sf="wsel:${i}"><b style="color:${r.c}">${w.name}${slot >= 0 ? `<span class="tagk">SLOT ${slot + 1}</span>` : ''}</b><em>${r.n}${w.affix ? ' · ' + w.affix : ''}</em>DMG ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ROF ${w.rof.toFixed(1)} · MAG ${w.mag}<br>${w.suppressed ? 'Suppressed' : 'Loud'} · range ${Math.round(w.range)}${ms.length ? '<br><span style="color:#8fd0ff">' + ms.join(' · ') + '</span>' : ''}${HP.handlingLine ? HP.handlingLine(w) : ''}</div>`; };
@@ -151,7 +164,7 @@
       h = Object.keys(HP.GEAR).map(slot => `<div class="sf-h" style="margin:8px 0 4px;color:#8fd0ff">${SLOTN[slot]}${slot === 'kit' ? ' · ' + HP.kitSlots() + (HP.kitSlots() === 1 ? ' SLOT' : ' SLOTS') : ''}</div><div class="sf-grid" style="grid-template-columns:repeat(4,1fr)">` + Object.keys(HP.GEAR[slot]).map(id => card(slot, id)).join('') + '</div>').join('') + '<p style="max-width:none;font-size:11px;color:#7c8794">Tap to buy or equip. Your flashlight is always carried. Gun attachments are fitted in the Armory.</p>';
     } else {
       const s = P.stash[sel]; let bar = '<span>Tap a weapon to equip, upgrade or sell it. Weapons you carry out of a contract are added here.</span>';
-      if (s) { const eq = P.equip.indexOf(sel) >= 0, cost = UPCOST[s.rar]; bar = `<button data-sf="eq:0">Equip slot 1</button><button data-sf="eq:1">Equip slot 2</button><button data-sf="up"${!open('tune') || HP.tuneInfo(s).capped || P.gold < tuneCost(s) ? ' disabled' : ''}>${!open('tune') ? 'Workbench not open yet' : s.rar >= 4 ? 'Max tier' : HP.tuneInfo(s).capped ? 'Next tier not available yet' : (s.tune | 0) >= TUNE - 1 ? 'Rebuild to ' + HP.RARITY[s.rar + 1].n + ' · ' + tuneCost(s) + ' gold' : 'Tune ' + ((s.tune | 0) + 1) + '/' + TUNE + ' · +' + Math.round((HP.RARITY[s.rar + 1].m / HP.RARITY[s.rar].m - 1) * 100 / TUNE) + '% damage · ' + tuneCost(s) + ' gold'}</button><button data-sf="sell"${eq || P.stash.length < 2 ? ' disabled' : ''}>Sell · ${SELL[s.rar]} gold</button>`; }
+      if (s) { const eq = P.equip.indexOf(sel) >= 0, cost = tuneCost(s); bar = `<button data-sf="eq:0">Equip slot 1</button><button data-sf="eq:1">Equip slot 2</button><button data-sf="up"${!open('tune') || HP.tuneInfo(s).capped || P.gold < tuneCost(s) ? ' disabled' : ''}>${!open('tune') ? 'Workbench not open yet' : s.rar >= 4 ? 'Max tier' : HP.tuneInfo(s).capped ? 'Next tier not available yet' : (s.tune | 0) >= TUNE - 1 ? 'Rebuild to ' + HP.RARITY[s.rar + 1].n + ' · ' + tuneCost(s) + ' gold' : 'Tune ' + ((s.tune | 0) + 1) + '/' + TUNE + ' · +' + Math.round((HP.RARITY[s.rar + 1].m / HP.RARITY[s.rar].m - 1) * 100 / TUNE) + '% damage · ' + tuneCost(s) + ' gold'}</button><button data-sf="sell"${eq || P.stash.length < 2 ? ' disabled' : ''}>Sell · ${prices.resale(s)} gold</button>`; }
       let mods = ''; if (s) { const w0 = HP.makeWeapon(s.id, s.rar, s.affix || null), cur = s.mods || {}; mods = '<div class="sf-bar" style="flex-wrap:wrap">' + Object.keys(HP.WMODS).filter(sl => open('m:' + sl)).map(sl => `<span style="color:#7c8794">${sl.toUpperCase()}</span>` + Object.keys(HP.WMODS[sl]).map(id => { const d = HP.WMODS[sl][id], own = P.owned[id], fits = !d.ok || d.ok(w0); return `<button data-sf="mod:${sl}:${id}" title="${d.desc}"${!fits || (!own && P.gold < d.cost) ? ' disabled' : ''}${cur[sl] === id ? ' class="primary"' : ''}>${d.name}${own ? '' : ' · ' + d.cost}</button>`; }).join('')).join('') + '</div>'; }
       h = `<div class="sf-bar">${bar}</div>${mods}${HP.sfArmExtra ? HP.sfArmExtra(s, sel) : ''}<div class="sf-arm">` + P.stash.map(wcard).join('') + `</div><p style="max-width:none;font-size:11px;color:#7c8794">${P.stash.length}/${STASH_MAX} weapons</p>`;
     }
@@ -169,8 +182,8 @@
     else if (k === 'gear') { const id = a.split(':')[2], d = HP.GEAR[v][id]; if (!open('g:' + id)) return; if (!P.owned[id]) { if (P.gold < d.cost) return; P.gold -= d.cost; P.owned[id] = 1; P.marks[id] = 1; HP.audio.play('loot_rare'); } if (v === 'kit') { const i = P.gear.kit.indexOf(id); if (i >= 0) P.gear.kit.splice(i, 1); else { P.gear.kit.push(id); while (P.gear.kit.length > HP.kitSlots()) P.gear.kit.shift(); } } else P.gear[v] = id; }
     else if (k === 'mod' && P.stash[sel] && open('m:' + v)) { const id = a.split(':')[2], d = HP.WMODS[v][id], st = P.stash[sel]; if (!P.owned[id]) { if (P.gold < d.cost) return; P.gold -= d.cost; P.owned[id] = 1; HP.audio.play('loot_rare'); } st.mods = st.mods || {}; st.mods[v] = st.mods[v] === id ? '' : id; }
     else if (k === 'eq' && P.stash[sel] && (+v === 0 || open('second'))) { const i = +v; if (P.equip[1 - i] === sel) P.equip[1 - i] = P.equip[i]; P.equip[i] = sel; if (P.equip[0] < 0) { P.equip[0] = P.equip[1]; P.equip[1] = -1; } }
-    else if (k === 'up' && P.stash[sel]) { const s = P.stash[sel], c = tuneCost(s); if (open('tune') && !HP.tuneInfo(s).capped && P.gold >= c) { P.gold -= c; s.tune = (s.tune | 0) + 1; if (s.tune >= TUNE) { s.tune = 0; s.rar++; if (!s.affix) s.affix = HP.pick(Object.keys(HP.AFFIX)); } HP.audio.play('loot_rare'); } }
-    else if (k === 'sell' && P.stash[sel] && P.equip.indexOf(sel) < 0 && P.stash.length > 1) { P.gold += SELL[P.stash[sel].rar]; P.stash.splice(sel, 1); P.equip = P.equip.map(i => i > sel ? i - 1 : i); sel = -1; HP.audio.play('coin'); }
+    else if (k === 'up' && P.stash[sel]) { const s = P.stash[sel], c = tuneCost(s); if (open('tune') && !HP.tuneInfo(s).capped && P.gold >= c) { P.gold -= c; s.tune = (s.tune | 0) + 1; if (s.tune >= TUNE) { s.tune = 0; s.rar++; delete s.fieldGold; if (!s.affix) s.affix = HP.pick(Object.keys(HP.AFFIX)); } HP.audio.play('loot_rare'); } }
+    else if (k === 'sell' && P.stash[sel] && P.equip.indexOf(sel) < 0 && P.stash.length > 1) { P.gold += prices.resale(P.stash[sel]); P.stash.splice(sel, 1); P.equip = P.equip.map(i => i > sel ? i - 1 : i); sel = -1; HP.audio.play('coin'); }
     if (k === 'op') { if (HP.unlocked().indexOf(v) < 0) return; P.mission = v; HP.saveProfile(); HP.go('brief'); return; }
     if (k === 'mis') { const ks = HP.unlocked(); P.mission = ks[(ks.indexOf(HP.mission().id) + 1) % ks.length]; HP.saveProfile(); HP.go('brief'); return; }
     HP.calcMods(); HP.saveProfile(); render();

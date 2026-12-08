@@ -21,11 +21,11 @@
     pistol: row({ fam: 'Suppressed pistol', kick: 2.4, shake: .7, spring: 95, bloom: .3, rec: 1.15 }),
     stiletto: row({ fam: 'Pocket pistol', kick: 1.5, shake: .4, spring: 60, bloom: .15, rec: 1.5, pitch: 1.28, vol: .8, ejV: 1.3 }),
     revolver: row({ fam: 'Revolver', kick: 9, shake: 3.6, spring: 190, bloom: .85, rec: .7, pat: 'jump', amp: .012, pitch: .82, layers: [['shot', .7, .5]], fbig: 1.5, eject: 'keep', linger: 2, trail: 1, rel: 'cylinder' }),
-    smg: row({ fam: 'SMG', kick: 2.6, kickUp: .07, shake: 1.1, spring: 55, bloom: .12, climb: .09, rec: 1.2, pat: 'weave', amp: .006, ejV: 1.6 }),
+    smg: row({ fam: 'SMG', kick: 2.6, kickUp: .07, shake: 1.1, spring: 55, bloom: .29, climb: .15, rec: 1.05, pat: 'weave', amp: .006, ejV: 1.6 }),
     pdw: row({ fam: 'Suppressed PDW', kick: 1.6, kickUp: .05, shake: .5, spring: 45, bloom: .09, climb: .06, rec: 1.35, pat: 'weave', amp: .004, pitch: 1.18, vol: .85, ejV: 1.5 }),
     rifle: row({ fam: 'Carbine', kick: 4.2, kickUp: .08, shake: 2, spring: 100, bloom: .2, climb: .12, rec: 1, pat: 'pull', amp: .007, pitch: 1.06, fbig: 1.2, vent: 1 }),
     dmr: row({ fam: 'DMR', kick: 8, shake: 3, spring: 170, bloom: .6, rec: .8, pitch: .9, layers: [['shot', .62, .35]], fbig: 1.5, vent: 1, linger: 1, trail: 1 }),
-    veil: row({ fam: 'Suppressed scout rifle', kick: 5, shake: 1.4, spring: 150, bloom: .5, rec: .9, pitch: .8, eject: 'bolt', linger: 1, trail: 1, rel: 'bolt' }),
+    veil: row({ fam: 'Suppressed scout rifle', kick: 5, shake: 1.4, spring: 150, bloom: .5, rec: 1.55, pitch: .8, eject: 'bolt', linger: 1, trail: 1, rel: 'bolt' }),
     sniper: row({ fam: 'Bolt rifle', kick: 12, shake: 4.5, spring: 230, bloom: 1.1, rec: .55, pitch: .74, layers: [['shot_shotgun', .8, .4]], fbig: 2, eject: 'bolt', vent: 1, linger: 3, trail: 1, rel: 'bolt' }),
     lmg: row({ fam: 'LMG', kick: 3.4, kickUp: .1, shake: 2.2, spring: 80, bloom: .13, climb: .16, rec: .65, pat: 'weave', amp: .009, pitch: .9, layers: [['shot_smg', .72, .3]], fbig: 1.3, vent: 1, ejV: 1.4, rel: 'belt' }),
     shotgun: row({ fam: 'Pump shotgun', kick: 10, shake: 4.2, spring: 200, bloom: .65, rec: .75, pat: 'jump', amp: .014, layers: [['shot_rifle', .6, .3]], fbig: 1.6, eject: 'pump', linger: 2, rel: 'shells' }),
@@ -52,16 +52,35 @@
   const later = [];   // pump and bolt cycles: the casing leaves when the action is worked, not when the shot breaks
 
   // --- the shot: bloom, heat, lateral pattern, pitch and layers ---
+  function nextRecoil(owner, w) {
+    const H = hOf(w), heat = Math.min(owner.gfHeat || 0, 12);
+    const fresh = G.time - (owner.gfLast ?? -9) > 2.2 / w.rof + .15;
+    const n = fresh ? 0 : (owner.gfN || 0) + 1;
+    let side = 0, jitter = 0;
+    if (n && !owner.focusOn && !owner.execSeq && !owner.shotLight) {
+      if (H.pat === 'weave') side = Math.sin(n * 2.1);
+      if (H.pat === 'pull') side = (owner.gfDir || 1) * (n < 7 ? Math.min(1, n / 4) : Math.cos((n - 7) * .9));
+      if (H.pat === 'jump') jitter = 1;
+    }
+    const scale = H.amp * (H.pat === 'jump' ? 1 + heat : heat) * (w.bloomK || 1) *
+      clamp(owner.shotSpreadScale(w), .3, 1.4);
+    return { n, heat, side, jitter, scale };
+  }
+  function sightAngles(owner, w) {
+    const recoil = nextRecoil(owner, w);
+    const center = recoil.side * recoil.scale;
+    const half = G.shotSpread(owner, w) + recoil.jitter * recoil.scale + (owner.blindFire ? .32 : 0);
+    return { left: center - half, right: center + half };
+  }
   let shotCtx = null;
   { const f0 = G.fire; G.fire = (owner, w, x, y, ang, dmgMul) => {
       const H = hOf(w), me = owner === G.player; let b0 = 0, heat = 0;
       if (me) {
-        b0 = owner.bloom || 0; heat = Math.min(owner.gfHeat || 0, 12);
-        const fresh = G.time - (owner.gfLast == null ? -9 : owner.gfLast) > 2.2 / w.rof + .15, n = owner.gfN = fresh ? 0 : (owner.gfN || 0) + 1;
-        if (fresh) owner.gfDir = Math.random() < .5 ? -1 : 1;
-        let side = 0; const calm = owner.focusOn || owner.execSeq || owner.shotLight;
-        if (!calm) { if (H.pat === 'weave') side = Math.sin(n * 2.1); else if (H.pat === 'pull') side = n < 7 ? owner.gfDir * Math.min(1, n / 4) : owner.gfDir * Math.cos((n - 7) * .9); else if (H.pat === 'jump') side = n ? (Math.random() - .5) * 2 : 0; }
-        owner.gfSide = side; ang += side * H.amp * (H.pat === 'jump' ? 1 + heat : heat) * (w.bloomK || 1) * clamp(owner.spreadMul || 1, .3, 1.4);
+        const recoil = nextRecoil(owner, w);
+        b0 = owner.bloom || 0; heat = recoil.heat; owner.gfN = recoil.n;
+        if (!recoil.n) owner.gfDir = Math.random() < .5 ? -1 : 1;
+        owner.gfSide = recoil.jitter ? rand(-1, 1) : recoil.side;
+        ang += owner.gfSide * recoil.scale;
       }
       shotCtx = { w, H, me };
       f0(owner, w, x, y, ang, dmgMul); shotCtx = null;
@@ -106,7 +125,7 @@
   { const u0 = PP.update; PP.update = function (dt, rdt) {
       const w = this.w, H = hOf(w), b0 = this.bloom || 0, a0 = w ? w.ammo : 0;
       // a shell in the hand can be dropped: FIRE breaks off a shell-by-shell reload as long as the tube holds a round
-      if (w && this.reloadT > 0 && byShell(w) && I.held.fire && w.ammo > 0 && !this.focusOn && !this.dead) { this.reloadT = 0; this.fireCd = Math.max(this.fireCd, .16); this.gfRel = null; AU.play('reload', this.x, this.y, .32, 1.75); }
+      if (w && this.reloadT > 0 && byShell(w) && w.ammo > 0 && (I.touchAimMode ? this.touchShotRequested(G.levels[this.level]) : I.held.fire) && !this.focusOn && !this.dead) { this.reloadT = 0; this.fireCd = Math.max(this.fireCd, .16); this.gfRel = null; AU.play('reload', this.x, this.y, .32, 1.75); }
       u0.call(this, dt, rdt);
       const b1 = this.bloom || 0; if (b1 < b0) this.bloom = Math.max(0, b0 - (b0 - b1) * H.rec);
       if (this.gfHeat > 0 && w) { const idle = G.time - (this.gfLast || 0) > 1.6 / w.rof; this.gfHeat = Math.max(0, this.gfHeat - (idle ? Math.max(6, w.rof * .9) : w.rof * .35) * dt); }
@@ -130,8 +149,35 @@
   const RELTAG = { mag: 'MAG', drum: 'DRUM', shells: 'SHELLS', cylinder: 'CYLINDER', belt: 'BELT', bolt: 'BOLT', string: 'BOLT' };
   const bar = (v, col) => `<span class="gf-b"><span style="width:${Math.round(v * 100)}%;background:${col}"></span></span>`;
   HP.handlingLine = w => { try { const s = scores(w), H = hOf(w); return `<span class="gf-hl" title="${H.fam}"><span>CONTROL${bar(s.control, '#8fd0ff')}</span><span>RELOAD${bar(s.reload, '#7fd0a0')}<span class="gf-t">${RELTAG[H.rel] || 'MAG'}</span></span><span>NOISE${bar(s.noise, '#ff9a6a')}</span></span>`; } catch (e) { return ''; } };
-  { const st = document.createElement('style'); st.textContent = '.gf-hl{display:block;margin-top:3px;font-size:9px;line-height:1.5;letter-spacing:.08em;color:#7c8794;text-transform:uppercase}.gf-hl>span{display:inline-block;white-space:nowrap;margin-right:8px}.gf-b{display:inline-block;width:26px;height:5px;margin:0 0 0 4px;background:rgba(255,255,255,.12);vertical-align:middle;overflow:hidden}.gf-b>span{display:block;height:100%}.gf-t{color:#b9c2cd;margin-left:4px}'; document.head.appendChild(st); }
-  HP.gunfeel = { TABLE, of: hOf, scores, reloadTime, byShell };
+  {
+    const style = document.createElement('style');
+    style.textContent = `
+      #sf-body .sf-card .gf-hl {
+        display: grid; gap: 2px; margin-top: 5px; color: #b5c2cc;
+        font: 10px/1.35 ui-monospace, Consolas, monospace; letter-spacing: 0; text-transform: uppercase;
+      }
+      .sf-card .gf-hl > span {
+        display: grid; grid-template-columns: 7ch minmax(16px, 1fr) 8ch;
+        align-items: center; column-gap: 4px;
+      }
+      .gf-hl .gf-b { height: 5px; background: rgba(255,255,255,.17); }
+      .gf-hl .gf-b > span { display: block; height: 100%; }
+      .gf-hl .gf-t { color: #d0d9df; }
+      @media (orientation: portrait) and (max-width: 480px) {
+        #scr-safe #sf-body[data-tab=armory] {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: minmax(100px, 34%) minmax(0, 1fr);
+        }
+        #sf-body[data-tab=armory] .pz-list .sf-arm {
+          grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+        }
+        #sf-body .pz-chips { grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); }
+        #sf-body .pz-slot button { flex: 1 1 78px; overflow-wrap: normal; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+  HP.gunfeel = { TABLE, of: hOf, scores, reloadTime, byShell, sightAngles };
 
   // ---------------- 2. economy ----------------
   // One yardstick: the contract's base fee. Pockets, drops and prices are all set against it.
@@ -144,14 +190,68 @@
     rarCap: t => t <= 1 ? 1 : t <= 3 ? 2 : t <= 6 ? 3 : 4,                    // the best tier a rank-and-file guard's gun may drop at
   };
   HP.contractFee = (S, g0) => { const m = G.mission; if (!m || m.training) return g0; return E.fee(S, tier()); };
-  HP.dropRarCap = e => G.raid || (P.diff || 0) >= 2 ? 4 : E.rarCap(tier());
-  { const dl0 = G.dropLoot; G.dropLoot = e => {
-      dl0(e); const lt = e.loot; if (!lt || !lt.items || !lt.items.length || !HP.ITEMS) return;
-      const d = e.def || {}, cap = E.pocketCap(tier(), e.vip || d.boss || d.xp >= 400 ? 2 : d.xp >= 45 || d.officer ? 1 : 0), mid = G.mission ? G.mission.id : '';
-      for (const it of lt.items) { const q = HP.ITEMS[it.id]; if (!q || it.wd || q.val <= cap) continue;
-        const pool = Object.keys(HP.ITEMS).filter(id => { const c = HP.ITEMS[id]; return c.cat === q.cat && c.val <= cap && (!c.only || c.only.indexOf(mid) >= 0) && !lt.items.some(o => o.id === id); });
-        it.id = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'cashroll'; }
-    }; }
+  const signatureTarget = e => e.vip || e.def.boss || e.def.xp >= 400;
+  HP.dropRarCap = e => {
+    if (G.raid || signatureTarget(e)) return 4;
+    return Math.min(4, E.rarCap(tier()) + (tier() > 0 && P.diff >= 2 ? 1 : 0));
+  };
+  // Apply the purse after difficulty, bounty and pickpocket have all run. Only
+  // new drops from this guard participate; placed weapons and saved gear do not.
+  const originalDrop = G.dropLoot;
+  G.dropLoot = e => {
+    const start = G.pickups.length, pendingStart = HP.bag.pend.length;
+    originalDrop(e);
+    if (!HP.CAMPAIGN.includes(G.mission?.id)) return;
+    const t = tier(), special = signatureTarget(e), mid = G.mission?.id;
+    const rank = special ? 2 : e.def.xp >= 45 || e.def.officer ? 1 : 0;
+    const itemCap = E.pocketCap(t, rank);
+    // A dense building shouldn't pay more for clearing its halls than for
+    // completing its objective. Siege waves share the same contract purse.
+    const m = G.mission;
+    const waveCount = m?.raid?.waves?.reduce((sum, wave) => sum + wave.length, 0) || 0;
+    const roster = Math.max(1, (G.dir?.n0 || m?.enemies?.length || 1) + waveCount);
+    const cleanFee = E.fee({ spotted: 0, alarms: 0 }, t);
+    const share = Math.floor(cleanFee * .8 / roster);
+    let remaining = Math.max(1, Math.min(t === 0 ? 100 : Infinity, share));
+    for (let i = pendingStart; i < HP.bag.pend.length; i++) {
+      const payment = HP.bag.pend[i];
+      payment.coins = Math.min(payment.coins, remaining);
+      remaining -= payment.coins;
+    }
+    const weapons = G.pickups.slice(start).filter(pk => pk.kind === 'weapon');
+    // The Fence appraises recovered equipment; its upgrades and combat stats
+    // still come from the original roll. Reserve a share for searchable items.
+    const weaponShare = Math.floor(remaining * .7 / Math.max(1, weapons.length));
+    for (const pk of weapons) {
+      const price = HP.weaponPrices.sellGold[pk.data.rar];
+      if (price > weaponShare) pk.data.fieldGold = weaponShare;
+      remaining -= Math.min(price, weaponShare);
+    }
+    const items = e.loot?.items;
+    if (!items) return;
+    const kept = [];
+    for (const it of items) {
+      const def = HP.ITEMS[it.id], count = it.n || 1;
+      if (!def || it.wd) { kept.push(it); continue; }
+      const cap = Math.min(itemCap, Math.floor(remaining / count));
+      if (def.val > cap) {
+        const pool = Object.keys(HP.ITEMS).filter(id => {
+          const candidate = HP.ITEMS[id];
+          return candidate.cat === def.cat && candidate.val <= cap &&
+            (!candidate.only || candidate.only.includes(mid)) && !kept.some(other => other.id === id);
+        });
+        if (!pool.length) continue;
+        it.id = HP.pick(pool);
+      }
+      remaining -= HP.ITEMS[it.id].val * count;
+      kept.push(it);
+    }
+    e.loot.items = kept;
+    if (!kept.length && (G.player.keycard || !HP.carriesKeycard(e))) {
+      e.loot = null;
+      e.looted = true;
+    }
+  };
   // prices: gear, weapon mods and wardrobe times four (upgrade, sell and shop tables are edited where they live)
   const scale = (tbl, k) => { for (const id in (tbl || {})) { const d = tbl[id]; if (d && d.cost > 0 && !d.cost0) { d.cost0 = d.cost; d.cost = Math.round(d.cost * k / 100) * 100; } } };
   for (const s in (HP.GEAR || {})) scale(HP.GEAR[s], 4); for (const s in (HP.WMODS || {})) scale(HP.WMODS[s], 4); scale(HP.SUITS, 4); scale(HP.SKINS, 4);

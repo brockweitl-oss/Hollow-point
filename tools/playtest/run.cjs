@@ -4,10 +4,26 @@ const path = require('node:path');
 const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
-const fixtures = { pace: require('./pace.cjs'), wheel: require('./wheel.cjs'), nodogs: require('./nodogs.cjs'), stairs: require('./stairs.cjs'), cartography: require('./cartography.cjs'), visuals: require('./visuals.cjs'), effects: require('./effects.cjs'), stride: require('./stride.cjs'), traverse: require('./traverse.cjs'), patrol: require('./patrol.cjs'), device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs'), secroom: require('./secroom.cjs'), gala_intel: require('./gala_intel.cjs'), gala_cover: require('./gala_cover.cjs'), gala_loud: require('./gala_loud.cjs'), gala_staff: require('./gala_staff.cjs'), gala_story: require('./gala_story.cjs'), jobs: require('./jobs.cjs'), feel: require('./feel.cjs') };
+const fixtures = {
+  'grid-aisle': require('./grid-aisle.cjs'),
+  dispersion: require('./dispersion.cjs'),
+  'touch-aim': require('./touch-aim.cjs'),
+  'cover-transfer': require('./cover-transfer.cjs'),
+  'portrait-editor': require('./portrait-editor.cjs'),
+  'portrait-controls': require('./portrait-controls.cjs'),
+  desktop: require('./desktop.cjs'),
+  menus: require('./menus.cjs'),
+  'campaign-board': require('./campaign-board.cjs'),
+  'story-reader': require('./story-reader.cjs'),
+  debrief: require('./debrief.cjs'),
+  facility: require('./facility.cjs'),
+  cameras: require('./cameras.cjs'), 'carry-drop': require('./carry-drop.cjs'), layout: require('./layout.cjs'), 'weapon-cards': require('./weapon-cards.cjs'), weapons: require('./weapons.cjs'), economy: require('./economy.cjs'), stairs: require('./stairs.cjs'), cartography: require('./cartography.cjs'), visuals: require('./visuals.cjs'), effects: require('./effects.cjs'), stride: require('./stride.cjs'), traverse: require('./traverse.cjs'), patrol: require('./patrol.cjs'), device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs'), secroom: require('./secroom.cjs'), gala_intel: require('./gala_intel.cjs'), gala_cover: require('./gala_cover.cjs'), gala_loud: require('./gala_loud.cjs'), gala_staff: require('./gala_staff.cjs'), gala_story: require('./gala_story.cjs'), jobs: require('./jobs.cjs'), feel: require('./feel.cjs'), pace: require('./pace.cjs'), wheel: require('./wheel.cjs'), nodogs: require('./nodogs.cjs') };
 const contracts = require('./contracts.cjs');
 const { serveGame } = require('./server.cjs');
 const args = process.argv.slice(2);
+const repetitions = Number(process.env.HP_TEST_REPEAT || 1);
+if (!Number.isSafeInteger(repetitions) || repetitions < 1)
+  throw Error('HP_TEST_REPEAT must be a positive integer');
 function browserExecutable() {
   const programs = [
     process.env.ProgramFiles,
@@ -30,7 +46,7 @@ async function run(browser, id, base) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.message + (process.env.HP_STACK ? ' @ ' + String(e.stack).slice(0, 900) : '')));
   page.on('response', (r) => {
     if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(r.status() + ' ' + r.url());
   });
@@ -122,9 +138,11 @@ async function run(browser, id, base) {
         throw Error(
           'Unknown scenario ' + id + '. Choose training, contracts, all, a lesson ID, or contract/approach.',
         );
-    for (const id of cases) {
-      console.log('RUN ' + id);
-      if (await run(browser, id, base)) passed++;
+    for (let attempt = 1; attempt <= repetitions; attempt++) {
+      for (const id of cases) {
+        console.log('RUN ' + id + (repetitions > 1 ? ' (' + attempt + '/' + repetitions + ')' : ''));
+        if (await run(browser, id, base)) passed++;
+      }
     }
   } finally {
     try {
@@ -133,8 +151,8 @@ async function run(browser, id, base) {
       local?.close();
     }
   }
-  console.log(passed + '/' + cases.length + ' scenarios passed');
-  if (passed !== cases.length) process.exitCode = 1;
+  console.log(passed + '/' + (cases.length * repetitions) + ' scenarios passed');
+  if (passed !== cases.length * repetitions) process.exitCode = 1;
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

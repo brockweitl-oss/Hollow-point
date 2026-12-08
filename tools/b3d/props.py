@@ -228,7 +228,42 @@ def winerack(m):     # 2 x 1: island with a bottle rack let into the top
     bottle(m, .46, -.22, .89, 'gdark'); cyl(.07, .1, m['gclear'], (.74, -.22, .89), seg=18, r2=.03); cyl(.02, .1, m['gclear'], (.74, -.22, .99), seg=10); cyl(.05, .004, m['wine'], (.74, -.22, .93), seg=14)   # bottle + decanter
     glass(m, .58, -.1, .89); glass(m, .86, -.02, .89)
 
-PROPS = dict(clubbar=(1, 3, clubbar), djbooth=(3, 1, djbooth), booth=(2, 1, booth), speaker=(1, 1, speaker), bartable=(2, 1, bartable),
+def ceramic_bowl(rx, ry, y, material):
+    # Wheel-thrown profile, including the glazed rim and sloping inside wall.
+    mesh = bmesh.new()
+    rings = []
+    for radius, z in [(.38, .12), (.75, .22), (1, .43), (.99, .46),
+                      (.88, .48), (.80, .44), (.55, .29), (.18, .24)]:
+        rings.append([mesh.verts.new((rx * radius * cos(i * pi / 24),
+                                      y + ry * radius * sin(i * pi / 24), z)) for i in range(48)])
+    for lower, upper in zip(rings, rings[1:]):
+        for i in range(48):
+            j = (i + 1) % 48
+            mesh.faces.new((lower[i], lower[j], upper[j], upper[i]))
+    mesh.faces.new(rings[-1])
+    C.finish('Glazed bowl', mesh, material)
+
+def toilet(m):
+    glaze = mat('Porcelain', (.62, .69, .68), .22, coat=.6)
+    box(.34, .45, .15, glaze, (0, -.05, 0), bev=.06)
+    ceramic_bowl(.30, .35, -.09, glaze)
+    water = mat('Bowl water', (.075, .14, .15), .15, coat=.8)
+    ball(.11, .14, .015, water, (0, -.09, .26))
+    box(.64, .21, .53, glaze, (0, .31, 0), bev=.035)
+    box(.66, .23, .035, glaze, (0, .31, .53), bev=.015)
+    cyl(.04, .012, m['chrome'], (.17, .31, .575))
+
+def washbasin(m):
+    glaze = mat('Enamel', (.57, .66, .65), .23, coat=.6)
+    ceramic_bowl(.36, .28, -.035, glaze)
+    box(.70, .14, .12, glaze, (0, .245, .32), bev=.025)
+    cyl(.036, .09, m['chrome'], (0, .24, .48))
+    box(.045, .15, .035, m['chrome'], (0, .185, .515), bev=.015)
+    for x in [-.20, .20]:
+        cyl(.035, .045, m['steel'], (x, .24, .48))
+    cyl(.035, .01, m['steel'], (0, -.035, .246))
+
+PROPS = dict(toilet=(1, 1, toilet), washbasin=(1, 1, washbasin), clubbar=(1, 3, clubbar), djbooth=(3, 1, djbooth), booth=(2, 1, booth), speaker=(1, 1, speaker), bartable=(2, 1, bartable),
              dtable=(2, 1, dtable), gpiano=(2, 1, gpiano), fourposter=(2, 1, fourposter), vsofa=(2, 1, vsofa), fountain=(2, 2, fountain), statue=(2, 1, statue), winerack=(2, 1, winerack))
 
 def main():

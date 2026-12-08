@@ -202,7 +202,7 @@
       const b = this.fixBox, P = G.power, over = !b || (b.gen ? P.on || P.backup || b.dead : b.panel ? !G.alarm.on || b.dead : P.on); if (over) { this.fixBox = null; this.setState('return'); return; }
       if (this.goTo({ x: b.sx, y: b.sy }, this.def.run * .62, dt, L) || HP.dist(this.x, this.y, b.sx, b.sy) < 30) { this.vx *= .6; this.vy *= .6; this.look(Math.atan2(b.y - this.y, b.x - this.x), 6, dt);
         if (Math.random() < dt * 5) F.p({ x: b.x, y: b.y, vx: HP.rand(-60, 60), vy: HP.rand(-60, 60), life: .25, size: 1.4, color: '160,210,255', layer: 2, kind: 'spark', level: this.level, drag: 4 });
-        if (b.gen) { this.fixProg += dt / 3.5 * HP.M.repair; if (this.fixProg >= 1) { P.backup = true; P.genFixer = null; HP.ui.banner('BACKUP GENERATOR', 'A guard started it by hand. Cameras, tripwires and the alarm are live again', '#ffd060', 2.8); HP.audio.play('power_down', b.x, b.y, .6, 1.6); this.fixBox = null; this.setState('return'); } }
+        if (b.gen) { this.fixProg += dt / 3.5 * HP.M.repair; if (this.fixProg >= 1) { P.backup = true; P.genFixer = null; HP.ui.banner('BACKUP GENERATOR', 'Security power restored. Main lights stay off.', '#ffd060', 2.8); HP.audio.play('power_down', b.x, b.y, .6, 1.6); this.fixBox = null; this.setState('return'); } }
         else if (b.panel) { this.fixProg += dt / 2.4; if (this.fixProg >= 1) { G.alarm.on = false; G.alarm.resetter = null; G.sec.calm = 0; HP.ui.banner('ALARM RESET', 'A guard switched it off at the panel. They will not relax again.', '#ffd060', 2.6); G.cautionT = 70; this.fixBox = null; this.setState('return'); } }
         else { P.prog += dt / 4.5 * HP.M.repair; if (P.prog >= 1) { G.restorePower(); this.fixBox = null; this.setState('return'); } } }
     }

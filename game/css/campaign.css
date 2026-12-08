@@ -1,0 +1,30 @@
+.campaign-progress { margin-bottom: 10px; }
+.campaign-progress > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#sf-body .campaign-progress h2 { margin: 0; font: 700 20px/1.2 var(--pz-cond, sans-serif); letter-spacing: .045em; }
+.campaign-progress span { font-size: 12px; color: #bdc9cf; }
+.campaign-progress progress { appearance: none; display: block; width: 100%; height: 3px; margin: 6px 0 0; border: 0; background: #2a363f; color: #93d4ad; }
+.campaign-progress progress::-webkit-progress-bar { background: #2a363f; }
+.campaign-progress progress::-webkit-progress-value { background: #93d4ad; }
+.campaign-progress progress::-moz-progress-bar { background: #93d4ad; }
+.campaign-section { margin: 17px 0 0; }
+#sf-body .campaign-section h3 { margin: 0 0 7px; font: 700 13px/1.4 var(--pz-cond, sans-serif); letter-spacing: .09em; color: #e7c998; }
+#sf-body[data-tab=ops] button.campaign-card {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px;
+  width: 100%; min-width: 0; text-align: left; text-transform: none; font: inherit; font-size: 12px;
+  letter-spacing: normal; white-space: normal; clip-path: none; margin: 0; border-radius: 0;
+}
+#sf-body .campaign-card:focus-visible { outline: 2px solid #dfeafb; outline-offset: -3px; }
+.campaign-state { font: 700 10px/1.4 var(--pz-cond, sans-serif); letter-spacing: .12em; text-transform: uppercase; color: #b0c9de; }
+#sf-body .campaign-card:disabled { cursor: default; transform: none; }
+.campaign-copy { display: block; color: #c3cbd2; }
+.campaign-record { display: block; margin-top: auto; padding-top: 6px; font-size: 11px; color: #b6c6cc; }
+#sf-body[data-tab=ops] button.sf-card.campaign-lead[data-art] { border-color: #769887; border-left: 3px solid #93d4ad; }
+#sf-body .campaign-lead .campaign-state { color: #a7dfbf; }
+#sf-body .campaign-lead b { font-size: 21px; }
+.campaign-task { display: block; margin-top: 5px; color: #e5eaf0; line-height: 1.4; }
+.campaign-task > span { margin-right: 6px; color: #ddc295; }
+@media (min-width: 640px) {
+  #sf-body[data-tab=ops] button.sf-card.campaign-lead[data-art] { padding: 12px 14px 12px calc(27% + 14px); min-height: 125px; }
+  #sf-body[data-tab=ops] button.sf-card.campaign-lead[data-art]::before { inset: 0 auto 0 0; height: auto; width: 27%; }
+  #sf-body .campaign-lead .pz-floor-strip { inset: auto auto 0 0; width: 27%; box-sizing: border-box; }
+}

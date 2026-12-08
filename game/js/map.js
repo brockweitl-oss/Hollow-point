@@ -32,6 +32,7 @@
     '~': { name: 'water', solid: 1, water: 1, outside: 1 },
     'E': { name: 'gate', floor: 'asphalt', outside: 1, exfil: 1 },
   };
+  const COVER_NORMALS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   class Level {
     constructor(rows, idx) {
       this.idx = idx; this.h = rows.length; this.w = Math.max(...rows.map(r => r.length));
@@ -72,10 +73,10 @@
       const dx = Math.cos(ang), dy = Math.sin(ang);
       let tx = Math.floor(x0 / T), ty = Math.floor(y0 / T);
       const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
-      const tdx = Math.abs(T / (dx || 1e-9)), tdy = Math.abs(T / (dy || 1e-9));
-      let mx = dx > 0 ? ((tx + 1) * T - x0) / dx : (x0 - tx * T) / -(dx || -1e-9);
-      let my = dy > 0 ? ((ty + 1) * T - y0) / dy : (y0 - ty * T) / -(dy || -1e-9);
-      if (!isFinite(mx)) mx = 1e9; if (!isFinite(my)) my = 1e9;
+      const tdx = Math.abs(T / dx), tdy = Math.abs(T / dy);
+      // A ray parallel to a grid line never crosses that axis.
+      let mx = dx === 0 ? Infinity : ((tx + (dx > 0 ? 1 : 0)) * T - x0) / dx;
+      let my = dy === 0 ? Infinity : ((ty + (dy > 0 ? 1 : 0)) * T - y0) / dy;
       let d = 0;
       for (let i = 0; i < 400; i++) {
         if (mx < my) { d = mx; mx += tdx; tx += sx; } else { d = my; my += tdy; ty += sy; }
@@ -176,6 +177,34 @@
       }
       if (out.length) { out[out.length - 1] = { x: x1, y: y1 }; if (!this.walkable(Math.floor(x1 / T), Math.floor(y1 / T))) out[out.length - 1] = pts[pts.length - 1]; }
       return out;
+    }
+    // Enumerate exposed tile faces; both sides of a corner must be considered independently.
+    coverFaces(x, y, range, radius) {
+      const faces = [], minX = Math.max(0, Math.floor((x - range - radius) / T));
+      const maxX = Math.min(this.w - 1, Math.floor((x + range + radius) / T));
+      const minY = Math.max(0, Math.floor((y - range - radius) / T));
+      const maxY = Math.min(this.h - 1, Math.floor((y + range + radius) / T));
+      for (let ty = minY; ty <= maxY; ty++) for (let tx = minX; tx <= maxX; tx++) {
+        const tile = this.P(tx, ty);
+        if (!(tile.wall || tile.low) || tile.void || tile.anchor) continue;
+        for (const [nx, ny] of COVER_NORMALS) {
+          if (!this.walkable(tx + nx, ty + ny)) continue;
+          const wx = nx ? (tx + (nx > 0 ? 1 : 0)) * T : HP.clamp(x, tx * T + 4, (tx + 1) * T - 4);
+          const wy = ny ? (ty + (ny > 0 ? 1 : 0)) * T : HP.clamp(y, ty * T + 4, (ty + 1) * T - 4);
+          const go = { x: wx + nx * (radius + 1), y: wy + ny * (radius + 1) };
+          if (Math.hypot(go.x - x, go.y - y) <= range) faces.push({ tx, ty, nx, ny, wx, wy, low: !!tile.low, go });
+        }
+      }
+      return faces;
+    }
+    sameCoverRun(a, b) {
+      if (a.nx !== b.nx || a.ny !== b.ny || (a.nx ? a.tx !== b.tx : a.ty !== b.ty)) return false;
+      const dx = Math.sign(b.tx - a.tx), dy = Math.sign(b.ty - a.ty);
+      for (let x = a.tx, y = a.ty; x !== b.tx || y !== b.ty; x += dx, y += dy) {
+        const tile = this.P(x, y);
+        if (!(tile.wall || tile.low) || tile.anchor || !this.walkable(x + a.nx, y + a.ny)) return false;
+      }
+      return true;
     }
     // nearest wall-adjacent cover spot data for a position: returns {nx,ny,low,wx,wy}
     coverNear(x, y, maxD) {

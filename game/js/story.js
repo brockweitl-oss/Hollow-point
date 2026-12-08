@@ -5,7 +5,7 @@
   const G = HP.game, F = HP.fx, U = HP.ui, AU = HP.audio, PP = HP.Player.prototype, T = 48;
   const $ = id => document.getElementById(id);
   const el = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
-  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const ST = () => { const p = HP.profile; if (!p.story) p.story = { seen: {}, pro: 0 }; if (!p.story.seen) p.story.seen = {}; return p.story; };
   // Automated browsers (the regression scenarios) get no first-time cutscenes or prologue unless they ask: set HP.story.skipAll = false.
   const S = HP.story = { skipAll: (!!navigator.webdriver && !/[?&]story\b/.test(location.search)) || /[?&]nostory\b/.test(location.search), gap: 1.6 };
@@ -78,7 +78,7 @@
         j('t_pad', 'cold', 'Roof insertion. The drive is in his office safe. Voss himself is optional.'),
         n('k_ledge', 'ink', 'The ledger holds every name the Table ever paid. One of them signed for me.')], 0),
       post: sc('GLASS CEILING · AFTER', [
-        n('t_guard', 'ink', 'Forty floors of men, and not one of them will be sure what he saw.'),
+        n('t_guard', 'ink', 'Forty floors below Voss’s office, a red light blinks on the drive in my hand.'),
         j('e_hood', 'amber', 'Drive\'s open. Your order was routed through Pier 9. Kessler\'s shop.'),
         n('d_ship', 'cold', 'The Table\'s guns come in by water. So will I.')], 2),
       radio: { start: 'Roof\'s clear for now. Find your way down.', 'obj:drive': 'Drive\'s yours. Helipad. They know it\'s the only way out.' },
@@ -183,6 +183,16 @@
         j('e_hood', 'amber', 'It isn\'t finished. What\'s left of them knows where the safehouse is.')], 2),
       radio: { start: 'No backup on the water. Vane is aboard. So is the chairman.' },
     },
+    grid: {
+      pre: sc('COLD ROW', [
+        n('grid_gate', 'cold', 'At the ring road the streetlights stop. Through the fence, Halden Vault is bright as a hospital.'),
+        j('grid_bench', 'amber', 'The client wants a listening tap on rack C-14. The access token is upstairs in Network Operations.'),
+        n('grid_aisle', 'ink', 'I can hear the fans from here. Somewhere in all that noise is a conversation worth buying.')], 0),
+      post: sc('COLD ROW · OPEN LINE', [
+        n('grid_bench', 'cold', 'In the car, Juno sets a cheap radio on the dash. One green number moves. Then another.'),
+        j('grid_aisle', 'amber', 'That’s C-14. First packet came through before you cleared the building.'),
+        n('grid_gate', 'ink', 'She writes down the time and turns the dial to a station that plays music.')], 1),
+    },
     raid: {
       pre: sc('LOCKDOWN', [
         n('d_door', 'red', 'The safehouse was Pier 9 all along. The one place they had already burned.'),
@@ -234,13 +244,13 @@
   // ------------------------------------------------------------------ cutscene screen: a comic page that fills one panel per tap
   document.head.appendChild(el('style', null, `
   #cs{position:fixed;inset:0;z-index:12;display:none;background:#07080b;color:#e9edf2;touch-action:none;cursor:pointer;overflow:hidden}
-  #cs.on{display:block}
+  #cs.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:max(4px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box}
   #cs::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1.3px) 0 0/5px 5px;pointer-events:none}
-  #cs-bar{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(7px,env(safe-area-inset-top));font-size:10px;letter-spacing:.34em;font-weight:800;color:#ffcf70;pointer-events:none}
-  #cs-bar i{font-style:normal;color:#5d6876;margin-left:12px;letter-spacing:.2em}
-  #cs-btns{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top));display:flex;gap:6px;z-index:5}
-  #cs-btns button{padding:4px 12px;min-height:26px;font-size:9.5px;background:rgba(7,8,11,.85)}
-  #cs-page{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:calc(max(7px,env(safe-area-inset-top)) + 26px);bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(6,1fr);gap:8px}
+  #cs-bar{grid-area:1/1;align-self:center;color:#ffcf70;font-size:clamp(11px,1.7vw,15px);font-weight:750;letter-spacing:.08em;line-height:1.25}
+  #cs-bar i{display:inline-block;white-space:nowrap;font-style:normal;color:#b3bfca;margin-left:8px;font-size:11px;font-variant-numeric:tabular-nums}
+  #cs-btns{grid-area:1/2;align-self:center;display:flex;gap:4px;z-index:1}
+  #cs-btns button{padding:4px 9px;min-height:40px;font-size:11px;background:#11181e}
+  #cs-page{position:relative;grid-area:2/1/3/-1;min-height:0;min-width:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:7px}
   .cs-p{position:relative;overflow:hidden;background:#000;border:2px solid #e8e2d2;box-shadow:0 0 0 2px #000,5px 6px 0 rgba(0,0,0,.7);opacity:0;transform:translateY(10px) scale(.98);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1);min-width:0;min-height:0}
   .cs-p.on{opacity:1;transform:none}
   .cs-p.wait{border-color:rgba(232,226,210,.13);box-shadow:none;opacity:1;transform:none;background:transparent}.cs-p.wait>*{visibility:hidden}.cs-p.wait::after{display:none}
@@ -258,9 +268,14 @@
   .cs-say b{display:block;font-size:8.5px;letter-spacing:.3em;color:#ffcf70;margin-bottom:1px}
   .cs-say.vane{border-color:#ff5a50}.cs-say.vane b{color:#ff5a50}
   .cs-say::before{content:"";position:absolute;left:14px;top:-7px;border:6px solid transparent;border-bottom-color:#ffcf70;border-top:0}.cs-say.vane::before{border-bottom-color:#ff5a50}
-  #cs-hint{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(3px,env(safe-area-inset-bottom));font-size:8px;letter-spacing:.3em;color:#8d97a3;pointer-events:none;animation:cs-bl 1.6s ease-in-out infinite;z-index:4;text-shadow:0 0 4px #000}
-  @keyframes cs-bl{50%{opacity:.25}}
+  #cs .cs-cap{font:650 clamp(12px,1.5vw,15px)/1.32 system-ui,sans-serif;text-transform:none;letter-spacing:0;max-width:min(92%,36ch)}
+  #cs .cs-say{font-size:clamp(12px,1.55vw,15px);line-height:1.35;max-width:min(92%,38ch)}
+  #cs .cs-say b{font-size:10px;letter-spacing:.12em}
+  #cs-hint{grid-area:3/1/4/-1;justify-self:end;z-index:1;min-height:40px;min-width:116px;background:#d2b273;color:#11171c;border-color:#d2b273;padding:6px 16px}
+  #cs-spoken{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #cs button:focus-visible,.st-group summary:focus-visible,.st-link:focus-visible{outline:2px solid #fff;outline-offset:1px}
   @media(orientation:portrait){
+    #cs{touch-action:pan-y}
     #cs-page{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scroll-padding:2px}
     #cs-page .cs-p{flex:0 0 clamp(230px,42vh,420px);width:100%}
     #cs-page .cs-p.wait{visibility:hidden}
@@ -271,10 +286,19 @@
     .cs-a,.cs-p:nth-child(even) .cs-a,#cs-hint{animation:none}
     .cs-p{transition:none;transform:none}
   }
-  .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:7px}.st-h{font-size:10px;letter-spacing:.3em;font-weight:800;color:#ffcf70;margin:12px 0 5px}
-  .st-grid .sf-card{min-height:52px}.st-grid .sf-card i{font-style:normal;color:#58ff86;font-size:9.5px;letter-spacing:.16em}
+  #scr-story.on{display:flex;overflow:hidden}
+  #scr-story .ox-top{flex:none}
+  #st-body{overflow:auto;min-height:0;padding:2px 3px 12px;overscroll-behavior:contain}
+  .st-group{padding:0 12px;border:1px solid #38434b;background:#10161b;margin:0 0 8px}
+  .st-group summary{cursor:pointer;text-align:left;min-height:44px;padding:12px 0;color:#f2e8d2;font-weight:700;font-size:14px}
+  .st-count{float:right;font:500 12px/20px system-ui;color:#acbcc8}
+  .st-row{display:grid;grid-template-columns:minmax(90px,1fr) auto;align-items:center;gap:4px 10px;padding:5px 0;border-top:1px solid #30393e;text-align:left}
+  .st-name{color:#dde5e9;font-size:13px;letter-spacing:.035em}.st-actions{display:flex;gap:4px;align-items:center}
+  .st-actions .st-link{min-height:40px;min-width:56px;padding:4px 9px;font-size:11px;letter-spacing:.03em;color:#e2d4b2}
+  .st-pending{font:12px/1.4 system-ui;color:#a5b1ba}
+  @media(max-width:480px){.st-group{padding:0 7px}.st-row{grid-template-columns:1fr}.st-count{font-size:11px}.st-actions{flex-wrap:wrap}}
   `));
-  const csEl = el('div', { id: 'cs' }, '<div id="cs-bar"><span id="cs-title"></span><i id="cs-n"></i></div><div id="cs-btns"><button id="cs-alt" style="display:none"></button><button id="cs-skip">Skip</button></div><div id="cs-page"></div><div id="cs-hint">TAP</div>');
+  const csEl = el('div', { id: 'cs', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cs-title' }, '<div id="cs-bar"><span id="cs-title"></span><i id="cs-n"></i></div><div id="cs-btns"><button id="cs-alt" style="display:none"></button><button id="cs-skip">Skip</button></div><div id="cs-page"></div><span id="cs-spoken" role="status" aria-live="polite"></span><button type="button" id="cs-hint">Next panel</button>');
   document.body.insertBefore(csEl, $('rot'));
   // grid areas per panel count: [col from, col to, row from, row to], several pages to choose from
   const LAY = {
@@ -299,7 +323,7 @@
     $('cs-title').textContent = s.title || '';
     s.panels.slice(0, 6).forEach((P, i) => {
       const g = lay[i], tall = g[3] - g[2] >= 3, pe = el('div', { class: 'cs-p wait ' + (P.fx || 'ink') + (!P.say && (P.cb || (i % 2 && tall)) ? ' cb' : '') });
-      pe.style.gridArea = g[2] + ' / ' + g[0] + ' / ' + (g[3] + 1) + ' / ' + (g[1] + 1);
+      pe.setAttribute('aria-hidden', 'true'); pe.style.gridArea = g[2] + ' / ' + g[0] + ' / ' + (g[3] + 1) + ' / ' + (g[1] + 1);
       let h = '<div class="cs-a"></div><div class="cs-t"></div>'; if (P.lb) h += '<div class="cs-lb t"></div><div class="cs-lb b"></div>';
       if (P.cap) h += '<div class="cs-cap">' + esc(P.cap) + '</div>'; if (P.say) h += '<div class="cs-say' + (P.tone ? ' ' + P.tone : '') + '">' + (P.who ? '<b>' + esc(P.who) + '</b>' : '') + esc(P.say) + '</div>';
       pe.innerHTML = h; pg.appendChild(pe);
@@ -309,20 +333,27 @@
   }
   function reveal() {
     const s = CS.q[CS.si], pg = $('cs-page'); CS.pi++; const pe = pg.children[CS.pi], P = s.panels[CS.pi]; if (!pe) return;
-    pe.classList.remove('wait'); void pe.offsetWidth; pe.classList.add('on'); CS.tRev = performance.now();
+    pe.removeAttribute('aria-hidden'); pe.classList.remove('wait'); void pe.offsetWidth; pe.classList.add('on'); CS.tRev = performance.now();
     if (matchMedia('(orientation:portrait)').matches) pe.scrollIntoView({ block: 'nearest' });
     const total = CS.q.reduce((a, q) => a + Math.min(6, q.panels.length), 0), at = CS.q.slice(0, CS.si).reduce((a, q) => a + Math.min(6, q.panels.length), 0) + CS.pi + 1; $('cs-n').textContent = at + ' / ' + total;
+    $('cs-spoken').textContent = [P.cap, P.who, P.say].filter(Boolean).join(' ');
+    $('cs-hint').textContent = CS.pi < s.panels.length - 1 ? 'Next panel' : CS.si < CS.q.length - 1 ? 'Next scene' : 'Continue';
     try { AU.init(); if (P.vo) AU.play(VO[P.vo] ? voId(P.vo) : P.vo, null, null, 1); else AU.play('ui', null, null, .35, .7); } catch (e) { }
   }
   CS.advance = () => { if (!CS.open || performance.now() - CS.tRev < 260) return; const s = CS.q[CS.si]; if (CS.pi < Math.min(6, s.panels.length) - 1) reveal(); else if (CS.si < CS.q.length - 1) { CS.si++; build(); } else CS.finish(); };
   CS.all = () => { while (CS.pi < Math.min(6, CS.q[CS.si].panels.length) - 1) reveal(); };
-  CS.close = () => { CS.open = false; csEl.classList.remove('on'); $('cs-page').innerHTML = ''; };
+  CS.close = () => { CS.open = false; csEl.classList.remove('on'); $('cs-page').innerHTML = ''; if (CS.src?.isConnected) CS.src.focus({ preventScroll: true }); CS.src = null; };
   CS.finish = () => { if (!CS.open) return; const d = CS.done; CS.done = null; CS.close(); if (d) d(); };
   CS.play = (scenes, done, opt) => {
     scenes = (scenes || []).filter(q => q && q.panels && q.panels.length); if (!scenes.length) { if (done) done(); return; }
-    CS.q = scenes; CS.si = 0; CS.done = done || null; CS.open = true; csEl.classList.add('on');
+    CS.src = document.activeElement;
+    CS.q = scenes.flatMap(scene => {
+      const pages = [];
+      for (let i = 0; i < scene.panels.length; i += 6) pages.push({ ...scene, panels: scene.panels.slice(i, i + 6) });
+      return pages;
+    }); CS.si = 0; CS.done = done || null; CS.open = true; csEl.classList.add('on');
     const alt = $('cs-alt'); CS.alt = opt && opt.alt; alt.style.display = CS.alt ? '' : 'none'; if (CS.alt) alt.textContent = CS.alt.label;
-    build();
+    build(); $('cs-hint').focus({ preventScroll: true });
   };
   csEl.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -330,7 +361,21 @@
     if (b && b.id === 'cs-alt') { e.stopPropagation(); const f = CS.alt && CS.alt.fn; CS.done = null; CS.close(); if (f) f(); return; }
     CS.advance();
   });
-  addEventListener('keydown', e => { if (!CS.open) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); CS.finish(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); CS.advance(); } }, true);
+  addEventListener('keydown', e => {
+    if (!CS.open) return;
+    if (e.key === 'Tab') {
+      const buttons = [...csEl.querySelectorAll('button')].filter(b => b.offsetWidth);
+      const next = (buttons.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+      e.preventDefault(); e.stopPropagation(); buttons[next].focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation(); CS.finish();
+    } else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault(); e.stopPropagation();
+      if (e.repeat) return;
+      if (e.key !== 'ArrowRight' && csEl.contains(document.activeElement) && document.activeElement.matches('button')) document.activeElement.click();
+      else CS.advance();
+    }
+  }, true);
   addEventListener('resize', () => { if (CS.open) [...$('cs-page').children].forEach((pe, i) => crop(pe, CS.q[CS.si].panels[i])); });
 
   // ------------------------------------------------------------------ what has been seen, what is owed
@@ -343,14 +388,43 @@
   // ------------------------------------------------------------------ Story list: a title button and a safehouse tab
   const nameOf = id => (HP.missions[id] && HP.missions[id].name) || NAMES[id] || id.toUpperCase();
   function listHTML() {
-    const card = (key, title, sub, open) => `<div class="sf-card${open ? ' can' : ' lock'}" data-story="${open ? key : ''}"><b>${title}</b><em>${sub}</em>${open ? '<i>▸ PLAY</i>' : 'Not reached yet'}</div>`;
-    let h = '<div class="st-h">PROLOGUE</div><div class="st-grid">' + card('play:prologue', 'THE BURN', 'Playable · tutorial', !!HP.missions.prologue) + card('pre:prologue', 'THE BURN', 'Before', seen('pre:prologue')) + card('post:prologue', 'BURNED', 'After', seen('post:prologue')) + '</div>';
-    const acts = [['act1', 'ACT I', 0, 4], ['act2', 'ACT II', 4, 8], ['act3', 'ACT III', 8, 11]];
-    for (const [a, label, i0, i1] of acts) { h += `<div class="st-h">${label}</div><div class="st-grid">` + card('act:' + a, ACTS[a].title.split(' · ')[1], 'Opening', seen('act:' + a)); for (const id of ORDER.slice(i0, i1)) h += card('pre:' + id, nameOf(id), 'Before', seen('pre:' + id) && !!S.scene('pre', id)) + card('post:' + id, nameOf(id), id === 'raid' ? 'Epilogue' : 'After', seen('post:' + id) && !!S.scene('post', id)); h += '</div>'; }
+    const cleared = HP.profile.cleared || {};
+    const link = (key, label, name) => `<button type="button" class="st-link" data-story="${key}" aria-label="${esc(name + ' · ' + label)}">${label}</button>`;
+    const group = (label, ids, act) => {
+      let available = 0, total = 0;
+      const rows = [];
+      const row = (title, content) => `<div class="st-row"><span class="st-name">${esc(title)}</span><span class="st-actions">${content}</span></div>`;
+      if (act) {
+        const unlocked = seen('act:' + act) || ids.some(id => cleared[id] || seen('pre:' + id));
+        total++; if (unlocked) available++;
+        rows.push(row('Act opening', unlocked ? link('act:' + act, 'Read', label) : '<span class="st-pending">Start this act</span>'));
+      }
+      for (const id of ids) {
+        const mission = HP.missions[id];
+        if (!mission) continue;
+        const buttons = [];
+        const pro = id === 'prologue';
+        if (pro) buttons.push(link('play:prologue', ST().pro ? 'Replay tutorial' : 'Play tutorial', 'The Burn'));
+        for (const kind of ['pre', 'post']) {
+          if (!S.scene(kind, id)) continue;
+          total++;
+          if (!(seen(kind + ':' + id) || cleared[id] || (pro && ST().pro))) continue;
+          available++;
+          buttons.push(link(kind + ':' + id, kind === 'pre' ? 'Opening' : 'Aftermath', nameOf(id)));
+        }
+        rows.push(row(pro ? 'The Burn' : nameOf(id), buttons.join('') || '<span class="st-pending">Play contract to unlock</span>'));
+      }
+      const expanded = ids.includes(HP.profile.mission || 'tower') || (ids.includes('prologue') && !ST().pro);
+      return `<details class="st-group"${expanded ? ' open' : ''}><summary>${esc(label)}<span class="st-count">${available} / ${total} scenes</span></summary>${rows.join('')}</details>`;
+    };
+    const acts = [['act1', 0, 4], ['act2', 4, 8], ['act3', 8, 11]];
+    let h = group('Prologue', ['prologue']);
+    for (const [act, start, end] of acts) h += group(ACTS[act].title, ORDER.slice(start, end), act);
+    const sides = HP.CAMPAIGN.filter(id => !ORDER.includes(id) && (S.scene('pre', id) || S.scene('post', id)));
+    if (sides.length) h += group('Side contracts', sides);
     return h;
   }
-  { const d = el('div', { id: 'scr-story', class: 'screen scr-x' }, '<div class="ox-top"><div><div class="kicker">STORY</div><div class="small" style="margin:0">Scenes you have reached. Tap one to read it again.</div></div><button class="primary" data-go="storyback">Done</button></div><div id="st-body"></div>'); document.body.insertBefore(d, $('rot'));
-    const t = document.querySelectorAll('#scr-title .row')[2]; if (t) t.appendChild(el('button', { 'data-go': 'story' }, 'Story'));
+  { const d = el('div', { id: 'scr-story', class: 'screen scr-x' }, '<div class="ox-top"><div><h2>Story archive</h2></div><button class="primary" data-go="storyback">Done</button></div><div id="st-body"></div>'); document.body.insertBefore(d, $('rot'));
     const ps = document.querySelector('#scr-pause .row'); if (ps) ps.appendChild(el('button', { 'data-go': 'skiptut', id: 'ps-skiptut', style: 'display:none' }, 'Skip tutorial'));
     if (HP.addSfTab) HP.addSfTab('story', 'Story', { html: listHTML }); }
   let listFrom = 'title';
@@ -381,6 +455,15 @@
 
   // ------------------------------------------------------------------ the prologue: one lesson at a time
   const Tut = S.tut = { on: false, i: 0, S: null, tip: '', over: false, said: {}, replay: false, prev: null };
+  // A replay may be launched while another contract has a resumable checkpoint.
+  const save = HP.save;
+  HP.save = function (key, value) {
+    if (Tut.replay && key === 'resume') return;
+    if (Tut.replay && key === 'profile' && value?.mission === 'prologue') {
+      return save.call(this, key, { ...value, mission: Tut.prev || 'tower' });
+    }
+    return save.apply(this, arguments);
+  };
   const api = { tip: t => { Tut.tip = t; }, say: k => S.say({ who: 'JUNO', text: VO[k], vo: voId(k), keep: 1 }) };
   const tsay = (k) => { if (Tut.said[k]) return; Tut.said[k] = 1; S.say({ who: k === 'p10' || k === 'p11' ? 'JUNO' : 'DISPATCH', text: VO[k], vo: voId(k), keep: 1 }); };
   const cpOf = () => { const t = G.mission.tutorial; return Tut.over ? t.endCp : t.steps[Tut.i].cp; };
@@ -404,7 +487,13 @@
   };
   function tutTick(dt) {
     if (!Tut.on || G.done) return; const p = G.player;
-    if (Tut.tip) { U.tip = ('ontouchstart' in window) ? Tut.tip.replace(/\s*\([^)]*\)/g, '') : Tut.tip; U.tipT = 4; }
+    if (Tut.tip) {
+      const step = G.mission.tutorial.steps[Tut.i];
+      U.tip = HP.input.desktop
+        ? (step?.pcTip && Tut.tip === step.tip ? step.pcTip : Tut.tip)
+        : Tut.tip.replace(/\s*\([^)]*\)/g, '');
+      U.tipT = 4;
+    }
     // hard to fail: he takes less than half of what lands
     if (p.hp < Tut.hp) p.hp = Tut.hp - (Tut.hp - p.hp) * .4; Tut.hp = p.hp;
     if (Tut.over) return; const st = G.mission.tutorial.steps[Tut.i]; Tut.S.t += dt;
@@ -422,7 +511,8 @@
   Tut.finish = (skipped) => {
     const first = !ST().pro, replay = Tut.replay; Tut.on = false; Tut.replay = false; U.tip = null; ST().pro = 1;
     HP.profile.mission = !first && Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower';
-    HP.save('resume', null); HP.saveProfile(); go0('title');
+    if (!replay) HP.save('resume', null);
+    HP.saveProfile(); go0('title');
     const after = () => { if (first) HP.go(HP.training ? 'trainintro' : 'brief'); };
     if (skipped) { after(); return; }
     const post = S.scene('post', 'prologue'); mark('post:prologue'); HP.saveProfile(); CS.play([post], after);
@@ -431,7 +521,14 @@
   // ------------------------------------------------------------------ hooks
   const go0 = HP.go;
   HP.go = (w) => {
-    if (w === 'story') { if (U.screen !== 'story') listFrom = U.screen; $('st-body').innerHTML = listHTML(); U.show('story'); return; }
+    if (w === 'story') {
+      if (U.screen !== 'story') listFrom = U.screen;
+      const body = $('st-body');
+      body.innerHTML = listHTML(); U.show('story');
+      const current = body.querySelector('.st-group[open]');
+      if (current) body.scrollTop = current.offsetTop - body.firstElementChild.offsetTop;
+      return;
+    }
     if (w === 'storyback') { go0(listFrom === 'safe' ? 'safe' : 'title'); return; }
     if (w === 'skiptut') { if (Tut.on) Tut.finish(true); return; }
     if (CS.open) { CS.done = null; CS.close(); }
@@ -440,7 +537,7 @@
       if (needPrologue()) { if (U.screen !== 'title' && U.screen !== 'safe') go0('title'); startPrologue(false); return; }
       const q = pendingPre(HP.mission()); go0('brief'); if (q.length) CS.play(q, null); return;
     }
-    if (w === 'title' && Tut.on) { Tut.on = false; U.tip = null; HP.profile.mission = Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower'; HP.save('resume', null); }
+    if (w === 'title' && Tut.on) { Tut.on = false; U.tip = null; HP.profile.mission = Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower'; if (!Tut.replay) HP.save('resume', null); Tut.replay = false; HP.saveProfile(); }
     go0(w);
   };
   { const sh0 = U.show; U.show = (name) => { sh0(name); const b = $('ps-skiptut'); if (b) b.style.display = name === 'pause' && Tut.on ? '' : 'none'; }; }

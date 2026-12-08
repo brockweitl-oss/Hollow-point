@@ -25,7 +25,33 @@ async function controls(page) {
       return b && { x: b.x, y: b.y };
     }, id);
     if (!button) throw Error('Missing touch control ' + id);
-    await tap(button, duration);
+    if (id !== 'fire' || await page.evaluate(() => HP.game.player.focusOn)) {
+      await tap(button, duration);
+      return;
+    }
+    // Point the physical aiming stick at a guard and track the guard while the thumb is down.
+    const until = Date.now() + (duration || 180);
+    await touch(2, button);
+    try {
+      do {
+        const point = await page.evaluate(button => {
+          const g = HP.game, p = g.player, level = g.levels[p.level];
+          const origin = p.cover?.peek || p;
+          const guards = g.enemies.filter(e => !e.dead && !e.grabbed && !e.gdSurr &&
+            e.level === p.level && e.shownA > .3 && level.los(origin.x, origin.y, e.x, e.y));
+          guards.sort((a,b) => HP.dist(p.x,p.y,a.x,a.y) - HP.dist(p.x,p.y,b.x,b.y));
+          const target = guards[0];
+          if (!target) return button;
+          const angle = Math.atan2(target.y-p.y, target.x-p.x);
+          const radius = HP.input.buttons.find(b => b.id === 'fire').rr * .86;
+          return { x:button.x+Math.cos(angle)*radius, y:button.y+Math.sin(angle)*radius };
+        }, button);
+        await touch(2, point);
+        await wait(55);
+      } while (Date.now() < until);
+    } finally {
+      await touch(2, null);
+    }
   }
   const stick = await page.evaluate(() => ({
     x: innerWidth * 0.2,
@@ -112,7 +138,7 @@ async function controls(page) {
           { x, y, stalk, level, act, stalkId },
         );
         if (v.stop) return;
-        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.78 : 0.64;
+        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.55 : 0.64;
         await steer(Math.cos(v.a) * m, Math.sin(v.a) * m);
         await wait(55);
       }
@@ -216,7 +242,7 @@ async function controls(page) {
           continue;
         }
         held = false;
-        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.78 : 0.64;
+        const m = mode === 'run' ? 1 : mode === 'sneak' ? 0.55 : 0.64;
         await steer(Math.cos(v.a) * m, Math.sin(v.a) * m);
         await wait(55);
       }
@@ -226,11 +252,24 @@ async function controls(page) {
     }
   }
   async function tag(index = 0, count = 1) {
-    let s = await state();
-    if (!s.focus) await press('focus');
-    s = await state();
-    const pos = s.targets[index]?.pos;
-    if (pos && pos.x >= 0 && pos.y >= 0 && pos.x < 844 && pos.y < 390) for (let i = 0; i < count; i++) await tap(pos);
+    const targetId = await page.evaluate(index => {
+      const g = HP.game;
+      const target = g.enemies.filter(e => !e.dead && e.level === g.player.level)[index];
+      return g.enemies.indexOf(target);
+    }, index);
+    if (targetId < 0) return;
+    if (!(await state()).focus) await press('focus');
+    // The focus transition changes zoom, and a guard can move between marks.
+    for (let i = 0; i < count; i++) {
+      const point = await page.evaluate(id => {
+        const g = HP.game, e = g.enemies[id];
+        if (!g.player.focusOn || !e || e.dead || e.level !== g.player.level) return null;
+        const pos = HP.worldToScreen(e.x, e.y);
+        return pos.x >= 0 && pos.y >= 0 && pos.x < innerWidth && pos.y < innerHeight ? pos : null;
+      }, targetId);
+      if (!point) break;
+      await tap(point);
+    }
     await press('fire');
     await wait(350);
   }

@@ -84,6 +84,8 @@
         })),
       } : null,
       missionState: G.mission.saveState?.(),
+      facility: { mains: G.power.on, backup: G.power.backup, wait: G.power.wait, bt: G.power.bt,
+        strikes: G.sec.strikes, loops: G.cams.map(c => c.loop || 0) },
       roomUsed: !!G.roomControl?.used, disguiseRank: p.disguised ? (p.disguiseRank || 'guard') : null,
       lsN: p.lsN, switches: G.roomSwitches.map(sw => sw.off), breached: G.levels.map(L => Array.from(L.doors).filter(([,d]) => d.breached).map(([i])=>i)),
       lamps: G.levels.map(L => L.lights.map(l => !!l.broken)), anchors: G.anchors.map(a => !!a.used), missionRopes: G.te?.ropes.map(a => !!a.used), ropes: G.mvS ? G.mvS.ropes.slice() : [],
@@ -172,6 +174,15 @@
     if (cp.gen && G.power.gen) G.power.gen.dead = true; G.panels.forEach((q, i) => { if (cp.panels[i]) q.dead = true; }); G.cams.forEach((q, i) => { if (cp.cams[i]) { q.dead = true; q.live = false; } });
     if (D.timer) for (const e of G.enemies) if (!e.dead) e.alertTo(p, true);
     if (cp.cut) { D.cut = true; for (const q of G.panels) { q.dead = true; q.known = true; } } if (cp.fleeTag) { const ev = (G.mission.events || []).find(q => q.flee === cp.fleeTag); if (ev) { D.fired.alert = 0; } }
+    if (cp.facility) {
+      const f = cp.facility;
+      G.power.on = f.mains;
+      G.power.backup = !f.mains && !!f.backup && !!G.power.gen && !G.power.gen.dead;
+      G.power.wait = f.wait; G.power.bt = f.bt;
+      if (!f.mains) G.setMainsLights(false);
+      G.sec.strikes = f.strikes;
+      G.cams.forEach((c, i) => { c.loop = f.loops[i] || 0; c.live = !c.dead && c.loop <= 0 && G.secPower() && !HP.secroom?.down?.(); });
+    }
     if (cp.missionState) G.mission.restoreState?.(cp.missionState);
     G.cp = cp; HP.render.cam.x = p.x; HP.render.cam.y = p.y; HP.render.prevLevel = -1; U.banner('CHECKPOINT', (G.objective() || {}).text || '', '#7fe0a0', 2.4);
   }

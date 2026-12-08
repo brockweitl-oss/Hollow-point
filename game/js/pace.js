@@ -144,10 +144,10 @@
       s.ok = Object.assign({}, seen); s.foeTier = foeTier; s.nadeTier = nadeTier; s.tier = Math.min(10, Math.round(i / 4)); s.threat = HP.clamp(1 + Math.round(i / Math.max(1, chain.length - 1) * 8 + (s.side ? ((s.grade || 3) - 3) * .4 : .5)), 1, 10); }); }
 
   // HP.CAMPAIGN is the same array object every module captured: rewrite it in place
-  HP.CAMPAIGN.splice(0, HP.CAMPAIGN.length, ...chain.map(s => s.id));
+  if (on) HP.CAMPAIGN.splice(0, HP.CAMPAIGN.length, ...chain.map(s => s.id));
   const cleared = id => !!(P.cleared || {})[id];
   const frontier = () => { for (const s of chain) if (!cleared(s.id)) return s.i; return chain.length; };
-  HP.unlocked = () => { if (!on) return HP.CAMPAIGN.slice(); const f = frontier(); return chain.filter(s => s.i <= f || cleared(s.id)).map(s => s.id); };
+  if (on) HP.unlocked = () => { const f = frontier(); return chain.filter(s => s.i <= f || cleared(s.id)).map(s => s.id); };
 
   // ------------------------------------------------------------------ what is unlocked
   const have = () => { const h = {}; for (const s of chain) if (s.pay && cleared(s.id)) h[s.pay] = 1; for (let l = 2; l <= P.level && l < STOCK.length; l++) if (STOCK[l]) h[STOCK[l]] = 1; return h; };
@@ -270,20 +270,29 @@
   const payLine = s => s.pay ? nameOf(s.pay) : 'a bounty of ' + bountyOf(s) + ' gold';
   const bountyOf = s => 300 + s.tier * 40;
   HP.opsHTML = () => {
-    const f = frontier(); let h = '<div class="sf-grid" style="grid-template-columns:repeat(3,1fr)">', ch = -1;
-    for (const s of chain) {
-      const m = HP.missions[s.id], open = s.i <= f || cleared(s.id), done = cleared(s.id), b = (P.best || {})[s.id];
-      if (s.ch !== ch) { ch = s.ch; const all = chain.filter(q => q.ch === ch), got = all.filter(q => cleared(q.id)).length; h += `<div class="sf-act" style="grid-column:1/-1;font-size:11px;letter-spacing:.18em;color:#ffcf70;border-bottom:1px solid rgba(255,207,112,.25);padding:6px 2px 3px;margin-top:${s.i ? 6 : 0}px">CHAPTER ${CH[ch].name} · ${got}/${all.length}</div>`; }
-      if (s.i > f + 1 && !done) { h += `<div class="sf-card lock"><b>${s.n} · · ·</b><em>${s.side ? 'side job' : 'story contract'} · locked</em></div>`; continue; }
-      h += `<div class="sf-card${P.mission === s.id ? ' on' : open ? ' can' : ' lock'}" data-sf="op:${s.id}"><b>${s.n} · ${esc(m.name)}</b><em>${s.side ? 'SIDE JOB' : 'STORY'} · ${esc(m.type || '')} · threat ${s.threat}/10${done ? ' · cleared' : open ? '' : ' · locked'}</em>${open ? esc(m.brief.split('. ')[0]) + '.' : 'Clear the contract before it.'}`
-        + (s.intro ? `<br><span style="color:#ff9a6a">NEW: ${INTRO[s.intro][0]}</span>` : '') + `<br><span style="color:${done ? '#6b7684' : '#ffcf70'}">${done ? 'PAID' : 'PAYS'}: ${esc(payLine(s))}</span>${b ? ` · <span style="color:#7fd0a0">${b.rating} ${fmt(b.time)}</span>` : ''}</div>`;
-    }
-    return h + '</div><p style="max-width:none;font-size:11px;color:#7c8794">Contracts open in order. Each pays one new thing the first time it is cleared; cleared contracts can be run again for the fee.</p>';
+    const f = frontier(), done = chain.filter(s => cleared(s.id)).length;
+    const card = (s, lead) => {
+      const m = HP.missions[s.id], open = s.i <= f || cleared(s.id), got = cleared(s.id), b = (P.best || {})[s.id];
+      if (s.i > f + 1 && !got) return `<button type="button" class="sf-card campaign-card lock" disabled><span class="campaign-state">${s.n} · ${s.side ? 'Side job' : 'Story'} · Locked</span><b>· · ·</b></button>`;
+      const state = s.n + ' · ' + (s.side ? 'Side job' : 'Story') + ' · ' + (!open ? 'Locked' : got ? 'Replay' : 'Next contract') + ' · Threat ' + s.threat + '/10';
+      return `<button type="button" class="sf-card campaign-card ${P.mission === s.id && open ? 'on' : open ? 'can' : 'lock'}${lead ? ' campaign-lead' : ''}" data-sf="op:${s.id}"${open ? '' : ' disabled'}>
+        <span class="campaign-state">${state}</span><b>${esc(m.name)}</b><em>${esc(m.type || '')}</em>
+        <span class="campaign-copy">${open ? esc((m.brief || '').split(/(?<=[.!?])\s/)[0]) : 'Clear the contract before it.'}</span>`
+        + (s.intro ? `<span class="campaign-task"><span>New here</span>${INTRO[s.intro][0]}</span>` : '')
+        + `<span class="campaign-task"><span>${got ? 'Paid' : 'Pays'}</span>${esc(payLine(s))}</span>`
+        + (b && Number.isFinite(b.time) ? `<span class="campaign-record">Best ${b.rating || ''} ${fmt(b.time)}</span>` : '') + '</button>';
+    };
+    let h = `<header class="campaign-progress"><div><h2>${done === chain.length ? 'Campaign complete' : 'Campaign'}</h2><span>${done} of ${chain.length} contracts cleared</span></div><progress aria-label="Contracts cleared" max="${chain.length}" value="${done}"></progress></header>`;
+    const next = chain[f]; if (next) h += card(next, true);
+    for (let c = 0; c < CH.length; c++) { const all = chain.filter(s => s.ch === c); if (!all.length) continue; const rest = all.filter(s => s !== next);
+      h += `<section class="campaign-section"><h3>Chapter ${CH[c].name} · ${all.filter(s => cleared(s.id)).length}/${all.length}</h3><div class="sf-grid">${rest.map(s => card(s)).join('')}</div></section>`; }
+    return h + '<p style="max-width:none;font-size:11px;color:#7c8794">Contracts open in order. Each pays one new thing the first time it is cleared. Cleared contracts can be replayed for the fee.</p>';
   };
   function brief() {
-    const m = HP.mission(), s = stepOf[m.id], a = $('br-act'), o = $('br-obj'); if (!s || !a) return;
+    const m = HP.mission(), s = stepOf[m.id], a = $('br-act'); if (!s || !a) { const x = $('br-pace'); if (x) x.innerHTML = ''; return; }
     a.textContent = 'CONTRACT ' + s.n + ' OF ' + chain.length + ' · ' + (s.side ? 'SIDE JOB · ' : '') + (m.type || '') + ' · THREAT ' + s.threat + '/10';
-    if (o) o.insertAdjacentHTML('beforeend', (s.intro ? `<li class="bonus" style="color:#ff9a6a">NEW HERE: ${INTRO[s.intro][0]}. ${esc(INTRO[s.intro][1])}</li>` : '') + (cleared(s.id) ? '' : `<li class="bonus" style="color:#ffcf70">FIRST CLEAR PAYS: ${esc(payLine(s))}${s.pay ? '. ' + esc(descOf(s.pay)) : ''}</li>`));
+    let d = $('br-pace'); if (!d) { d = document.createElement('div'); d.id = 'br-pace'; d.style.cssText = 'margin:0 0 8px;font-size:12px;line-height:1.5;text-transform:none;letter-spacing:.02em;max-width:60ch'; const bl = $('br-load'); if (bl) bl.parentNode.insertBefore(d, bl.nextSibling); }
+    d.innerHTML = (s.intro ? `<div style="color:#ff9a6a"><b>NEW HERE · ${INTRO[s.intro][0]}</b> ${esc(INTRO[s.intro][1])}</div>` : '') + (cleared(s.id) ? '' : `<div style="color:#ffcf70"><b>FIRST CLEAR PAYS · ${esc(payLine(s))}</b>${s.pay ? ' ' + esc(descOf(s.pay)) : ''}</div>`);
   }
   // ------------------------------------------------------------------ the debrief: what this run opened
   { const r0 = U.results; U.results = win => {

@@ -34,10 +34,10 @@
     if (U.tipsOff || U.showingUseHint || U.screen !== 'play' || p.dead || G.raid || !G.mission || G.mission.id !== 'tower' || (HP.profile.cleared || {}).tower) return;
     const S = G.stats, o = G.objective(), C = O.c; let s = null;
     const once = (k, secs) => { if (!C[k]) C[k] = G.time; return G.time - C[k] < secs; };
-    if (G.alert === 3 && once('seen', 9)) s = 'Seen. Tap COVER to slide to a wall or desk. Hold FIRE to pop out, let go to duck back. Break line of sight and they lose you.';
-    else if (p.level === 1 && !O.land) s = 'Walk to a ring on the roof edge and tap RAPPEL. The middle rope drops you beside a guard looking the other way.';
-    else if (p.level === 0 && G.alert < 2 && !S.kills && !S.takedowns && G.time - O.land < 45) s = 'He is watching the city. CROUCH, keep out of his torch beam, come up behind him and tap MELEE.';
-    else if (p.level === 0 && G.alert < 2 && o && o.id === 'drive' && (S.kills || S.takedowns) && once('safe', 9)) s = 'Follow the amber arrow to the safe. A camera shows a pale wedge: tap it to shoot it out.';
+    if (G.alert === 3 && once('seen', 9)) s = HP.input.desktop ? 'Press Q near cover. Hold the left mouse button to lean out and fire. Release it to duck.' : 'Seen. Tap COVER to slide to a wall or desk. Drag AIM toward a guard to peek and fire. Release to duck back. Break line of sight and they lose you.';
+    else if (p.level === 1 && !O.land) s = HP.input.desktop ? 'Approach a roof ring and press E to rappel. The middle rope lands behind a guard.' : 'Walk to a ring on the roof edge and tap RAPPEL. The middle rope drops you beside a guard looking the other way.';
+    else if (p.level === 0 && G.alert < 2 && !S.kills && !S.takedowns && G.time - O.land < 45) s = HP.input.desktop ? 'Press C to crouch. Stay out of his torch beam and press V from behind.' : 'He is watching the city. CROUCH, keep out of his torch beam, come up behind him and tap MELEE.';
+    else if (p.level === 0 && G.alert < 2 && o && o.id === 'drive' && (S.kills || S.takedowns) && once('safe', 9)) s = HP.input.desktop ? 'Follow the amber arrow to the safe. You can shoot the camera with the left mouse button.' : 'Follow the amber arrow to the safe. A camera shows a pale wedge: tap it to shoot it out.';
     else if (o && o.id === 'exfil' && p.level === 0 && once('exfil', 14)) s = 'You have the drive. Follow the arrow to a rope or the stairs, then the helipad on the roof.';
     if (s) { U.tip = s; U.tipT = 3; }
   }
@@ -58,15 +58,15 @@
   if (window.matchMedia && matchMedia('(pointer:coarse)').matches) { const st = document.createElement('style'); st.textContent = '#hp-sub{left:41%;max-width:38vw}'; document.head.appendChild(st); }
 
   // ---- the briefing hint on a phone: touch only, short enough to fit
-  if (window.matchMedia && matchMedia('(pointer:coarse)').matches) { const k = document.querySelector('#scr-brief .keys'); if (k) k.textContent = 'Tap a lamp or camera to shoot it · tap an enemy for DEAD EYE · tap your weapon to swap guns'; }
+  if (window.matchMedia && matchMedia('(pointer:coarse)').matches) { const k = document.querySelector('#scr-brief .keys'); if (k) k.textContent = 'Tap a lamp or camera to shoot it · drag AIM toward a guard to fire · tap your weapon to swap guns'; }
 
   // ---- the fail screen says what went wrong and one thing to try
   const res0 = U.results; U.results = function (win) { const r = res0.apply(this, arguments); let h = document.getElementById('res-hint');
     if (!h) { h = document.createElement('p'); h.id = 'res-hint'; h.style.cssText = 'margin:2px auto 10px;max-width:560px;font-size:12.5px;line-height:1.45;color:#ffcf70;text-align:center'; const a = document.getElementById('res-sub'); if (a && a.parentNode) a.parentNode.insertBefore(h, a.nextSibling); }
     const O = G.ob, S = G.stats; let s = '';
     if (!win && O && !G.raid) { const by = O.by ? 'Last hit from ' + O.by + '. ' : '';
-      if (O.alarmAt) s = by + 'The alarm went up at ' + fmt(O.alarmAt) + ' and a kill squad followed. Next time: tap a camera to shoot it out, or cut an alarm panel with ACT before it gets loud.';
+      if (O.alarmAt) s = by + 'The alarm went up at ' + fmt(O.alarmAt) + '. Use ACT at an intact panel to silence it. Cut every panel to prevent another alarm.';
       else if (S.spotted && !S.takedowns) s = by + 'You were seen ' + S.spotted + (S.spotted === 1 ? ' time' : ' times') + ' and never got behind anyone. Next time: CROUCH in the dark, come from behind and tap MELEE.';
-      else s = by + 'Next time: tap COVER to slide behind a wall or a desk, hold FIRE to pop out, and let go to duck back.'; }
+      else s = by + 'Next time: tap COVER to slide behind a wall or a desk, aim at a guard to peek and fire, then release to duck back.'; }
     h.textContent = s; h.style.display = s ? 'block' : 'none'; return r; };
 })();

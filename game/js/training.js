@@ -406,6 +406,51 @@
     EP.spot = function () { if (!this.rangeTarget) return spot.apply(this, arguments); };
   }
 
+  // Two of the old single-topic drills are kept, unlisted, as fixed test beds for the desktop Dead Eye and facility fixtures.
+  // They are not on the Training screen; HP.training.start('tr3' | 'tr4') runs them.
+  // ===== 3 DEAD EYE and MELEE =====
+  { const b = room(28, 12).h(8, 9, 3, '=').h(8, 9, 8, '=');
+    M.tr3 = mission('tr3', 'DEAD EYE', 'DEAD EYE: tag, fire, cancel. Melee strikes and finishers. Fists knock out, bullets and finishers kill.', {
+      levels: [b.rows()], start: { level: 0, x: 3.5 * T, y: 5.5 * T, ang: 0 }, lights: [[0, 6, 6, 5, '#ffe6c0', .75, 1], [0, 20, 6, 6, '#cfe3ff', .7, 1]],
+    }, [
+      st({ obj: 'Tag two men in DEAD EYE', pcTip: 'Press F to slow time. Click two guards to mark them.', tip: 'Press DEAD EYE (F): time slows. Tap (click) each man to TAG him. Focus drains while it is open.', at: [18, 6], cp: [4, 5, 0],
+        enter(S) { G.player.focus = 100; S.es = [spawn('guard', 20, 3, { face: 0 }), spawn('guard', 21, 6, { face: 0 }), spawn('guard', 20, 9, { face: 0 })]; L.e3 = S.es; },
+        tick(S) { const p = G.player; if (p.focus < 30 && !p.focusOn) p.focus = 100; return p.focusOn && (p.tags || []).length >= 2; } }),
+      st({ obj: 'Cancel DEAD EYE', pcTip: 'Press Backspace to cancel the marks and recover focus.', tip: 'Press DEAD EYE (F) again to CANCEL. The tags drop and most of the focus comes back.', at: [18, 6], cp: [4, 5, 0],
+        tick(S) { const p = G.player; latch(S, 'w', p.focusOn); return S.w && !p.focusOn; } }),
+      st({ obj: 'DEAD EYE all three', pcTip: 'Press F, click each of the three guards, then press F again to execute the marks.', tip: 'Tap DEAD EYE, mark all three guards, then tap SHOOT. Each mark gets one round.', at: [18, 6], cp: [4, 5, 0],
+        enter(S) { G.player.focus = 100; S.es = (L.e3 || []).filter(e => !e.dead); if (!S.es.length) S.es = [spawn('guard', 20, 3, { face: 0 }), spawn('guard', 21, 6, { face: 0 })]; }, tick: S => S.es.every(e => e.dead) }),
+      st({ obj: 'Knock him out with your fists', tip: 'MELEE (V) is instant: strike, strike again for a combo. A beaten man is KNOCKED OUT, not dead.', at: [15, 6], cp: [10, 6, 0], fail: 'THAT KILLED HIM',
+        enter(S) { S.g = hunt(spawn('guard', 15, 6, { hp: .35 })); }, tick: S => S.g.dead ? (S.g.trKo ? true : 'reset') : false }),
+      st({ obj: 'FINISH a reeling man', tip: 'Hurt him (a shot or a strike) until he reels, then MELEE close: a FINISHER. Finishers kill and refill focus.', at: [15, 6], cp: [10, 6, 0], fail: 'NO FINISHER',
+        enter(S) { S.g = hunt(spawn('guard', 16, 6)); }, tick: S => S.g.dead ? (S.g.trFin ? true : 'reset') : false }),
+      st({ obj: 'One with fists, one with a gun', tip: 'Knock out the man on the LEFT with MELEE, SHOOT the one on the RIGHT. Knocked out men can wake if found; dead men stay down.', at: [16, 6], cp: [10, 6, 0], fail: 'WRONG WAY ROUND',
+        enter(S) { S.a = spawn('guard', 15, 3, { face: -PI / 2 }); S.b = spawn('guard', 15, 9, { face: PI / 2 }); },
+        tick(S) { if ((S.a.dead && !S.a.trKo) || (S.b.dead && S.b.trKo)) return 'reset'; return S.a.dead && S.b.dead; } }),
+    ]);
+  }
+
+  // ===== 4 SECURITY: panels, cameras, tripwires, the shout and the radio =====
+  { const b = room(30, 14).v(11, 0, 13, '#').s(11, 6, 'D').v(19, 0, 13, '#').s(19, 6, 'D').h(14, 15, 9, '=');
+    M.tr4 = mission('tr4', 'SECURITY', 'Silencing and disabling alarms, cameras, tripwires, and the guard who shouts first and radios after.', {
+      levels: [b.rows()], start: { level: 0, x: 2.5 * T, y: 6.5 * T, ang: 0 },
+      lights: [[0, 5, 6, 5, '#ffe6c0', .7, 1], [0, 15, 3, 4, '#cfe3ff', .6, 1], [0, 25, 6, 5, '#ffb35c', .6, 1]],
+      alarms: [{ level: 0, x: 3.5 * T, y: 1.4 * T }, { level: 0, x: 8.5 * T, y: 12.6 * T }], cameras: [[0, 15.5, 1.2, PI / 2, .8]], lasers: [[0, 22.5, 1, 22.5, 13, 4.4]],
+    }, [
+      st({ obj: 'Cut both alarm panels', tip: 'ACT at any intact panel silences the siren. Cut both panels to prevent another alarm.', at: [3, 1], cp: [2, 6, 0],
+        tick(S) { const n = G.panels.filter(p => !p.dead).length; if (S.n != null && n < S.n && n) feed('1 PANEL LEFT  the alarm still works while any panel lives', '#ff9a80'); S.n = n; if (n === 1) { const pn = G.panels.find(p => !p.dead); Object.assign(G.mission.objectives[0], {x:pn.x,y:pn.y}); } return n === 0; } }),
+      st({ obj: 'Cross under the camera', tip: 'The CAMERA sweeps. Move while its cone looks away. Shooting it out works but is loud.', at: [15, 11], cp: [10, 6, 0], fail: 'THE CAMERA HAS YOU',
+        tick() { if (G.cams.some(c => !c.dead && c.det > .9)) return 'reset'; return near(15, 11, 70); } }),
+      st({ obj: 'Pass the tripwire', tip: 'A TRIPWIRE blinks on and off. Watch the beam and cross while it is dark.', at: [26, 6], cp: [18, 6, 0], fail: 'TRIPPED',
+        enter(S) { S.h = G.lasers.reduce((s, l) => s + (l.hit || 0), 0); }, tick(S) { const h = G.lasers.reduce((s, l) => s + (l.hit || 0), 0); if (h > S.h + .01) return 'reset'; return near(26, 6, 70); } }),
+      st({ obj: 'Drop him before he radios', tip: 'He has seen you. He SHOUTS first, then the ring over his head closes on his RADIO. Drop, flash or stagger him before it does.', at: [26, 11], cp: [24, 4, PI / 2], fail: 'HE GOT ON THE RADIO',
+        enter(S) { S.g = spawn('guard', 26, 11, { face: -PI / 2 }); S.began = G.time; G.gd.rattled = true; G.gd.radioAt = -100; S.g.spot(); },
+        tick(S) { if (G.gd.radioAt >= S.began) return 'reset'; if (S.g.dead) return true; latch(S, 'c', S.g.gdCall0 > 0); return S.c && !(S.g.gdCall0 > 0) ? 'reset' : false; } }),
+      st({ obj: 'Open the sealed exit', tip: 'During an alarm, exfil is sealed for 45 seconds. Use ACT at the panel beside this exit to silence the alarm and leave immediately.', at: [27, 3], cp: [25, 8, 0],
+        enter() { const pn = G.panels[0]; pn.x = 27.5*T; pn.y = 2.4*T; pn.dead = false; spawn('guard', 3, 6, {face: PI}); G.raiseAlarm(); },
+        tick: () => (!G.alarm.on || G.alarm.t >= 45) && near(27, 3, 66) }),
+    ]);
+  }
   const LIST = ['killhouse'];
   HP.TRAINING = LIST;
 
@@ -445,7 +490,7 @@
     show.apply(this, arguments);
     if (name !== 'pause') return;
     const button = $('ps-skiptut');
-    if (button) button.textContent = G.mission && G.mission.training ? 'Leave training' : 'Skip tutorial';
+    if (button) button.textContent = G.mission && G.mission.returnBrief ? 'Leave rehearsal' : G.mission && G.mission.training ? 'Leave training' : 'Skip tutorial';
   };
   // a room starts again on its own floor, with nothing in his hands
   const retry = Tut().fail;
@@ -479,9 +524,9 @@
     return h + '<p style="max-width:none;font-size:11px;color:#7c8794">Tap a room to go straight to it. Rooms pay nothing and do not count toward the campaign. Fail a room and it starts again. Locked rooms open as you earn their skill or meet their man on a contract.</p>';
   }
   { const d = document.createElement('div'); d.id = 'scr-training'; d.className = 'screen scr-x';
-    d.innerHTML = '<div class="ox-top"><div><div class="kicker">TRAINING</div><div class="small" style="margin:0">One house, one skill a room.</div></div><button class="primary" id="tr-exit" data-go="trainback">Done</button></div><div id="tr-body"></div>';
+    d.innerHTML = '<header class="ox-top"><h2>Training</h2><button class="primary" id="tr-exit" data-go="trainback">Done</button></header><div id="tr-body"></div>';
     document.body.insertBefore(d, $('rot'));
-    const row = document.querySelectorAll('#scr-title .row')[2]; if (row) { const bt = document.createElement('button'); bt.dataset.go = 'training'; bt.textContent = 'Training'; row.appendChild(bt); }
+    const row = document.querySelector('#scr-title [data-go="training"]') ? null : document.querySelectorAll('#scr-title .row')[2]; if (row) { const bt = document.createElement('button'); bt.dataset.go = 'training'; bt.textContent = 'Training'; row.appendChild(bt); }
     if (HP.addSfTab) HP.addSfTab('training', 'Training', { html: listHTML }); }
   let from = 'title';
   { const go0 = HP.go; HP.go = function (w) {
@@ -489,7 +534,8 @@
       if (w === 'training') { if (U.screen !== 'training' && U.screen !== 'play') from = U.screen === 'safe' ? 'safe' : 'title'; $('tr-body').innerHTML = listHTML(); $('tr-exit').textContent = from === 'campaign' ? 'Continue campaign' : 'Done'; U.show('training'); return; }
       if (w === 'trainback') { if (from === 'campaign') HP.go('brief'); else go0(from === 'safe' ? 'safe' : 'title'); return; }
       if (w === 'skiptut' && G.mission && G.mission.training) {
-        const origin = from; G.done = true; leave(); go0('title');
+        const origin = from, briefing = G.mission.returnBrief; G.done = true; leave(); go0('title');
+        if (briefing) { HP.profile.mission = briefing; HP.go('brief'); return; }
         HP.go('training'); from = origin;
         $('tr-exit').textContent = from === 'campaign' ? 'Continue campaign' : 'Done';
         return;
