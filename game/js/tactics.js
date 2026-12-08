@@ -59,7 +59,7 @@
       F.ring(x, y, 135, UT.charge.col, L.idx, .4); G.noise(x, y, L.idx, 620, 'blast', owner); HP.audio.play('explosion', x, y, .65); return;
     }
     if (kind === 'dart') {
-      const target = G.enemies.filter(e => !e.dead && e.level === owner.level && e.type !== 'dog' && HP.dist(owner.x, owner.y, e.x, e.y) < 410 && L.los(owner.x, owner.y, e.x, e.y))
+      const target = G.enemies.filter(e => !e.dead && e.level === owner.level && HP.dist(owner.x, owner.y, e.x, e.y) < 410 && L.los(owner.x, owner.y, e.x, e.y))
         .sort((a, b) => HP.dist(a.x, a.y, tx, ty) - HP.dist(b.x, b.y, tx, ty))[0];
       HP.audio.play('shot_sup', owner.x, owner.y, .3, 1.4);
       if (!target || HP.dist(target.x, target.y, tx, ty) > 55) { F.ring(tx, ty, 12, UT.dart.col, L.idx, .2); return; }
@@ -84,7 +84,7 @@
       for (let i = 0; i < 12; i++) { const a = HP.rand(0, 7), s = HP.rand(20, 150); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.9, 1.9), size: HP.rand(9, 16), color: '70,68,66', layer: 1, kind: 'smoke', level: lv, grow: 26, alpha: .4, drag: 2 }); }
       HP.decal(lv, d => { const gr = d.createRadialGradient(x, y, 4, x, y, 62); gr.addColorStop(0, 'rgba(8,7,6,.75)'); gr.addColorStop(1, 'rgba(8,7,6,0)'); d.fillStyle = gr; d.fillRect(x - 62, y - 62, 124, 124); });
       for (const e of G.enemies) {
-        if (e.dead || e.type === 'dog' || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const a = Math.atan2(e.y - y, e.x - x);
+        if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue; const a = Math.atan2(e.y - y, e.x - x);
         let dmg = 250 * (1 - d / R) + 30; if (e.ducked() && !L.los(x, y, e.x, e.y, true)) dmg *= .35; if (e.def.frontArmor) dmg *= .6;
         e.hp -= dmg; e.an.hurt = .2; F.blood(e.x, e.y, a, lv, 2);
         if (e.hp <= 0) e.kill({ ang: a, force: 420 }); else { e.stagger(1.3, a); if (e.state !== 'combat') e.alertTo({ x, y, level: lv }, true); }
@@ -105,7 +105,7 @@
       // sleep gas: a soft pop and a green cloud. Unarmoured men inside it go down unconscious and nobody hears a thing
       const R = UT.gas.r; HP.audio.play('impact', x, y, .5, .6); F.ring(x, y, R, '150,230,170', lv, .7); G.noise(x, y, lv, 60, 'impact', n.owner);
       for (let i = 0; i < 22; i++) { const a = HP.rand(0, 7), s = HP.rand(10, 70); F.p({ x: x + Math.cos(a) * HP.rand(0, R * .5), y: y + Math.sin(a) * HP.rand(0, R * .5), vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(1.2, 2.6), size: HP.rand(9, 18), color: i % 3 ? '150,230,170' : '210,245,220', layer: 2, kind: 'smoke', level: lv, drag: 2 }); }
-      for (const e of G.enemies) { if (e.dead || e.level !== lv || e.type === 'dog') continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue;
+      for (const e of G.enemies) { if (e.dead || e.level !== lv) continue; const d = HP.dist(x, y, e.x, e.y); if (d > R || !L.los(x, y, e.x, e.y)) continue;
         if (e.def.boss || e.tag || e.def.frontArmor || e.def.shield) { e.stagger(1.4, null); e.blind = Math.max(e.blind || 0, 2.5); F.text(e.x, e.y - 34, 'COUGHING', '#9fe0b0', lv); } else { e.kill({ silent: true, ko: true, ang: e.ang, force: 0 }); F.text(e.x, e.y - 34, 'ASLEEP', '#9fe0b0', lv, true); } }
     } else if (n.kind === 'coin') {
       // a coin on the floor: every man in earshot turns to look, the nearest walks over
@@ -122,7 +122,7 @@
       if (solid(nx, n.y)) { n.vx *= -.4; nx = n.x; HP.audio.play('impact', n.x, n.y, .3); } if (solid(nx, ny)) { n.vy *= -.4; ny = n.y; HP.audio.play('impact', n.x, n.y, .3); }
       n.x = nx; n.y = ny; n.vz -= 520 * dt; n.z += n.vz * dt;
       if (n.z <= 0) { n.z = 0; if (n.vz < -90) { n.vz = -n.vz * .3; n.vx *= .55; n.vy *= .55; HP.audio.play('impact', n.x, n.y, .35); if (n.team === 0) G.noise(n.x, n.y, n.level, 90, 'impact', n.owner); } else { n.vz = 0; const k = Math.exp(-7 * dt); n.vx *= k; n.vy *= k; } }
-      if (n.kind === 'mine' && n.fuse <= 0 && !G.enemies.some(e => !e.dead && e.type !== 'dog' && e.level === n.level && HP.dist(e.x, e.y, n.x, n.y) < 65 && L.los(n.x, n.y, e.x, e.y))) continue;
+      if (n.kind === 'mine' && n.fuse <= 0 && !G.enemies.some(e => !e.dead && e.level === n.level && HP.dist(e.x, e.y, n.x, n.y) < 65 && L.los(n.x, n.y, e.x, e.y))) continue;
       if (n.fuse <= 0) { detonate(n); G.nades.splice(i, 1); }
     }
     for (let i = G.smokes.length - 1; i >= 0; i--) { const s = G.smokes[i]; s.t += dt; s.r = s.t < 1.4 ? s.max * HP.ease.outQuad(s.t / 1.4) : s.t > s.life - 3 ? s.max * Math.max(0, (s.life - s.t) / 3) : s.max; if (s.t > s.life) G.smokes.splice(i, 1); }
@@ -198,7 +198,7 @@
     const hot = S.hot = new Uint8Array(L.w * L.h); S.hotLevel = p.level;
     for (const e of cs) { if (e.role !== 'assault' && e.def.beh !== 'advance' && e.def.beh !== 'shield') continue; const pts = [{ x: e.x, y: e.y }].concat((e.path || []).slice(e.pk || 0)); for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.ceil(HP.dist(a.x, a.y, b.x, b.y) / T) + 1; for (let k = 0; k <= n; k++) { const tx = Math.floor((a.x + (b.x - a.x) * k / n) / T), ty = Math.floor((a.y + (b.y - a.y) * k / n) / T); for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (x >= 0 && y >= 0 && x < L.w && y < L.h) hot[y * L.w + x] = 6; } } }
     // flush him out: he is dug in or out of sight -> one man throws, then the push goes
-    const tier = G.tier || 0;   // grenades come with the better-paid crews: none early, flash and frag mid-campaign, smoke to cover a push late
+    const tier = G.nadeTier != null ? G.nadeTier : G.tier || 0;   // grenades come with the better-paid crews: none early, flash and frag mid-campaign, smoke to cover a push late
     if (tier >= 2 && S.nadeCd <= 0 && cs.length >= 2 && (S.hidT >= 2.5 || S.campT >= 5 || S.stale >= 9) && !G.nades.some(n => n.team === 1)) {
       let th = null, bd = 1e9; for (const e of cs) { if (!(e.nadeN > 0) || e.stag > 0 || e.throwT > 0 || e.blind > 0) continue; const d = HP.dist(e.x, e.y, tgt.x, tgt.y); if (d < 150 || d > 400) continue; const a = Math.atan2(tgt.y - e.y, tgt.x - e.x); if (L.ray(e.x, e.y, a, d, (tx, ty) => L.blocksShot(tx, ty)) < d - 30) continue; if (d < bd) { bd = d; th = e; } }
       if (th) { th.nadeN--; const smoke = tier >= 4 && S.stale >= 9 && Math.random() < .6; th.throwKind = smoke ? 'smoke' : th.def.shield || Math.random() < .5 ? 'flash' : 'frag'; th.throwT = .55; th.throwAt = smoke ? { x: th.x + (tgt.x - th.x) * .62, y: th.y + (tgt.y - th.y) * .62 } : { x: tgt.x, y: tgt.y }; th.say(th.throwKind === 'frag' ? 'frag' : 'flashb', true); S.nadeCd = tier >= 4 ? HP.rand(7, 11) : HP.rand(12, 17); S.forceT = smoke ? 9 : 5; S.stale = 0; S.rot = Math.min(S.rot, 1.2); }

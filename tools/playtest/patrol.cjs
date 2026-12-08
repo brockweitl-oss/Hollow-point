@@ -9,7 +9,7 @@ module.exports = async function patrol(page) {
     HP.audio.play = id => { if (id === 'step') steps++; };
     try {
       G.levels[0] = room; G.player.level = 0;
-      for (const type of ['guard','officer','heavy','dog']) {
+      for (const type of ['guard','officer','heavy','striker']) {
         const walk = (hz, v) => {
           const e = new HP.Enemy(type,0,2*T,1.5*T,null,{face:0});
           e.perceive = () => {};
@@ -28,7 +28,7 @@ module.exports = async function patrol(page) {
         e.vy=65; e.update(1/60);
         if (Math.abs(e.an.travelAngle-Math.PI/2) > .01) throw Error(type+' faces through a wall while sliding along it');
       }
-      return '30/120 Hz cadence, planted feet at walls and tangent movement verified for four body types';
+      return '30/120 Hz cadence, planted feet at walls and tangent movement verified for four guard types';
     } finally { G.levels[0] = original; HP.audio.play = audio; }
   });
   console.log(result);

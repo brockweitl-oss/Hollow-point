@@ -138,7 +138,15 @@
   });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (KEYMAP[k]) release(KEYMAP[k]); });
   I.onMouseMove = e => { if (I.mouse.rdown) { I.pan.x -= e.clientX - I.mouse.x; I.pan.y -= e.clientY - I.mouse.y; I.pan.idle = 0; } I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.used = true; };
-  I.onWheel = e => { I.zoom = HP.clamp(I.zoom * (e.deltaY > 0 ? .9 : 1.11), .5, 1.7); HP.save('zoom', I.zoom); e.preventDefault(); };
+  // wheel swaps guns; Ctrl / Alt + wheel (or - and =) zooms the camera
+  let wheelT = 0;
+  I.onWheel = e => {
+    e.preventDefault();
+    if (e.ctrlKey || e.altKey || e.metaKey) { I.zoom = HP.clamp(I.zoom * (e.deltaY > 0 ? .9 : 1.11), .5, 1.7); HP.save('zoom', I.zoom); return; }
+    if (!e.deltaY || (HP.ui && HP.ui.blocking())) return;
+    const now = performance.now(); if (now - wheelT < 180) return; wheelT = now;   // one swap per flick, also on trackpads
+    press('swap'); release('swap');
+  };
   I.onMouseDown = e => {
     if (HP.ui && HP.ui.blocking()) { HP.ui.onTap(e.clientX, e.clientY); return; }
     if (e.button === 2 || e.button === 1) { I.mouse.rdown = true; I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.pan.idle = 0; e.preventDefault(); return; }

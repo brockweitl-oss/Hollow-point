@@ -1,7 +1,7 @@
 """Trim/normalise raw audio into game/assets/audio and write audio_manifest.js"""
 import os, subprocess, re, json, glob
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); RAW=os.path.join(R,'audio_raw'); OUT=os.path.join(R,'game','assets','audio'); os.makedirs(OUT,exist_ok=True)
-MAX={'step':.35,'door':.9,'impact':.55,'shell':.9,'whoosh':.5,'hit_armor':.5,'shot_sup':.45,'shot':.7,'shot_smg':.35,'shot_shotgun':1.2,'shot_rifle':.6,'glass':1.0,'bodyfall':1.0,'punch':.5,'takedown':2.0,'reload':1.0,'rope':1.0,'alarm':1.0,'bark':1.0,'focus':2.2,'hit':.4,'vo_brief':8.0,'explosion':3.0,'flashbang':3.0,'power_down':2.6}
+MAX={'step':.35,'door':.9,'impact':.55,'shell':.9,'whoosh':.5,'hit_armor':.5,'shot_sup':.45,'shot':.7,'shot_smg':.35,'shot_shotgun':1.2,'shot_rifle':.6,'glass':1.0,'bodyfall':1.0,'punch':.5,'takedown':2.0,'reload':1.0,'rope':1.0,'alarm':1.0,'focus':2.2,'hit':.4,'vo_brief':8.0,'explosion':3.0,'flashbang':3.0,'power_down':2.6}
 man={}
 for f in sorted(glob.glob(os.path.join(RAW,'*.mp3'))):
     n=os.path.splitext(os.path.basename(f))[0]; base=re.sub(r'_\d+$','',n)

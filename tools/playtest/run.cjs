@@ -4,7 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
-const fixtures = { stairs: require('./stairs.cjs'), cartography: require('./cartography.cjs'), visuals: require('./visuals.cjs'), effects: require('./effects.cjs'), stride: require('./stride.cjs'), traverse: require('./traverse.cjs'), patrol: require('./patrol.cjs'), device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs'), secroom: require('./secroom.cjs'), gala_intel: require('./gala_intel.cjs'), gala_cover: require('./gala_cover.cjs'), gala_loud: require('./gala_loud.cjs'), gala_staff: require('./gala_staff.cjs'), gala_story: require('./gala_story.cjs') };
+const fixtures = { pace: require('./pace.cjs'), wheel: require('./wheel.cjs'), nodogs: require('./nodogs.cjs'), stairs: require('./stairs.cjs'), cartography: require('./cartography.cjs'), visuals: require('./visuals.cjs'), effects: require('./effects.cjs'), stride: require('./stride.cjs'), traverse: require('./traverse.cjs'), patrol: require('./patrol.cjs'), device: require('./device.cjs'), materials: require('./materials.cjs'), auction: require('./auction.cjs'), witnesses: require('./witnesses.cjs'), motion: require('./motion.cjs'), poses: require('./poses.cjs'), gates: require('./gates.cjs'), range: require('./range.cjs'), secroom: require('./secroom.cjs'), gala_intel: require('./gala_intel.cjs'), gala_cover: require('./gala_cover.cjs'), gala_loud: require('./gala_loud.cjs'), gala_staff: require('./gala_staff.cjs'), gala_story: require('./gala_story.cjs'), jobs: require('./jobs.cjs'), feel: require('./feel.cjs') };
 const contracts = require('./contracts.cjs');
 const { serveGame } = require('./server.cjs');
 const args = process.argv.slice(2);
@@ -50,19 +50,8 @@ async function run(browser, id, base) {
       await page.waitForFunction((id) => HP.game.mission?.id === id && HP.ui.screen === 'play', {}, id);
       const c = await controls(page);
       await wait(600);
-      // Large arenas can finish midway through a held input. Observe the saved
-      // tick immediately, before subsequent taps can select another lesson.
-      const saved = (key) => HP.ui.screen === 'training' && !!HP.profile.train?.[key];
-      const stop = new AbortController();
-      try {
-        await Promise.race([
-          page.waitForFunction(saved, { polling: 'raf', timeout: 360000, signal: stop.signal }, id),
-          lessons[id](c).then(() => page.waitForFunction(saved, { timeout: 4500, signal: stop.signal }, id)),
-        ]);
-      } finally {
-        stop.abort();
-      }
-      outcome = 'reached the completion screen with its saved tick.';
+      // The lesson plays itself out, checks its own saved progress and reports what it covered.
+      outcome = await lessons[id](c, page);
     } else {
       const [contract, style] = id.split('/');
       await contracts.deploy(page, contract);

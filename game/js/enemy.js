@@ -1,4 +1,4 @@
-// Enemies: perception (vision cones, hearing, smell), squad communication, behaviours
+// Enemies: perception (vision cones, hearing), squad communication, behaviours
 'use strict';
 (function () {
   const T = HP.T, G = HP.game, F = HP.fx;
@@ -11,7 +11,6 @@
     officer: { name: 'Officer', hp: 120, walk: 60, run: 170, weapon: 'pistol', vision: 614, fov: 1, beh: 'tac', sc: .5, burst: [2, 3], rest: [.8, 1.2], xp: 80, radio: 1, officer: 1 },
     sniper: { name: 'Marksman', spr: 'rifle', hp: 80, walk: 50, run: 150, weapon: 'dmr', vision: 880, fov: .5, beh: 'sniper', sc: .5, burst: [1, 1], rest: [1.6, 2.4], aim: 1.15, hold: 1, scope: .42, xp: 50, radio: 1 },
     boss: { name: 'Boss', spr: 'heavy', big: 1.22, hp: 950, walk: 50, run: 125, weapon: 'auto12', vision: 614, fov: 1, beh: 'boss', sc: .68, burst: [2, 3], rest: [.8, 1.2], xp: 400, radio: 1, frontArmor: .5, finishAt: .12, r: 19, takedown: false, boss: 1 },
-    dog: { name: 'Hound', hp: 46, walk: 70, run: 325, weapon: null, vision: 300, fov: 1.1, beh: 'dog', sc: .46, xp: 15, smell: 150, r: 10, takedown: false },
   };
   const BARK = { spot: ['CONTACT!', 'THERE!', 'HE\'S HERE!', 'EYES ON!'], sus: ['Huh?', 'What was that?', 'Hm?', 'You hear that?'], lost: ['Lost him.', 'Where\'d he go?', 'Spread out.'], body: ['MAN DOWN!', 'We\'ve got a body!'], clear: ['Must\'ve been nothing.', 'Clear.', 'Rats.'], reload: ['Reloading!', 'Cover me!'], flank: ['Flanking!', 'Moving up!'], radio: ['All units, intruder!', 'Lock it down!'], alarm: ['Hitting the alarm!'], power: ['Power\'s out!', 'Check the breaker!', 'Lights are down!'], frag: ['FRAG OUT!', 'GRENADE!'], flashb: ['FLASH OUT!', 'Flashbang!'], push: ['Pushing!', 'Moving up!', 'Cover me, moving!'], hold: ['Holding this angle!', 'Covering!'] };
   G.tokens = 0; const NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -23,14 +22,14 @@
       this.patrol = patrol ? patrol.map(p => ({ x: (p[0] + .5) * T, y: (p[1] + .5) * T })) : null; this.pi = 0; this.home = { x, y, ang: this.ang };
       this.state = this.patrol ? 'patrol' : 'idle'; this.st = 0; this.sus = 0; this.hostileT = 0; this.lostT = 0; this.path = null; this.pathT = 0; this.dest = null;
       this.weapon = d.weapon ? Object.assign({}, HP.WEAPONS[d.weapon]) : null; if (this.weapon) { this.ammo = this.weapon.mag; this.weapon.suppressed = 0; if (this.weapon.noise < 500) this.weapon.noise = 560; this.weapon.snd = d.weapon === 'pistol' ? 'shot' : this.weapon.snd; this.weapon.speed *= .5; }
-      this.flash = !!(o.light) || (!!patrol && type !== 'dog' && !!d.weapon) || !!d.light; this.torch = this.flash; this.fireCd = 0; this.burstN = 0; this.restT = HP.rand(.2, .8); this.aimT = 0; this.reloadT = 0; this.token = false; this.react = 0; this.callT = 0;
-      this.stag = 0; this.thinkT = HP.rand(0, .5); this.lookT = 0; this.lookBase = this.ang; this.pause = 0; this.strafe = 1; this.cov = null; this.bodyT = HP.rand(0, .5); this.biteCd = 0; this.lunge = 0;
+      this.flash = !!(o.light) || (!!patrol && !!d.weapon) || !!d.light; this.torch = this.flash; this.fireCd = 0; this.burstN = 0; this.restT = HP.rand(.2, .8); this.aimT = 0; this.reloadT = 0; this.token = false; this.react = 0; this.callT = 0;
+      this.stag = 0; this.thinkT = HP.rand(0, .5); this.lookT = 0; this.lookBase = this.ang; this.pause = 0; this.strafe = 1; this.cov = null; this.bodyT = HP.rand(0, .5); this.biteCd = 0;
       this.an = { gait: 0, travelSpeed: 0, travelAngle: this.ang, sq: { x: 1, v: 0 }, rec: { x: 0, v: 0 }, hurt: 0, bang: 0, q: 0 }; this.sq = 1; this.dead = false; this.marked = false; this.grabbed = false; this.shakeX = 0; this.spin = 0;
       this.role = null; this.blind = 0; this.meleeT = 0; this.radioT = 0; this.throwT = 0; this.delayT = 0; this.shownA = 0; this.nadeN = type === 'rifle' || type === 'guard' || type === 'shield' ? 1 : 0; if (this.vip) this.nadeN = 0;
       this.noPlat = true; this.reinforce = !!o.reinforce; this.sawPlayer = false; this.seen = false;
     }
     ducked() { return this.cov && this.cov.low && this.state === 'combat' && this.aimT <= 0 && this.burstN <= 0 && this.atCover; }
-    say(k, big) { if (this.type === 'dog') return; const s = HP.pick(BARK[k]); F.text(this.x, this.y - 40, s, big ? '#ff6a5a' : '#c9d2dc', this.level, big); HP.audio.say('vo_' + k, this.x, this.y, 1.2) || HP.audio.play('radio', this.x, this.y, .5); }
+    say(k, big) { const s = HP.pick(BARK[k]); F.text(this.x, this.y - 40, s, big ? '#ff6a5a' : '#c9d2dc', this.level, big); HP.audio.say('vo_' + k, this.x, this.y, 1.2) || HP.audio.play('radio', this.x, this.y, .5); }
     // ---------- perception ----------
     canSee(p, L) {
       if (p.dead || p.level !== this.level || this.blind > 0 || p.vanishT > 0) return 0; const d = HP.dist(this.x, this.y, p.x, p.y); const combat = this.state === 'combat';
@@ -47,12 +46,11 @@
       const p = G.player; let s = this.stag > 0 ? 0 : this.canSee(p, L);
       // A firefight does not end because the one man with long eyes died: a guard already fighting keeps a clear line to a player
       // who is still shooting (muzzle flash inside the last four seconds), even past the range at which he would first notice him.
-      if (!(s > 0) && this.state === 'combat' && this.stag <= 0 && this.type !== 'dog' && this.weapon && !(this.blind > 0) && !p.dead && !p.hidden && !(p.vanishT > 0) && p.level === this.level && p.state !== 'hang' && p.state !== 'rappel' && p.state !== 'climb') {
+      if (!(s > 0) && this.state === 'combat' && this.stag <= 0 && this.weapon && !(this.blind > 0) && !p.dead && !p.hidden && !(p.vanishT > 0) && p.level === this.level && p.state !== 'hang' && p.state !== 'rappel' && p.state !== 'climb') {
         const d = HP.dist(this.x, this.y, p.x, p.y), shooting = G.time - (p.an.fireAt == null ? -9 : p.an.fireAt) < 4, R = this.def.vision * (G.alert >= 2 ? 1.12 : 1);
         if (shooting && d < Math.max(900, R) && Math.abs(HP.angDiff(this.aim, Math.atan2(p.y - this.y, p.x - this.x))) < this.def.fov * 1.5 && L.los(this.x, this.y, p.x, p.y, p.ducked() && d > 70) && !G.smokeBlocks(this.level, this.x, this.y, p.x, p.y)) s = .2;
       }
       this.seen = s > 0;
-      if (this.def.smell && !p.dead && p.level === this.level) { const d = HP.dist(this.x, this.y, p.x, p.y); if (d < this.def.smell && L.los(this.x, this.y, p.x, p.y)) { this.sus += 1.3 * dt * (1 - d / this.def.smell + .3); this.smellAt = { x: p.x, y: p.y }; } }
       if (this.state === 'combat') { if (s > 0) { this.lostT = 0; G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time }; G.seenT = 0; } else this.lostT += dt; return; }
       if (s > 0) { this.sus += s * dt * (G.alert >= 2 ? 1.7 : 1) * (this.hostileT > 0 ? 2 : 1); this.susAt = { x: p.x, y: p.y }; }
       else this.sus -= dt * (this.hostileT > 0 ? .08 : .3);
@@ -66,7 +64,7 @@
       if (this.state === 'combat') return; const first = G.alert < 3; this.setState('combat'); this.sus = 1; this.react = this.hostileT > 0 ? .25 : .5; this.callT = 1.15; this.an.bang = .9; this.lostT = 0; this.hostileT = 20; this.thinkT = 0; this.cov = null;
       const p = G.player; G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time };
       if (first) { G.stats.spotted++; F.addShake(3); HP.audio.play('alert', this.x, this.y, 1); }
-      if (this.type === 'dog') { HP.audio.play('bark', this.x, this.y, 1); G.noise(this.x, this.y, this.level, 380, 'bark', this); } else this.say('spot', true);
+      this.say('spot', true);
     }
     radio(pos, range) {
       this.radioT = 1.2;
@@ -97,7 +95,7 @@
       if (this.dead || this.state === 'combat' || this.state === 'alarmrun' || this.stag > 0) return;
       if (kind === 'step') { if (k < .12) return; this.sus = Math.min(.95, this.sus + k * .5); if (this.sus > .38) { this.susAt = { x, y }; if (this.state === 'patrol' || this.state === 'idle' || this.state === 'return') { this.setState('suspicious'); this.say('sus'); } } return; }
       if (kind === 'blast') { this.alertTo({ x, y }, true); return; }
-      if (kind === 'bark' || (kind === 'shot' && src && src.team === 1)) { this.alertTo(G.lkp || { x, y }, true); return; }
+      if (kind === 'shout' || (kind === 'shot' && src && src.team === 1)) { this.alertTo(G.lkp || { x, y }, true); return; }
       if (kind === 'shot' && src && src.team === 0 && !src.w.suppressed) { this.alertTo({ x, y }, true); return; }
       // suppressed shot, glass, light, impact, body
       this.sus = Math.max(this.sus, .55); if (this.state !== 'search') { this.alertTo({ x, y }, kind === 'glass' && G.alert >= 2); if (this.state === 'investigate') this.say('sus'); }
@@ -139,7 +137,7 @@
       this.perceive(dt, L); if (this.radioT > 0) this.radioT -= dt;
       // point blank: he stops shooting and swings the weapon at you
       if (this.meleeT > 0) { const was = this.meleeT, p = G.player; this.meleeT -= dt; this.vx *= .6; this.vy *= .6; if (was > .17 && this.meleeT <= .17 && !p.dead && p.level === this.level && HP.dist(this.x, this.y, p.x, p.y) < 56) { p.hurtMelee(this.type === 'heavy' ? 20 : this.type === 'striker' ? 14 : 10, Math.atan2(p.y - this.y, p.x - this.x)); this.an.rec.v += 220; } }
-      else if (this.state === 'combat' && this.weapon && !this.def.boss && this.type !== 'dog' && this.biteCd <= 0 && this.seen && this.reloadT <= 0) { const p = G.player; if (p.state !== 'takedown' && HP.dist(this.x, this.y, p.x, p.y) < 42) { this.meleeT = .36; this.biteCd = this.type === 'striker' ? 1.2 : 1.9; this.aim = Math.atan2(p.y - this.y, p.x - this.x); this.burstN = 0; HP.audio.play('whoosh', this.x, this.y, .6); } }
+      else if (this.state === 'combat' && this.weapon && !this.def.boss && this.biteCd <= 0 && this.seen && this.reloadT <= 0) { const p = G.player; if (p.state !== 'takedown' && HP.dist(this.x, this.y, p.x, p.y) < 42) { this.meleeT = .36; this.biteCd = this.type === 'striker' ? 1.2 : 1.9; this.aim = Math.atan2(p.y - this.y, p.x - this.x); this.burstN = 0; HP.audio.play('whoosh', this.x, this.y, .6); } }
       const fn = this['s_' + this.state]; if (fn) fn.call(this, dt, L);
       const x0 = this.x, y0 = this.y;
       this.x += this.vx * dt; this.y += this.vy * dt; L.collide(this);
@@ -149,7 +147,7 @@
       const sp = an.travelSpeed = dt > 0 ? distance / dt : 0;
       if (sp > 8) {
         an.travelAngle = Math.atan2(dy, dx);
-        const stride = this.type === 'dog' ? 56 : this.wounded() ? 54 : sp > 125 ? 102 : 75;
+        const stride = this.wounded() ? 54 : sp > 125 ? 102 : 75;
         const next = an.gait + distance / stride;
         const planted = Math.floor(next * 2) !== Math.floor(an.gait * 2);
         an.gait = next % 1;
@@ -173,7 +171,7 @@
       if (this.goTo(p, this.def.walk, dt, L)) { this.pi = (this.pi + 1) % this.patrol.length; this.pause = HP.rand(1, 2.6); this.lookBase = this.aim; this.path = null; }
     }
     s_suspicious(dt) {
-      this.vx *= .75; this.vy *= .75; const a = this.susAt || this.smellAt; if (a) this.look(Math.atan2(a.y - this.y, a.x - this.x), 4.5, dt);
+      this.vx *= .75; this.vy *= .75; const a = this.susAt; if (a) this.look(Math.atan2(a.y - this.y, a.x - this.x), 4.5, dt);
       this.peak = Math.max(this.peak || 0, this.sus);
       if (this.st > 1.3 && !this.seen) { if (this.peak > .55 && a) { this.alertTo(a, false); } else { this.setState(this.patrol ? 'patrol' : 'return'); } this.peak = 0; }
     }
@@ -213,7 +211,7 @@
       const p = G.player, d = HP.dist(this.x, this.y, p.x, p.y), vis = this.seen; const tgt = vis ? p : (G.lkp || p);
       G.combatT = 0; if (this.react > 0) { this.react -= dt; this.vx *= .7; this.vy *= .7; this.look(Math.atan2(p.y - this.y, p.x - this.x), 9, dt); return; }
       // call it in: takes a moment - drop him first and nobody else knows
-      if (this.callT > 0) { this.callT -= dt; if (this.callT <= 0) { this.radio(G.lkp || p, 950); if (this.type !== 'dog') { HP.audio.play('radio', this.x, this.y, .8); F.ring(this.x, this.y, 120, '255,90,80', this.level, .5); } G.alert = 3; } }
+      if (this.callT > 0) { this.callT -= dt; if (this.callT <= 0) { this.radio(G.lkp || p, 950); HP.audio.play('radio', this.x, this.y, .8); F.ring(this.x, this.y, 120, '255,90,80', this.level, .5); G.alert = 3; } }
       if ((this.lostT > 3.2 && G.seenT > 2.5) || this.lostT > 9 || p.level !== this.level && this.lostT > 1.2) { this.setState('search'); this.alertPos = null; this.watch = null; if (G.lkp && G.lkp.level === this.level && this.weapon) this.stageTo(G.lkp, false); else this.dest = { x: this.x, y: this.y }; this.searchN = 4; this.hostileT = 25; this.flash = !!this.def.light || this.flash; return; }
       const ta = Math.atan2(tgt.y - this.y, tgt.x - this.x);
       if (this.throwT > 0) { this.throwT -= dt; this.vx *= .6; this.vy *= .6; this.look(ta, 9, dt); if (this.throwT <= 0 && this.stag <= 0) { G.throwUtil(this, this.throwKind, this.throwAt.x, this.throwAt.y); this.an.rec.v += 160; } return; }
@@ -365,15 +363,6 @@
       if (d > 70 || !vis) this.goTo(tgt, this.def.run * (this.burstN > 0 ? .3 : 1), dt, L); else { this.vx *= .8; this.vy *= .8; }
       if (d < 38 && this.biteCd <= 0) { this.biteCd = 1.6; p.hurtMelee(16, ta); this.an.rec.v += 260; F.addShake(5); }
     }
-    b_dog(dt, L, p, d, vis, tgt, ta) {
-      if (this.lunge > 0) { this.lunge -= dt; return; }
-      if (d < 46 && vis && this.biteCd <= 0) { // anticipation (crouch) then lunge
-        this.biteCd = 1.1; this.lunge = .28; this.an.sq.x = .7; const self = this; this.vx = this.vy = 0;
-        setTimeout(() => { if (self.dead || self.stag > 0) return; self.vx = Math.cos(self.aim) * 420; self.vy = Math.sin(self.aim) * 420; self.an.sq.x = 1.3; HP.audio.play('bark', self.x, self.y, .8); if (HP.dist(self.x, self.y, p.x, p.y) < 62 && p.state !== 'roll') p.hurtMelee(15, self.aim); }, 190);
-        return;
-      }
-      this.goTo(tgt, this.def.run, dt, L);
-    }
     // ---------- damage ----------
     hit(b, hx, hy) {
       if (this.dead) return; let dmg = b.dmg; if (b.team === 0) { if (this.state !== 'combat' && !(this.hostileT > 0)) dmg *= HP.M.unawareDmg; if (G.player.focusOn) dmg *= HP.M.focusDmg; if (G.player.light < .3) dmg *= HP.M.darkDmg; if (this.blind > 0) dmg *= HP.M.blindDmg; if (HP.dist(G.player.x, G.player.y, this.x, this.y) < 110) dmg *= HP.M.pbDmg; } const fromFront = Math.cos(HP.angDiff(this.ang, b.a + Math.PI)) > .25; let head = b.crit;
@@ -398,7 +387,7 @@
       if (this.dead) return; this.dead = true; this.hp = 0; this.grabbed = false; if (this.token) { this.token = false; G.tokens--; } if (G.alarm.runner === this) G.alarm.runner = null;
       this.byTakedown = !!o.takedown && !!G.player.tdStealth; this.tdFace = this.ang; this.pose = o.pose || (this.byTakedown ? ['f_choked', 5] : null); this.reelT = 0; this.held = false; { const cd = HP.animData.chars[this.spr]; this.dk = !this.pose && cd && cd.f_death2 && o.ang != null && Math.cos(HP.angDiff(o.ang, this.ang)) > .45 ? 'f_death2' : 'f_death'; const p = G.player; if (p && !o.silent && HP.dist(p.x, p.y, this.x, this.y) < 130) p.finCd = Math.min(p.finCd, .2); } this.deadT = 0; this.deadAng = (o.ang != null ? o.ang : this.ang) + HP.rand(-.4, .4); this.spinV = o.takedown ? 0 : HP.rand(-5, 5); this.pool = o.takedown ? 1 : 0; this.noBlood = !!o.takedown; this.flash = false; this.role = null; this.blind = 0;
       const f = o.force || 0; this.vx = Math.cos(o.ang || 0) * f; this.vy = Math.sin(o.ang || 0) * f; this.sq = o.takedown ? .9 : .7;
-      if (this.weapon && !o.takedown && this.type !== 'dog') F.dropGun(this.x, this.y, o.ang != null ? o.ang : this.ang, this.level, this.spr !== 'guard' && this.spr !== 'vip' && this.spr !== 'officer' && this.spr !== 'shield');
+      if (this.weapon && !o.takedown) F.dropGun(this.x, this.y, o.ang != null ? o.ang : this.ang, this.level, this.spr !== 'guard' && this.spr !== 'vip' && this.spr !== 'officer' && this.spr !== 'shield');
       const wasCombat = this.state === 'combat'; this.state = 'dead'; G.bodies.push({ x: this.x, y: this.y, level: this.level, found: false, e: this });
       const S = G.stats; S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
         S.vipKilled = true;
@@ -413,7 +402,6 @@
       if (!o.takedown && !o.finisher) { const quiet = !wasCombat && !G.alarm.on && G.alert < 3 && !o.loud && !(o.weaponKind && !o.silent);   // a silent kill is one nobody could have heard
         HP.addXP(this.def.xp * (o.head ? 1.5 : 1) * (quiet ? 1.5 : 1), o.head ? 'Headshot' : quiet ? 'Silent kill' : 'Kill'); }
       if (!o.takedown) { HP.audio.play('bodyfall', this.x, this.y, .7); G.noise(this.x, this.y, this.level, o.silent ? 70 : 150, 'body', p); }
-      if (this.type === 'dog' && !o.takedown) HP.audio.play('bark', this.x, this.y, .4, .6);
       // anyone who watches him drop knows which way the shot came from
       if (!o.takedown) { const L = G.levels[this.level]; for (const w of G.enemies) { if (w === this || w.dead || w.level !== this.level || w.state === 'combat' || w.blind > 0 || w.stag > 0) continue; const d = HP.dist(w.x, w.y, this.x, this.y); if (d > 430 || Math.abs(HP.angDiff(w.aim, Math.atan2(this.y - w.y, this.x - w.x))) > w.def.fov * 1.25 || !L.los(w.x, w.y, this.x, this.y)) continue;
           w.sus = Math.max(w.sus, .9); w.hostileT = 22; if (w.canSee(p, L) > 0) w.spot(); else { const a = o.ang != null ? o.ang : this.ang; w.alertTo({ x: this.x - Math.cos(a) * 200, y: this.y - Math.sin(a) * 200 }, true); w.delayT = HP.rand(.3, .7); } } }
@@ -434,14 +422,6 @@
         A.draw(c, CH, k, f, ang, px, py, { facing, shadow: sh, shadowOnly: true, sc: o.sc });
         return () => A.draw(c, CH, k, f, ang, px, py, {...o, facing});
       };
-      if (t === 'dog') {
-        let k, f;
-        if (this.dead) { k = 'f_death'; f = A.frame(CH, k, this.deadT); a = this.deadAng + Math.PI; o.sq = 1; sh[2] = this.noSh ? 0 : .28; }
-        else if (this.lunge > 0) { k = 'f_bite'; f = Math.min(2, Math.floor((1 - this.lunge / .28) * 3)); }
-        else if (sp > 30) { k = 'f_run'; f = Math.floor(an.gait * 6); }
-        else { k = 'f_stand'; f = A.frame(CH, k, tm + this.x * .01); }
-        put(k, f, a, x, y)(); return;
-      }
       const has = k => HP.animData.chars[CH] && HP.animData.chars[CH][k];
       if (this.dead) { o.sq = 1; sh[0] = 3; sh[1] = 4; sh[2] = this.noSh ? 0 : .3; if (this.pose && has(this.pose[0])) put(this.pose[0], this.pose[1], this.tdFace, x, y)(); else { const dk = this.dk || 'f_death'; put(dk, A.frame(CH, dk, this.deadT), this.deadAng + (dk === 'f_death2' ? 0 : Math.PI), x, y)(); } return; }
       if (this.held && has('f_held')) { put('f_held', Math.floor((G.player.an.gait || 0) * 4), a, x, y)(); return; }

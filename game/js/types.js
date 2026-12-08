@@ -14,8 +14,6 @@
     medic: { n: 'MEDIC', col: '#6fe09a', g: 'plus', how: 'Gets downed men back up. Take him first or the fight never ends.' },
     hunter: { n: 'HUNTER', col: '#c08cff', g: 'eye', how: 'Sharp eyes, a torch, fast on his feet. He searches hiding places: move on after he has seen you.' },
     droneop: { n: 'DRONE OPERATOR', col: '#7fe0ff', g: 'diam', how: 'His drone lights and marks you. Shoot the drone or put him down and it falls.' },
-    handler: { n: 'DOG HANDLER', col: '#d9a441', g: 'paw', how: 'The hound smells you through the dark. Drop the handler and the dog loses its lead.' },
-    dog: { n: 'HOUND', col: '#d9a441', g: null, how: 'Cannot be killed and smells you in the dark. Stay away, throw a coin, or deal with the handler.' },
     boss: { n: 'TARGET', col: '#ff4040', g: 'skull', how: 'Heavy health. DEAD EYE him from cover, flash him, and work his blind side.' },
     operator: { n: 'SECURITY OPERATOR', col: '#8fd0ff', g: 'screen', post: 1, how: 'Watches every camera and sends the men. Drop him at his desk or KILL FEEDS on the console: cameras, tripwires, drones and radios die.' },
   };
@@ -33,7 +31,6 @@
     else if (g === 'plus') { c.rect(-r * .22, -r * .75, r * .44, r * 1.5); c.rect(-r * .75, -r * .22, r * 1.5, r * .44); }
     else if (g === 'eye') { c.moveTo(-r * .85, 0); c.quadraticCurveTo(0, -r * .85, r * .85, 0); c.quadraticCurveTo(0, r * .85, -r * .85, 0); c.moveTo(r * .3, 0); c.arc(0, 0, r * .3, 0, 7, true); }
     else if (g === 'diam') { c.moveTo(0, -r * .85); c.lineTo(r * .7, 0); c.lineTo(0, r * .85); c.lineTo(-r * .7, 0); c.closePath(); }
-    else if (g === 'paw') { c.arc(0, r * .25, r * .42, 0, 7); for (const [x, y] of [[-.55, -.25], [-.2, -.6], [.2, -.6], [.55, -.25]]) { c.moveTo(x * r + r * .2, y * r); c.arc(x * r, y * r, r * .2, 0, 7); } }
     else if (g === 'screen') { c.rect(-r * .85, -r * .75, r * 1.7, r * 1.1); c.rect(-r * .14, r * .35, r * .28, r * .3); c.rect(-r * .5, r * .62, r, r * .2); }
     else if (g === 'skull') { c.arc(0, -r * .15, r * .65, 0, 7); c.rect(-r * .35, r * .3, r * .7, r * .45); }
     c.fill(g === 'cross' || g === 'eye' ? 'evenodd' : 'nonzero');
@@ -42,7 +39,7 @@
   const d0 = EP.draw; EP.draw = function (c) {
     const r = d0.call(this, c);
     const visibility = this.shownA * (this.exA == null ? 1 : this.exA);
-    if (visibility < .03 || this.dead || this.gdStash || this.type === 'dog' || this.grabbed) return r; const k = key(this), t = TY[k]; if (!t || !t.g || (k === 'guard' && !this.trait)) return r;
+    if (visibility < .03 || this.dead || this.gdStash || this.grabbed) return r; const k = key(this), t = TY[k]; if (!t || !t.g || (k === 'guard' && !this.trait)) return r;
     const x = this.x, y = this.y - 33 * (this.def.big || 1); c.save(); c.translate(x, y); c.globalAlpha *= .92 * visibility; c.fillStyle = 'rgba(8,11,15,.78)'; c.beginPath(); c.arc(0, 0, 7.5, 0, 7); c.fill(); c.strokeStyle = t.col; c.lineWidth = 1.2; c.stroke(); c.fillStyle = t.col; glyph(c, t.g, 5.2); c.restore(); return r;
   };
   // first quiet look at a new type: name him and say how he is beaten (once per profile; again from the briefing)

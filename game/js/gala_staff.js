@@ -94,7 +94,7 @@
     const put = (e, q) => { if (dist(e.x, e.y, q.x, q.y) > 8 || dist(e.home.x, e.home.y, q.x, q.y) > 8) { e.x = q.x; e.y = q.y; e.vx = e.vy = 0; e.path = null; } const ang = q.ang != null ? q.ang : e.home.ang; e.home = { x: q.x, y: q.y, ang }; e.ang = e.aim = e.lookBase = ang; };
     let a = null, b = null; const free = [], mine = [], held = {};
     for (const e of G.enemies) {
-      if (e.reinforce || e.type === 'dog') continue;
+      if (e.reinforce) continue;
       const en = e.idx != null ? m.enemies[e.idx] : null, own = en && en[5] && en[5].job;
       if (e.secOp || e.secDoor) { e.job = { k: 'sec', n: e.secOp ? 'SECURITY OPERATOR' : 'SECURITY ROOM DOOR', d: 'security room', owner: 'secroom' }; continue; }
       if (e.galaT) {
@@ -252,7 +252,7 @@
     const door = L.doors.get(Math.floor((v.y + Math.sin(a) * 20) / T) * L.w + Math.floor((v.x + Math.cos(a) * 20) / T)); if (door) door.hold = .8;
     move(v, L, dt); return false;
   }
-  const okGuard = (e, v) => !e.dead && e.weapon && e.type !== 'dog' && !e.gdSurr && !e.galaT && !e.tag && !e.secOp && e.level === v.level && e.state !== 'combat' && e.state !== 'alarmrun' && !e.grabbed;
+  const okGuard = (e, v) => !e.dead && e.weapon && !e.gdSurr && !e.galaT && !e.tag && !e.secOp && e.level === v.level && e.state !== 'combat' && e.state !== 'alarmrun' && !e.grabbed;
   function nearestGuard(v, L) {
     const c = G.enemies.filter(e => okGuard(e, v)).sort((a, b) => dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y));
     for (const e of c.slice(0, 4)) { const p = L.path(v.x, v.y, e.x, e.y, null); if (p && p.length) return [e, p]; if (dist(e.x, e.y, v.x, v.y) < 60) return [e, []]; }

@@ -19,7 +19,6 @@ module.exports = async (page) => {
       };
       for (const e of enemies) {
         e.shownA=1; e.noSh=true; check(e,'idle');
-        if(e.type==='dog') continue;
         for(const key of ['radio','callout','pulled']){e.playAnim(key);check(e,key);}
         e.gdSurr=true; check(e,'surrender'); e.gdSurrAt=G.time-2;check(e,'handsup');
         e.grabbed=true; p.victim=e; p.state='takedown'; p.tdD=1;

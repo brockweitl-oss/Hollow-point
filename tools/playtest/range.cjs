@@ -11,7 +11,7 @@ module.exports = async (page) => {
         };
       HP.profile.mission = 'casino';
       HP.go('training');
-      check(document.querySelectorAll('#tr-body [data-train]').length === 10, 'range/list');
+      check(document.querySelectorAll('#tr-body [data-train]').length === 2, 'range/list');
       HP.save('resume', { mission: 'casino', cp: { x: 8 } });
       const initial = JSON.stringify(HP.profile);
       document.querySelector('#tr-body [data-train="range"]').click();

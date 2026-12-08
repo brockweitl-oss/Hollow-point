@@ -2,7 +2,7 @@ module.exports = async page => {
   await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true });
   await page.evaluate(() => {
     const G = HP.game, I = HP.input, T = HP.T, dt = 1 / 60;
-    G.start(HP.missions.tr7);
+    G.start(HP.missions.range);
     const p = G.player;
     const level = new HP.Level(['        ', ' ...... ', ' ..g... ', ' ..==#. ', ' ...... ', '        '], 0);
     level.props = [{ tx: 5, ty: 3, w: 1, h: 1 }];

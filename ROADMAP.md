@@ -47,11 +47,10 @@ State at build 0.35. Each item of the improvement plan is marked DONE, PARTLY or
 
 ### 3. Combat and controls
 
-1. **Feel pass on a real phone.** OPEN. Only desktop Chrome with a touch viewport has been used.
-2. **Blind fire from cover and a flanked warning.** DONE.
-3. **Weapon identity.** PARTLY. Shotgun shells and door breaching and the suppressed scout rifle exist. Per-gun recoil, reload rhythm and audio have not been checked by ear.
-4. **Gadgets per approach.** DONE. Darts, sleep gas, jammer, lockpick, mines and breaching charges all have effects.
-5. **Hit readability.** DONE. Hit flashes and a kill confirm.
+1. **Blind fire from cover and a flanked warning.** DONE.
+2. **Weapon identity.** PARTLY. Shotgun shells and door breaching and the suppressed scout rifle exist. Per-gun recoil, reload rhythm and audio have not been checked by ear.
+3. **Gadgets per approach.** DONE. Darts, sleep gas, jammer, lockpick, mines and breaching charges all have effects.
+4. **Hit readability.** DONE. Hit flashes and a kill confirm.
 
 ### 4. Progression and loot
 
@@ -95,7 +94,7 @@ State at build 0.35. Each item of the improvement plan is marked DONE, PARTLY or
 
 - Wraith accelerates and brakes through stick changes. Walking and running advance the leg animation with ground travel.
 - Window crossings meet the pane before it breaks. Ledge movement follows the direction of travel, and pulling onto a perch preserves height through the transition.
-- Guards and dogs plant their feet at obstacles. Their animation and footstep cues follow the distance they actually move.
+- Guards plant their feet at obstacles. Their animation and footstep cues follow the distance they actually move.
 - The portable playtest runner includes stride, patrol and traverse scenarios for these transitions.
 
 ## Prototype build 0.31
