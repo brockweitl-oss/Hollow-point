@@ -58,7 +58,11 @@
       // regen to next third after a quiet moment
       this.regenT -= dt; if (this.regenT <= 0 && this.hp < this.maxHp) { const seg = this.maxHp / 3, cap = Math.ceil(this.hp / seg - .001) * seg; this.hp = Math.min(Math.min(cap, this.maxHp), this.hp + 9 * dt); }
       // focus (bullet time)
-      if (I.pressed.focus) this.onFocusButton();
+      if (I.pressed.cancelFocus && this.focusOn) this.onFocusButton();
+      else if (I.pressed.focus) {
+        if (I.desktop && this.focusOn && this.tags.length) this.endFocus(true);
+        else this.onFocusButton();
+      }
       if (this.focusOn) { this.focus -= 11 * HP.M.focusDrain * rdt; F.slowmo(.1, .12); if (this.focus <= 0) { this.focus = 0; this.endFocus(true); } else if (I.pressed.fire && this.tags.length) this.endFocus(true); else if (this.state !== 'normal' && this.state !== 'dive' && this.state !== 'roll') this.endFocus(false); }
       if (I.pressed.nv) this.toggleNV(); if (I.pressed.torch) this.toggleTorch(); if (I.pressed.laser) this.toggleLaser();
       if (I.pressed.melee && this.state === 'melee' && this.st > .1) this.meleeBuf = true;
@@ -191,18 +195,19 @@
       HP.audio.play('ui', null, null, .5); }
     utilInput() {
       if (I.held.util && this.util[this.utilSel] <= 0) { if (I.pressed.util) { this.cycleUtil(); if (this.util[this.utilSel] <= 0) F.text(this.x, this.y - 30, 'NO UTILITY', '#889', this.level); } return; }
-      if (I.held.util) {
+      if (I.held.util || (I.mouse.used && I.pressed.util && this.util[this.utilSel] > 0)) {
         let tx, ty; const tg = this.target;
-        if (I.mode === 'twin' && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
-        else if (I.mouse.used && !('ontouchstart' in window)) { const w = HP.screenToWorld(I.mouse.x, I.mouse.y); tx = w.x; ty = w.y; }
+        if (I.mouse.used) { const w = HP.screenToWorld(I.mouse.x, I.mouse.y); tx = w.x; ty = w.y; }
+        else if (I.mode === 'twin' && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
         else if (I.drag.util && Math.hypot(I.drag.util.x, I.drag.util.y) > 14) { const k = 4.4 / (HP.render.cam.zoom || 1); tx = this.x + I.drag.util.x * k; ty = this.y + I.drag.util.y * k; this.utilDragged = true; }
         else if (tg) { tx = tg.x; ty = tg.y; }
         else if (I.move.mag > .25) { tx = this.x + I.move.x / I.move.mag * 250; ty = this.y + I.move.y / I.move.mag * 250; }
         else { tx = this.x + Math.cos(this.ang) * 250; ty = this.y + Math.sin(this.ang) * 250; }
         const d = HP.dist(this.x, this.y, tx, ty), k = HP.clamp(d, 70, 380) / (d || 1); this.aimUtil = { x: this.x + (tx - this.x) * k, y: this.y + (ty - this.y) * k, kind: this.utilSel };
-      } else if (this.aimUtil) {
+      }
+      if (!I.held.util && this.aimUtil) {
         const dragged = this.utilDragged; this.utilDragged = false;
-        if (I.released.util && I.holdTime.util < .25 && !dragged && ('ontouchstart' in window)) this.cycleUtil();   // a quick tap swaps what is in hand
+        if (I.released.util && I.holdTime.util < .25 && !dragged && !I.mouse.used && ('ontouchstart' in window)) this.cycleUtil();   // a quick tap swaps what is in hand
         else if (I.released.util) { const a = this.aimUtil; if (a.kind !== 'coin') this.util[a.kind]--; this.ang = Math.atan2(a.y - this.y, a.x - this.x); G.throwUtil(this, a.kind, a.x, a.y); if (this.cover) this.peekT = .4; if (this.util[a.kind] <= 0) this.cycleUtil(); }
         this.aimUtil = null;
       }
@@ -311,18 +316,37 @@
     }
     aimAndFire(dt, rdt, L) {
       const w = this.w, twin = I.mode === 'twin';
-      if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.cover && !this.cover.low && !this.cover.go ? this.coverPick(L) : this.pickTarget(L); this.lockT = .12; }
+      const cursor = I.mouse.used ? HP.screenToWorld(I.mouse.x, I.mouse.y) : null;
+      if (cursor) {
+        const enemy = HP.ui.enemyAt(I.mouse.x, I.mouse.y);
+        const cover = this.cover;
+        if (cover && !cover.low && !cover.go) {
+          const home = cover.home || this;
+          cover.peek = L.los(home.x, home.y, cursor.x, cursor.y) ? null :
+            this.coverPeeks(L, home.x, home.y).find(p => L.los(p.x, p.y, cursor.x, cursor.y));
+        }
+        const origin = cover?.peek || this;
+        this.target = enemy && !enemy.grabbed && enemy.type !== 'dog' && !(G.whiteout > 1.1) &&
+          HP.dist(cursor.x, cursor.y, enemy.x, enemy.y) <= enemy.r + 4 &&
+          HP.dist(origin.x, origin.y, enemy.x, enemy.y) <= w.range &&
+          L.los(origin.x, origin.y, enemy.x, enemy.y) && !G.smokeBlocks(this.level, origin.x, origin.y, enemy.x, enemy.y)
+          ? enemy : null;
+        this.lockT = 0;
+      } else if (this.lockT <= 0 || (this.target && (this.target.dead || this.target.level !== this.level))) { this.target = this.cover && !this.cover.low && !this.cover.go ? this.coverPick(L) : this.pickTarget(L); this.lockT = .12; }
       let want = this.moveAng, turn = 9; this.firing = false; const tg = this.target;
-      if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
-      else if (I.mouse.used && twin) { const wp = HP.screenToWorld(I.mouse.x, I.mouse.y); want = Math.atan2(wp.y - this.y, wp.x - this.x); turn = 20; this.manualHeading = want; }
+      if (cursor) {
+        const dx = cursor.x - this.x, dy = cursor.y - this.y;
+        want = Math.hypot(dx, dy) > 4 ? Math.atan2(dy, dx) : this.ang;
+      } else if (twin && I.aim.active) { want = Math.atan2(I.aim.y, I.aim.x); turn = 20; this.manualHeading = want; }
       else if (twin && this.manualHeading != null) want = this.manualHeading;
       else if (tg) { want = Math.atan2(tg.y - this.y, tg.x - this.x); turn = 14; }
       else if (this.cover) want = Math.atan2(-this.cover.ny, -this.cover.nx) + Math.PI; // back to wall
       if (this.shotLight) { want = Math.atan2(this.shotLight.y - this.y, this.shotLight.x - this.x); turn = 18; }
-      this.ang = HP.turnTo(this.ang, want, turn * dt * (this.focusOn ? 2.2 : 1));
+      this.ang = cursor ? want : HP.turnTo(this.ang, want, turn * dt * (this.focusOn ? 2.2 : 1));
       // decide to fire
       let fire = false; const aimed = Math.abs(HP.angDiff(this.ang, want)) < .09;
       if (this.shotLight) { fire = aimed; }
+      else if (cursor) fire = !this.focusOn && !!(I.held.fire || I.pressed.fire);
       else if (twin) fire = !!I.held.fire;
       else if (this.focusOn) fire = false;   // dead eye: you are choosing shots, not taking them
       else if (I.held.fire) fire = true;

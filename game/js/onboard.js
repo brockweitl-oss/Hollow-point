@@ -34,10 +34,10 @@
     if (U.tipsOff || U.showingUseHint || U.screen !== 'play' || p.dead || G.raid || !G.mission || G.mission.id !== 'tower' || (HP.profile.cleared || {}).tower) return;
     const S = G.stats, o = G.objective(), C = O.c; let s = null;
     const once = (k, secs) => { if (!C[k]) C[k] = G.time; return G.time - C[k] < secs; };
-    if (G.alert === 3 && once('seen', 9)) s = 'Seen. Tap COVER to slide to a wall or desk. Hold FIRE to pop out, let go to duck back. Break line of sight and they lose you.';
-    else if (p.level === 1 && !O.land) s = 'Walk to a ring on the roof edge and tap RAPPEL. The middle rope drops you beside a guard looking the other way.';
-    else if (p.level === 0 && G.alert < 2 && !S.kills && !S.takedowns && G.time - O.land < 45) s = 'He is watching the city. CROUCH, keep out of his torch beam, come up behind him and tap MELEE.';
-    else if (p.level === 0 && G.alert < 2 && o && o.id === 'drive' && (S.kills || S.takedowns) && once('safe', 9)) s = 'Follow the amber arrow to the safe. A camera shows a pale wedge: tap it to shoot it out.';
+    if (G.alert === 3 && once('seen', 9)) s = HP.input.desktop ? 'Press Q near cover. Hold the left mouse button to lean out and fire. Release it to duck.' : 'Seen. Tap COVER to slide to a wall or desk. Hold FIRE to pop out, let go to duck back. Break line of sight and they lose you.';
+    else if (p.level === 1 && !O.land) s = HP.input.desktop ? 'Approach a roof ring and press E to rappel. The middle rope lands behind a guard.' : 'Walk to a ring on the roof edge and tap RAPPEL. The middle rope drops you beside a guard looking the other way.';
+    else if (p.level === 0 && G.alert < 2 && !S.kills && !S.takedowns && G.time - O.land < 45) s = HP.input.desktop ? 'Press C to crouch. Stay out of his torch beam and press V from behind.' : 'He is watching the city. CROUCH, keep out of his torch beam, come up behind him and tap MELEE.';
+    else if (p.level === 0 && G.alert < 2 && o && o.id === 'drive' && (S.kills || S.takedowns) && once('safe', 9)) s = HP.input.desktop ? 'Follow the amber arrow to the safe. You can shoot the camera with the left mouse button.' : 'Follow the amber arrow to the safe. A camera shows a pale wedge: tap it to shoot it out.';
     else if (o && o.id === 'exfil' && p.level === 0 && once('exfil', 14)) s = 'You have the drive. Follow the arrow to a rope or the stairs, then the helipad on the roof.';
     if (s) { U.tip = s; U.tipT = 3; }
   }

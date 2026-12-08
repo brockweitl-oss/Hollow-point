@@ -64,7 +64,8 @@
     if (st.kind === 'aim') I.aim.active = m > .35;
   }
   I.onTouchStart = e => {
-    I.mouse.used = false;
+    I.clearDesktopControls();
+    I.desktop = I.mouse.used = false;
     if (HP.ui && HP.ui.onTap && HP.ui.blocking()) { for (const t of e.changedTouches) HP.ui.onTap(t.clientX, t.clientY); e.preventDefault(); return; }
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY;
@@ -126,32 +127,102 @@
     }
     if (e.cancelable) e.preventDefault();
   };
-  // keyboard / mouse
-  const keys = {};
-  const KEYMAP = { ' ': 'roll', e: 'action', q: 'cover', c: 'stance', n: 'nv', t: 'torch', l: 'laser', f: 'focus', tab: 'swap', r: 'reload', x: 'prone', escape: 'pause', p: 'pause', shift: 'sprint', v: 'melee', g: 'util', h: 'utilsel', z: 'sig' };
-  addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(); if (keys[k]) return; keys[k] = true;
-    if (KEYMAP[k]) { press(KEYMAP[k]); e.preventDefault(); }
-    if (k >= '1' && k <= '4') { I.pressed['slot' + k] = true; }
-    if (k === '`') I.pressed.debug = true;
-    if (k === '-' || k === '=') { I.zoom = HP.clamp(I.zoom * (k === '-' ? .87 : 1.15), .5, 1.7); HP.save('zoom', I.zoom); }
-  });
-  addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys[k] = false; if (KEYMAP[k]) release(KEYMAP[k]); });
-  I.onMouseMove = e => { if (I.mouse.rdown) { I.pan.x -= e.clientX - I.mouse.x; I.pan.y -= e.clientY - I.mouse.y; I.pan.idle = 0; } I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.used = true; };
-  I.onWheel = e => { I.zoom = HP.clamp(I.zoom * (e.deltaY > 0 ? .9 : 1.11), .5, 1.7); HP.save('zoom', I.zoom); e.preventDefault(); };
-  I.onMouseDown = e => {
-    if (HP.ui && HP.ui.blocking()) { HP.ui.onTap(e.clientX, e.clientY); return; }
-    if (e.button === 2 || e.button === 1) { I.mouse.rdown = true; I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.pan.idle = 0; e.preventDefault(); return; }
-    if (HP.ui && HP.ui.hudTap && HP.ui.hudTap(e.clientX, e.clientY)) return;
-    I.mouse.down = true; I.mouse.used = true; press('fire');
+  // Physical key positions keep movement consistent across keyboard layouts.
+  const actions = {
+    Space: 'roll', KeyE: 'action', KeyQ: 'cover', KeyC: 'stance', KeyN: 'nv',
+    KeyT: 'torch', KeyL: 'laser', KeyF: 'focus', Tab: 'swap', KeyR: 'reload', Backspace: 'cancelFocus',
+    KeyX: 'prone', Escape: 'pause', KeyP: 'pause', ShiftLeft: 'sprint', ShiftRight: 'sprint',
+    KeyV: 'melee', KeyG: 'util', KeyH: 'utilsel', KeyZ: 'sig',
+    Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Backquote: 'debug',
   };
-  I.onMouseUp = () => { I.mouse.rdown = false; if (I.mouse.down) { I.mouse.down = false; release('fire'); } };
+  const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'AltLeft', 'AltRight']);
+  const keys = new Set();
+  const panButtons = new Set();
+  const inField = () => HP.ui?.screen === 'play' && !HP.story?.cs?.open && !HP.game?.done;
+  I.desktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function mousePosition(e) {
+    I.desktop = true;
+    I.mouse.used = true;
+    I.mouse.x = e.clientX;
+    I.mouse.y = e.clientY;
+  }
+  function cancelAction(id) {
+    if (!id) return;
+    I.held[id] = Math.max(0, (I.held[id] || 0) - 1);
+    if (!I.held[id]) { delete I.pressed[id]; delete I.released[id]; }
+  }
+  I.clearDesktopControls = () => {
+    if (keys.has('KeyG') && HP.game?.player) HP.game.player.aimUtil = null;
+    for (const code of keys) cancelAction(actions[code]);
+    keys.clear();
+    if (I.kbMove) { I.move.x = I.move.y = I.move.mag = 0; I.kbMove = false; }
+    if (I.mouse.down) cancelAction('fire');
+    I.mouse.down = I.mouse.rdown = false;
+    panButtons.clear();
+  };
+  addEventListener('blur', I.clearDesktopControls);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) I.clearDesktopControls(); });
+  addEventListener('keydown', e => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || (e.altKey && e.code === 'Tab') ||
+        e.target.closest?.('input,textarea,select,[contenteditable="true"]') || HP.story?.cs?.open) return;
+    const code = e.code;
+    if (HP.bag?.open) {
+      if (code === 'Escape' && !e.repeat) { e.preventDefault(); HP.bag.close(); }
+      return;
+    }
+    if (HP.ui?.screen === 'map' && (code === 'KeyM' || code === 'Escape')) {
+      e.preventDefault(); if (!e.repeat) HP.go('back'); return;
+    }
+    if (inField() && code === 'KeyM') {
+      e.preventDefault(); if (!e.repeat) { I.desktop = true; HP.go('map'); } return;
+    }
+    const pausing = HP.ui?.screen === 'pause' && actions[code] === 'pause';
+    if (!pausing && !inField()) return;
+    const zoom = code === 'Minus' || code === 'Equal';
+    if (!movement.has(code) && !actions[code] && !zoom) return;
+    e.preventDefault();
+    if (keys.has(code) || e.repeat) return;
+    keys.add(code);
+    I.desktop = true;
+    if (actions[code]) press(actions[code]);
+    if (zoom) { I.zoom = HP.clamp(I.zoom * (code === 'Minus' ? .87 : 1.15), .5, 1.7); HP.save('zoom', I.zoom); }
+  });
+  addEventListener('keyup', e => {
+    if (keys.delete(e.code) && actions[e.code]) release(actions[e.code]);
+  });
+  I.onMouseMove = e => {
+    if (!inField() || e.sourceCapabilities?.firesTouchEvents) return;
+    if (I.mouse.rdown) { I.pan.x -= e.clientX - I.mouse.x; I.pan.y -= e.clientY - I.mouse.y; I.pan.idle = 0; }
+    mousePosition(e);
+  };
+  I.onWheel = e => {
+    if (!inField() || HP.bag?.open || e.ctrlKey || !e.deltaY) return;
+    I.zoom = HP.clamp(I.zoom * (e.deltaY > 0 ? .9 : 1.11), .5, 1.7);
+    HP.save('zoom', I.zoom); e.preventDefault();
+  };
+  I.onMouseDown = e => {
+    if (!inField() || e.sourceCapabilities?.firesTouchEvents) return;
+    mousePosition(e);
+    if (HP.bag?.open) { if (e.button === 0) HP.bag.close(); return; }
+    if (e.button === 2 || e.button === 1) {
+      panButtons.add(e.button); I.mouse.rdown = true; I.pan.idle = 0; e.preventDefault(); return;
+    }
+    if (e.button !== 0 || I.mouse.down) return;
+    if (HP.ui.hudTap?.(e.clientX, e.clientY) || HP.game.player?.focusOn) return;
+    I.mouse.down = true; press('fire');
+  };
+  I.onMouseUp = e => {
+    if (e.button === 0 && I.mouse.down) { I.mouse.down = false; release('fire'); }
+    panButtons.delete(e.button); I.mouse.rdown = panButtons.size > 0;
+  };
   I.update = dt => {
     // keyboard movement
-    let kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-    let ky = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+    let kx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    let ky = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
     if (kx || ky) {
-      const l = Math.hypot(kx, ky); const sp = keys.shift ? 1 : .7;
+      const l = Math.hypot(kx, ky); const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const quiet = keys.has('AltLeft') || keys.has('AltRight');
+      const sp = sprint ? 1 : quiet ? .35 : .7;
       I.move.x = kx / l * sp; I.move.y = ky / l * sp; I.move.mag = sp; I.kbMove = true;
     } else if (I.kbMove) { I.move.x = I.move.y = I.move.mag = 0; I.kbMove = false; }
     // the camera drifts back to the Wraith once you let go, at once if he moves

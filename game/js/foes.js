@@ -190,7 +190,7 @@
   const la0 = G.lightAt; G.lightAt = (level, x, y) => { let v = la0(level, x, y); if (G.drones && G.drones.length) for (const d of G.drones) if (!d.dead && d.level === level) { const q = dist(d.x, d.y, x, y); if (q < d.R && G.levels[level].los(d.x, d.y, x, y)) v += .85 * (1 - q / d.R * .6); } return Math.min(1, v); };
   // tap a drone to shoot it, exactly like a lamp or a camera
   const tap0 = U.hudTap; U.hudTap = (x, y) => {
-    if (U.screen === 'play' && G.drones && G.drones.length) { const w = HP.render.w, hit = r => r && x > r[0] && x < r[2] && y > r[1] && y < r[3];
+    if (!HP.input.desktop && U.screen === 'play' && G.drones && G.drones.length) { const w = HP.render.w, hit = r => r && x > r[0] && x < r[2] && y > r[1] && y < r[3];
       if (!(x > w - 54 && y < 54) && !hit(U.wpR) && !(U.chips || []).some(q => hit(q.r))) { const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
         for (const d of G.drones) if (!d.dead && d.level === p.level && d.a > .3 && dist(d.x, d.y, wp.x, wp.y) < 36) { if (dist(p.x, p.y, d.x, d.y) < p.w.range * 1.2 && L.los(p.x, p.y, d.x, d.y)) { p.shotLight = d; d.tapT = 2.5; } else F.text(d.x, d.y - 18, 'NO SHOT', '#889', p.level); return true; } } }
     return tap0(x, y);

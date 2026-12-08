@@ -246,7 +246,7 @@
   const flash = (s, i) => { B.msg = { s, t: performance.now() + 900 }; B.bad = i == null ? -1 : i; HP.audio.play('ui', null, null, .6); HP.buzz && HP.buzz(30); paint(); setTimeout(() => { B.bad = -1; paint(); }, 950); };
   const ground = () => { const p = G.player, pile = (G.boxes || []).find(b => b.type === 'pile' && b.level === p.level && HP.dist(b.x, b.y, p.x, p.y) < 56); return pile ? { kind: 'pile', items: pile.items, title: 'DROPPED HERE', x: pile.x, y: pile.y, c: pile } : { kind: 'ground', items: [], title: 'AT YOUR FEET', x: p.x, y: p.y, level: p.level }; };
   const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) put(near.items, items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
-  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
+  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); I.clearDesktopControls(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
   function closeP() {
     if (!B.open) return; B.open = false; el.style.display = 'none'; endDrag(); hideBtns(false); const s = B.src; B.src = null; B.sel = null; if (!s) return;
     if (s.kind === 'body') { const e = s.e; e.looted = true; if (s.items.length) { const p = G.player, d = HP.dist(e.x, e.y, p.x, p.y) || 1, k = Math.min(1, 26 / d); mkPile(e.level, e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k, s.items.splice(0)); } }
@@ -326,7 +326,7 @@
     addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('resize', () => { if (B.open) { endDrag(); paint(); } }); }
   document.body.addEventListener('click', ev => { const b = ev.target.closest('[data-bag="pause"]'); if (!b) return; HP.go('resume'); openP(); });
   { const row = document.querySelector('#scr-pause .row'); if (row) { const b = document.createElement('button'); b.dataset.bag = 'pause'; b.textContent = 'Bag'; row.appendChild(b); } }
-  addEventListener('keydown', ev => { if ((ev.key === 'b' || ev.key === 'B') && U.screen === 'play' && !ev.repeat) { if (B.open) closeP(); else openP(); } });
+  addEventListener('keydown', ev => { if (ev.code === 'KeyB' && U.screen === 'play' && !HP.story?.cs?.open && !ev.ctrlKey && !ev.metaKey && !ev.repeat) { if (B.open) closeP(); else openP(); } });
 
   // ---------- searching ----------
   const openBox = (b) => { const p = G.player; if (!b.seen) { b.seen = 1; G.stats.loot = (G.stats.loot || 0) + 1; } b.opened = true; if (!b.items.length) { F.text(b.x, b.y - 26, 'EMPTY', '#889', b.level); return; } if (b.type !== 'pile') { HP.audio.play('door', b.x, b.y, .35, 1.5); G.noise(b.x, b.y, b.level, 70, 'step', null); } openP({ kind: b.type === 'pile' ? 'pile' : 'box', items: b.items, title: TITLE[b.type], x: b.ax, y: b.ay, c: b }); HP.audio.play('pickup', null, null, .4); p.an.sq.x = .92; };

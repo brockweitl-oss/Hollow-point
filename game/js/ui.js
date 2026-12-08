@@ -63,14 +63,37 @@
     utilsel: 'Choose a gadget, then hold THROW to aim and release to use it.',
     reload: 'RELOAD uses your reserves. Reload behind cover when you can.',
   };
+  const keyboardHints = {
+    move: 'Move with WASD. Hold Shift to sprint.',
+    blindfire: 'In cover, move toward the wall and hold the left mouse button to blind fire. Release movement to aim.',
+    finisher: 'Press V beside a staggered, blinded or weakened guard for a finisher.',
+    melee: 'Press V behind an unaware guard for a silent takedown.',
+    combo: 'Press V again to chain melee strikes.',
+    grab: 'Press E to grab a guard. Press E again to interrogate, or V to put him down.',
+    crouch: 'Press C to crouch or X to go prone.',
+    stance: 'Press C to change stance. X takes you straight to prone.',
+    look: 'Drag with the right or middle mouse button to look around. Use the wheel to zoom.',
+    mark: 'Press F for Dead Eye. Click to mark. Press F to execute or Backspace to cancel.',
+    sig: 'Press Z to use your signature ability. The chip shows its cooldown.',
+    throw: 'Press H to select a gadget. Hold G, aim with the mouse, then release G.',
+    utilsel: 'Press H to select a gadget. Hold G to aim and release to throw.',
+    swap: 'Press Tab to swap between your equipped weapons.',
+    bag: 'Press B to check your field bag. Extract to keep the contents.',
+    bagOpen: 'Click a bag item to use, drop or split it. A consumable can go in your quick slot.',
+    cam: 'Avoid the camera cone. Click the camera to shoot it or press E beside it to loop the feed.',
+    lamp: 'Click a lamp to shoot it out. A breaker cuts power to the room.',
+    dark: 'Press T for the flashlight or N for night vision. Guards can see the flashlight beam.',
+    roll: 'Tap Space to roll. Hold it to dive. Press Q near a wall to take cover.'
+  };
+  const hintFor = (id, fallback) => (I.desktop && keyboardHints[id]) || fallback;
   const pendingHints = [];
   U.hintOnUse = id => {
     if (U.tipsOff || !controlHints[id] || U.tipSeen['use.' + id]) return;
     U.tipSeen['use.' + id] = true; HP.save('tips', U.tipSeen);
     if (U.screen === 'play' && !U.showingUseHint) {
-      U.tip = controlHints[id]; U.tipT = 4; U.showingUseHint = true;
+      U.tip = hintFor(id, controlHints[id]); U.tipT = 4; U.showingUseHint = true;
     } else {
-      pendingHints.push(controlHints[id]);
+      pendingHints.push(hintFor(id, controlHints[id]));
       if (!U.showingUseHint) U.tipT = 0;
     }
   };
@@ -83,6 +106,11 @@
     { const r = U.wpR, n = U.nvR, pl = G.player; if (r && x > r[0] && x < r[2] && y > r[1] && y < r[3]) { U.hintOnUse('swap'); pl.swap(); return true; } for (const q of (U.chips || [])) { const n = q.r; if (x > n[0] && x < n[2] && y > n[1] && y < n[3]) { U.hintOnUse(q.id); if (q.id === 'sig') HP.sigUse(); else if (q.id === 'nv') pl.toggleNV(); else if (q.id === 'torch') pl.toggleTorch(); else pl.toggleLaser(); return true; } } }
     const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
     let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } }
+    if (I.desktop && p.focusOn) {
+      if (be) p.tagEnemy(be);
+      return true;
+    }
+    if (I.desktop && be) return false;
     if (be) { if (!p.focusOn && !p.execSeq) p.onFocusButton(); if (p.focusOn) p.tagEnemy(be); return true; }   // tap a man: time slows and he is tagged
     for (const cm of G.cams) if (!cm.dead && cm.level === p.level && HP.dist(cm.x, cm.y, wp.x, wp.y) < 34) { if (HP.dist(p.x, p.y, cm.x, cm.y) < p.w.range * 1.2 && L.los(p.x, p.y, cm.x, cm.y)) p.shotLight = cm; else F.text(cm.x, cm.y - 14, 'NO SHOT', '#889', p.level); return true; }
     for (const l of L.lights) if (l.on && l.breakable && HP.dist(l.x, l.y, wp.x, wp.y) < 34) { if (HP.dist(p.x, p.y, l.x, l.y) < p.w.range * 1.2 && L.los(p.x, p.y, l.x, l.y)) { p.shotLight = l; } else F.text(l.x, l.y - 14, 'NO SHOT', '#889', p.level); return true; }
@@ -102,6 +130,19 @@
     action: 'M-7 0h11M0 -4l5 4l-5 4'
   }).map(([id, path]) => [id, new Path2D(path)]));
   function txt(c, s, x, y, size, col, align, weight) { c.font = `${weight || 700} ${size}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = align || 'left'; c.fillStyle = col; c.fillText(s, x, y); }
+  function keyPrompt(c, key, label, x, y, viewportWidth, s) {
+    c.font = '700 ' + 11 * s + 'px system-ui';
+    const width = Math.min(c.measureText(label).width + 29 * s, viewportWidth - 16 * s);
+    const left = HP.clamp(x - width / 2, 8 * s, viewportWidth - width - 8 * s);
+    c.fillStyle = 'rgba(8,14,18,.9)';
+    c.fillRect(left, y - 12 * s, width, 19 * s);
+    c.fillStyle = '#d5e3e8';
+    c.fillRect(left + 2 * s, y - 10 * s, 16 * s, 15 * s);
+    txt(c, key, left + 10 * s, y + s, 11 * s, '#142027', 'center', 800);
+    c.fillStyle = key === 'E' ? '#e5f1f8' : '#ffda94';
+    c.textAlign = 'left';
+    c.fillText(label, left + 22 * s, y + s, width - 25 * s);
+  }
   U.draw = (c, W, H, rdt) => {
     if (U.screen !== 'play' && U.screen !== 'pause' && U.screen !== 'result') return; const p = G.player, s = I.uiScale || 1, t = HP.render.t;
     const safe = 10 + (W > H ? 26 : 0) * 0; const X0 = 14, Y0 = 12;
@@ -128,7 +169,13 @@
     const al = G.alert, an = ['UNDETECTED', 'SUSPICIOUS', 'SEARCHING', 'COMBAT'][al], ac = ['#7fd0a0', '#ffd060', '#ff9040', '#ff4a3a'][al];
     c.fillStyle = 'rgba(0,0,0,.5)'; const aw = 118 * s; c.fillRect(W / 2 - aw / 2, statusY, aw, 16 * s); c.fillStyle = ac; c.fillRect(W / 2 - aw / 2, statusY + 16 * s - 2, aw, 2); txt(c, an, W / 2, statusY + 11.5 * s, 10 * s, ac, 'center', 800);
     if (al === 2 && G.cautionT > 0) { c.fillStyle = 'rgba(255,144,64,.8)'; c.fillRect(W / 2 - aw / 2, statusY + 16 * s, aw * HP.clamp(G.cautionT / 40, 0, 1), 2); }
-    if (p.focusOn || p.execSeq) { const g = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,150,60,0)'); g.addColorStop(1, 'rgba(190,60,20,.34)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(0, 0, W, H); if (p.focusOn) txt(c, p.tags.length ? p.tags.length + ' / ' + p.tagCap() + ' SHOTS · FIRE to shoot · DEAD EYE to cancel' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS', W / 2, H * .84, 10 * s, '#ffd0a0', 'center', 800); }
+    if (p.focusOn || p.execSeq) { const g = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,150,60,0)'); g.addColorStop(1, 'rgba(190,60,20,.34)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(0, 0, W, H); if (p.focusOn) {
+        const tags = p.tags.length + ' / ' + p.tagCap();
+        const instruction = I.desktop
+          ? (p.tags.length ? tags + ' MARKED · F to execute · Backspace to cancel' : 'Click to mark · F to cancel')
+          : (p.tags.length ? tags + ' SHOTS · FIRE to shoot · DEAD EYE to cancel' : 'TAP TARGETS · ' + p.tagCap() + ' SHOTS');
+        txt(c, instruction, W / 2, H * .84, 10 * s, '#ffd0a0', 'center', 800);
+      } }
     // status stack under the objective line: alarm, power, countdown, boss bar, then the approach tier line (routes.js) and the banner.
     // Each row takes its place only when it is showing, so none of them can land on another.
     let hy = 44; const yAlarm = hy; if (G.alarm.on) hy += 13; const yPower = hy; if (!G.power.on) hy += 13; const yBig = hy + 7; if ((G.dir && G.dir.timer) || p.overkillT > 0) hy += 21; const yBoss = hy - 2;
@@ -185,15 +232,14 @@
     }
     c.globalAlpha = 1;
     // ---- weapon panel ----
-    const w = p.w, fb = I.buttons[0]; const wx = W - 16, wy = (U.miniB || 60) + 30 * s; U.wpR = [W - 170 * s, wy - 26 * s, W, wy + 40 * s]; const rc = HP.RARITY[w.rar].c;
+    const w = p.w; const wx = W - 16, wy = (U.miniB || 60) + 30 * s; U.wpR = [W - 170 * s, wy - 26 * s, W, wy + 40 * s]; const rc = HP.RARITY[w.rar].c;
     txt(c, w.name.toUpperCase(), wx, wy, 10 * s, rc, 'right', 800); txt(c, w.ammo + '', wx - 34 * s, wy + 22 * s, 22 * s, w.ammo <= w.mag * .25 ? '#ff6a5a' : '#fff', 'right', 900); txt(c, '/ ' + w.reserve, wx, wy + 22 * s, 11 * s, '#9aa5b2', 'right'); if (w.affix) txt(c, w.affix, wx, wy + 34 * s, 8 * s, rc, 'right', 600);
-    if (!('ontouchstart' in window)) txt(c, '[G] ' + HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + p.util[p.utilSel]) + '   [H] change   [V] melee', wx, wy + 48 * s, 8.5 * s, `rgb(${HP.UTIL[p.utilSel].col})`, 'right', 700);
+    if (I.desktop) txt(c, '[G] ' + HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + p.util[p.utilSel]) + '   [H] change', wx, wy + 48 * s, 8.5 * s, `rgb(${HP.UTIL[p.utilSel].col})`, 'right', 700);
     const o2 = p.weapons[1 - p.wi]; if (o2) txt(c, '⇄ ' + o2.name, wx, wy - 13 * s, 8 * s, '#7c8794', 'right', 600);
     // ---- touch controls ----
-    for (const st of I.sticks) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.beginPath(); c.arc(st.ox, st.oy, 62 * s, 0, 7); c.stroke(); c.fillStyle = st.kind === 'aim' ? 'rgba(255,120,100,.35)' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(st.x, st.y, 26 * s, 0, 7); c.fill(); }
-    const touch = 'ontouchstart' in window;
-    for (const b of I.buttons) {
-      if (b.id === 'action') b.hidden = touch && !p.ctx;
+    if (!I.desktop) for (const st of I.sticks) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.beginPath(); c.arc(st.ox, st.oy, 62 * s, 0, 7); c.stroke(); c.fillStyle = st.kind === 'aim' ? 'rgba(255,120,100,.35)' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(st.x, st.y, 26 * s, 0, 7); c.fill(); }
+    if (!I.desktop) for (const b of I.buttons) {
+      if (b.id === 'action') b.hidden = !p.ctx;
       if (b.hidden) continue; let label = b.label, on = !!I.held[b.id], col = '255,255,255', dim = false;
       if (b.id === 'action') { label = p.ctx ? p.ctx.label : '·'; dim = !p.ctx; if (p.ctx) col = p.ctx.kind === 'power' ? '143,208,255' : p.ctx.kind === 'loot' ? '255,217,138' : '160,220,255'; }
       if (b.id === 'melee') { const m = p.meleeCtx; label = m ? m.label : 'MELEE'; if (m && m.kind !== 'strike') col = '255,207,112'; else if (m) col = '255,150,120'; }
@@ -204,7 +250,6 @@
       if (b.id === 'fire') { col = '255,110,90'; label = p.focusOn && p.tags.length ? 'FIRE ' + p.tags.length : 'FIRE'; }
       if (p.focusOn && b.id !== 'fire' && b.id !== 'focus') dim = true;
       if (b.id === 'reload') { const w = p.w; dim = w.ammo >= w.mag || p.reloadT > 0 || w.reserve <= 0; if (!dim && w.ammo <= w.mag * .3) col = '255,110,90'; }
-      if (!touch && b.id !== 'action') { continue; }
       c.globalAlpha = I.btnAlpha ?? 1;
       c.fillStyle = on ? `rgba(${col},.29)` : dim ? 'rgba(8,13,18,.26)' : 'rgba(8,13,18,.55)';
       c.beginPath(); c.arc(b.x, b.y, b.rr, 0, HP.TAU); c.fill();
@@ -222,8 +267,11 @@
       c.fillText(label, b.x, b.y + (glyph ? b.rr * .47 : 3.5 * s), b.rr * 1.82); c.globalAlpha = 1;
       if (b.id === 'action' && p.ctx && p.ctx.sub) txt(c, p.ctx.sub, b.x, b.y - b.rr - 9 * s, 9 * s, '#ffcf70', 'center', 800);
     }
-    if (!touch && p.ctx) { txt(c, '[E] ' + p.ctx.label + (p.ctx.sub ? ' ' + p.ctx.sub : ''), ps.x, ps.y + 52 * s, 11 * s, '#ffcf70', 'center', 800); }
-    if (!touch && p.meleeCtx && p.meleeCtx.kind !== 'strike') { txt(c, '[V] ' + p.meleeCtx.label, ps.x, ps.y + (p.ctx ? 66 : 52) * s, 11 * s, '#ffcf70', 'center', 800); }
+    if (I.desktop && U.screen === 'play' && !p.dead && !p.focusOn && !p.execSeq) {
+      const y = HP.clamp(ps.y + 50 * s, 16 * s, H - 54 * s);
+      if (p.ctx) keyPrompt(c, 'E', p.ctx.label + (p.ctx.sub ? ' · ' + p.ctx.sub : ''), ps.x, y, W, s);
+      if (p.meleeCtx) keyPrompt(c, 'V', p.meleeCtx.label, ps.x, y + (p.ctx ? 22 * s : 0), W, s);
+    }
     // ---- banner (anticipation: slams in with overshoot, eases out) ----
     if (U.ban) { const b = U.ban; b.t += rdt; if (b.t > b.life) U.ban = null; else { const kin = HP.ease.outBack(Math.min(1, b.t * 5)), kout = Math.min(1, (b.life - b.t) * 3); c.globalAlpha = kout; const y = bannerY; c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(W / 2 - 200 * s, y - 26 * s, 400 * s, (b.sub ? 54 : 38) * s); c.fillStyle = b.color; c.fillRect(W / 2 - 90 * s * kin, y - 26 * s, 180 * s * kin, 2); c.save(); c.translate(W / 2, y); c.scale(kin, kin); txt(c, b.title, 0, 0, 20 * s, b.color, 'center', 900); if (b.sub) txt(c, b.sub, 0, 18 * s, 10.5 * s, '#d0d6dd', 'center', 500); c.restore(); c.globalAlpha = 1; } }
     // ---- tips ----
@@ -234,7 +282,7 @@
       if (U.tipT <= 0) { U.showingUseHint = false; if (pendingHints.length) {
         U.tip = pendingHints.shift(); U.tipT = 4; U.showingUseHint = true;
       } }
-      if (U.tipT <= 0) { U.tip = null; const nx = U.tipsOff ? null : TIPS.find(q => !U.tipSeen[q[0]] && q[1]()); if (nx) { U.tip = nx[2]; U.tipT = 5.5; U.tipSeen[nx[0]] = 1; HP.save('tips', U.tipSeen); } else U.tipT = 1.2; }
+      if (U.tipT <= 0) { U.tip = null; const nx = U.tipsOff ? null : TIPS.find(q => !U.tipSeen[q[0]] && q[1]()); if (nx) { U.tip = hintFor(nx[0], nx[2]); U.tipT = 5.5; U.tipSeen[nx[0]] = 1; HP.save('tips', U.tipSeen); } else U.tipT = 1.2; }
       if (U.tip && U.tipT > 0 && U.tipT < 5.5) {
         const a = Math.min(1, U.tipT * 2) * Math.min(1, (5.5 - U.tipT) * 3), fs = 9.5 * s; c.globalAlpha = a * .92; c.font = `500 ${fs}px system-ui`;
         const mw = Math.min(W * .3, 250 * s), words = U.tip.split(' '), lines = []; let line = ''; for (const wd of words) { if (line && c.measureText(line + wd).width > mw) { lines.push(line.trim()); line = ''; } line += wd + ' '; } lines.push(line.trim());
@@ -247,7 +295,7 @@
   function wrap(c, s, x, y, maxW, lh, col) { c.textAlign = 'center'; c.fillStyle = col; if (c.measureText(s).width <= maxW) { c.fillText(s, x, y); return; } const words = s.split(' '); let line = '', lines = []; for (const w of words) { if (c.measureText(line + w).width > maxW && line) { lines.push(line); line = ''; } line += w + ' '; } lines.push(line); lines.forEach((l, i) => c.fillText(l.trim(), x, y - (lines.length - 1) * lh + i * lh)); }
   // ---------- DOM menus ----------
   const $ = id => document.getElementById(id);
-  U.show = (name) => { U.screen = name; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 'scr-' + name); };
+  U.show = (name) => { if (U.screen === 'play' && name !== 'play') I.clearDesktopControls(); U.screen = name; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 'scr-' + name); };
   U.modeButtons = () => { for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('sel', b.dataset.mode === I.mode); for (const b of document.querySelectorAll('[data-snd]')) b.textContent = 'SOUND ' + (HP.audio.on ? 'ON' : 'OFF'); for (const b of document.querySelectorAll('[data-mus]')) b.textContent = 'MUSIC ' + (HP.audio.musicOn ? 'ON' : 'OFF'); for (const b of document.querySelectorAll('[data-tips]')) b.textContent = 'TIPS ' + (U.tipsOff ? 'OFF' : 'ON'); };
   U.bind = () => {
     document.body.addEventListener('click', e => {

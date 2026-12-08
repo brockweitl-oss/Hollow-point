@@ -153,6 +153,7 @@
       up0(dt); let pad = null; try { for (const g of (navigator.getGamepads ? navigator.getGamepads() : [])) if (g && g.connected) { pad = g; break; } } catch (e) { }
       if (!pad) { if (I.padOn) { I.padOn = false; I.move.x = I.move.y = I.move.mag = 0; I.aim.active = false; } return; }
       const dz = v => Math.abs(v) < .18 ? 0 : v, lx = dz(pad.axes[0] || 0), ly = dz(pad.axes[1] || 0), rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0), lm = Math.min(1, Math.hypot(lx, ly)), rm = Math.min(1, Math.hypot(rx, ry));
+      if (lm || rm > .3 || pad.buttons.some(b => b.pressed || b.value > .45)) I.desktop = I.mouse.used = false;
       if (lm > 0 || I.padMove) { I.move.x = lx; I.move.y = ly; I.move.mag = lm; I.padMove = lm > 0; I.padOn = true; }
       if (rm > .3) { I.aim.x = rx / rm; I.aim.y = ry / rm; I.aim.mag = rm; I.aim.active = true; I.padAim = true; I.padOn = true; } else if (I.padAim) { I.padAim = false; I.aim.active = false; I.aim.mag = 0; }
       for (const k in GP) { const b = pad.buttons[k], on = !!(b && (b.pressed || b.value > .45)), id = GP[k]; if (on && !gpHeld[k]) { gpHeld[k] = true; I.padOn = true; if (!I.held[id]) { I.pressed[id] = true; I.holdTime[id] = 0; } I.held[id] = (I.held[id] || 0) + 1; } else if (!on && gpHeld[k]) { gpHeld[k] = false; I.held[id] = Math.max(0, (I.held[id] || 1) - 1); if (!I.held[id]) I.released[id] = true; } }
@@ -237,8 +238,8 @@
   // ---------- navigation ----------
   const stack = [];
   { const go0 = HP.go; HP.go = (w) => {
-      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); U.hintOnUse(w); U.show(w); if (w === 'opts') { drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
-      if (w === 'back') { const s = stack.pop() || 'title'; U.show(s); if (s === 'opts') drawOpts(); return; }
+      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); if (w === 'map' && U.screen === 'play') HP.pause(); U.hintOnUse(w); U.show(w); if (w === 'opts') { drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
+      if (w === 'back') { const s = stack.pop() || 'title'; if (s === 'play') { go0('resume'); return; } U.show(s); if (s === 'opts') drawOpts(); return; }
       if (w === 'continue') { const sv = HP.load('resume', null); if (!sv || !HP.missions[sv.mission]) return; HP.profile.mission = sv.mission; G.cp = sv.cp; go0('checkpoint'); return; }
       if (w === 'full') { go0(w); return; }
       stack.length = 0; go0(w); if (w === 'title') refreshTitle();

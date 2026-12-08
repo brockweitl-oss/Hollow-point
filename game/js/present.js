@@ -78,6 +78,7 @@
   // =====================================================================================================
   document.head.appendChild(el('style', { id: 'pz-style' }, `
   :root{--pz-cond:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--pz-ink:#e8ecf1;--pz-dim:#8b96a3;--pz-line:rgba(255,255,255,.11);--pz-amber:#ffb454;--pz-green:#58ff86;--pz-blue:#8fd0ff;--pz-panel:rgba(9,12,17,.8)}
+  body:has(#scr-play.on) #game{cursor:crosshair}
   /* type and buttons */
   h1,h2,.kicker,.small,.sf-h,.ox-h,button{font-family:var(--pz-cond);font-stretch:86%}
   h1{font-weight:700;letter-spacing:.07em;font-size:clamp(44px,15vh,104px);line-height:.86}
