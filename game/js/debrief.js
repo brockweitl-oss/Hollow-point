@@ -5,32 +5,43 @@
   const forward = document.getElementById('res-forward');
   const replay = document.getElementById('res-replay');
   const results = ui.results;
-  ui.results = function (win) {
-    const { rt, stats } = HP.game;
-    // Grade the completed contract before the route system pays and records mastery.
-    if (win && rt?.on) {
-      let floor = 0, reason = '';
-      if (!HP.hunterClean(stats)) {
-        floor = 3;
-        reason = stats.alarms ? 'An alarm was raised during the contract.' : 'A body was discovered during the contract.';
-      } else if (!HP.combatFree(stats)) {
-        const handsOnly = rt.ko > 0 && !rt.lethal && !rt.shot && !stats.finishers && !stats.fought;
-        floor = handsOnly ? 1 : 2;
-        reason = handsOnly ? 'Wraith subdued a guard during the contract.' : 'Wraith engaged in combat during the contract.';
-      }
-      if (floor > rt.tier) {
-        rt.tier = floor;
-        rt.key = ['ghost', 'ko', 'hunter', 'loud'][floor];
-        rt.reason = reason;
-      }
+  const approaches = HP.APPROACH;
+  approaches.ko.pay = approaches.ghost.pay * .90;
+  approaches.hunter.pay = approaches.ghost.pay * .75;
+
+  function settle(win, args) {
+    const game = HP.game, rt = game.rt;
+    if (!win || !rt?.on) return results.apply(ui, args);
+    const outcome = HP.ECON.stealth(game.stats, rt, game.mission.raid, game.alarm.on);
+    rt.settlement = outcome;
+    rt.key = outcome.key;
+    rt.tier = ['ghost', 'ko', 'hunter', 'loud'].indexOf(outcome.key);
+    rt.reason = outcome.reason + ' Contract gold, completion XP and reputation: ' + Math.round(outcome.rate * 100) + '% of Ghost.';
+    // The existing route reward writer also records mastery. Give it this run's
+    // bonus only for settlement, then restore the briefing's normal quote.
+    const approach = approaches[outcome.key], quote = approach.pay;
+    try {
+      approach.pay = approaches.ghost.pay * outcome.rate;
+      return results.apply(ui, args);
+    } finally {
+      approach.pay = quote;
     }
-    const result = results.apply(this, arguments);
+  }
+
+  ui.results = function (win) {
+    if (win && HP.game.rt?.paid && HP.game.rt.settlement) return;
+    const result = settle(win, arguments);
     const mission = HP.game.mission;
     if (!mission || mission.tutorial || mission.training) return result;
     const index = HP.CAMPAIGN.indexOf(mission.id);
     const next = win && index >= 0 && HP.CAMPAIGN[index + 1];
     report.scrollTop = 0;
     if (win && document.querySelector('#res-route strong')) {
+      const { stats, rt } = HP.game;
+      if (rt.settlement.rate > .5 && (stats.foundKO || stats.foundDead)) {
+        const heading = document.querySelector('#res-route strong');
+        heading.textContent = heading.textContent.replace('FINISHED AS RAMPAGE', 'BODY DISCOVERED');
+      }
       // The route report already shows the paid grade and its reason.
       const title = document.getElementById('res-title');
       title.textContent = 'Contract complete';

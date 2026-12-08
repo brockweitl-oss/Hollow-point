@@ -95,7 +95,7 @@
     if (screen === 'brief') {
       const approach = document.querySelector('#br-plan .rt-lad + .rt-rule');
       if (approach && !HP.mission().raid) {
-        approach.textContent = 'Lose every witness and conceal exposed bodies to end a search. The debrief remembers the whole contract. Ghost requires no combat. Hunter allows gunfire and requires zero alarms and zero bodies discovered.';
+        approach.textContent = 'Conceal exposed bodies and lose your pursuers to end a search. Ghost pays 100% for an unseen, combat-free run. Leave no body discovered to earn 90% with knockouts or 75% with kills. Being identified caps pay at 75%. A discovered unconscious guard pays 65%, a discovered dead guard 60%, and an alarm or open firefight 50%. The lowest percentage applies to contract gold, completion XP and reputation.';
       }
       const rule = document.querySelector('#br-plan .rt-key + .rt-rule');
       if (rule) {

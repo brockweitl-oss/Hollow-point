@@ -470,7 +470,7 @@
       if (!cmb && visK < .7) { const far = visPoly(L, e.x, e.y, e.aim, fov, e.def.vision * boost, 14); c.strokeStyle = `rgba(${col},${.07 * e.shownA})`; c.lineWidth = 1; c.beginPath(); far.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.stroke(); }
     }
     // 6. actors (bodies first, then by depth)
-    const list = []; for (const e of G.enemies) if (e.level === p.level && onS(e.x, e.y, 80)) list.push(e);
+    const list = []; for (const e of G.enemies) if (!e.gdStash && e.level === p.level && onS(e.x, e.y, 80)) list.push(e);
     list.sort((a, b) => (a.dead ? -1e6 : a.y) - (b.dead ? -1e6 : b.y)); let drawnP = false;
     if (G.drawHides) G.drawHides(c, p.level, R.t); if (G.drawS2) G.drawS2(c, p.level, R.t);
     if (G.drawCivs) { G.drawCivs(c, p.level, true); G.drawCivs(c, p.level, false); }
@@ -611,7 +611,7 @@
     // interrogation intel: every guard on the floor, wherever he is
     if (G.intelT > 0) for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.shownA > .6 || e.held) continue; const k = Math.min(1, G.intelT / 3) * (.55 + Math.sin(R.t * 5 + e.x) * .15); c.strokeStyle = `rgba(255,208,96,${k})`; c.lineWidth = 1.4; c.beginPath(); c.moveTo(e.x, e.y - 8); c.lineTo(e.x + 8, e.y); c.lineTo(e.x, e.y + 8); c.lineTo(e.x - 8, e.y); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + Math.cos(e.aim) * 16, e.y + Math.sin(e.aim) * 16); c.stroke(); }
     // thermal monocle: body heat, through smoke, fog and thin cover
-    if (p.nv && HP.M.eyes === 'thermal') for (const e of G.enemies) { if (e.dead && e.deadT > 25 || e.level !== p.level) continue; const d = HP.dist(e.x, e.y, p.x, p.y); if (d > 330) continue; const k = (e.dead ? .35 : 1) * HP.clamp((330 - d) / 80, 0, 1), g = c.createRadialGradient(e.x, e.y, 0, e.x, e.y, 17); g.addColorStop(0, `rgba(255,240,200,${.95 * k})`); g.addColorStop(.45, `rgba(255,140,40,${.75 * k})`); g.addColorStop(1, 'rgba(200,40,20,0)'); c.fillStyle = g; c.fillRect(e.x - 17, e.y - 17, 34, 34); }
+    if (p.nv && HP.M.eyes === 'thermal') for (const e of G.enemies) { if (e.gdStash || e.dead && e.deadT > 25 || e.level !== p.level) continue; const d = HP.dist(e.x, e.y, p.x, p.y); if (d > 330) continue; const k = (e.dead ? .35 : 1) * HP.clamp((330 - d) / 80, 0, 1), g = c.createRadialGradient(e.x, e.y, 0, e.x, e.y, 17); g.addColorStop(0, `rgba(255,240,200,${.95 * k})`); g.addColorStop(.45, `rgba(255,140,40,${.75 * k})`); g.addColorStop(1, 'rgba(200,40,20,0)'); c.fillStyle = g; c.fillRect(e.x - 17, e.y - 17, 34, 34); }
     c.globalCompositeOperation = 'source-over';
     // (the old locator ring is gone: the rim light below keeps him readable)
     if (!p.nv && !p.torch && p.state !== 'dead') { const k = HP.clamp((.6 - p.light) / .4, .35, 1); c.strokeStyle = `rgba(205,218,235,${.34 * k})`; c.lineWidth = 1; c.beginPath(); c.arc(p.x, p.y, 17, p.ang + .5, p.ang + HP.TAU - .5); c.stroke(); c.beginPath(); c.moveTo(p.x + Math.cos(p.ang) * 17, p.y + Math.sin(p.ang) * 17); c.lineTo(p.x + Math.cos(p.ang) * 23, p.y + Math.sin(p.ang) * 23); c.stroke(); }

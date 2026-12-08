@@ -39,8 +39,9 @@
   const combatFree = HP.combatFree = s =>
     !(s.combat || s.civ || s.grabs || s.hits || s.kills || s.takedowns || s.finishers || s.fought);
   const hunterClean = HP.hunterClean = s => !s.alarms && !s.bodyDiscovered;
+  const cleanGhost = HP.cleanGhost = s => combatFree(s) && !s.spotted && hunterClean(s);
   const CH = [
-    { id: 'ghost', name: 'Ghost', text: () => 'Finish without combat', ok: combatFree, stealth: 1 },
+    { id: 'ghost', name: 'Ghost', text: () => 'Stay unseen, avoid combat and leave no body discovered', ok: cleanGhost, stealth: 1 },
     { id: 'hunter', name: 'Hunter', text: () => 'No alarms raised or bodies discovered', ok: hunterClean, stealth: 1 },
     { id: 'silent', name: 'Dead Air', text: () => 'No alarm raised', ok: S => S.alarms === 0 && !S.fought, stealth: 1 },
     { id: 'swift', name: 'On the Clock', text: m => 'Finish in under ' + fmt(m.par || 240), ok: (S, m) => S.time < (m.par || 240) },
@@ -66,7 +67,7 @@
   function snapshot() {
     const p = G.player, D = G.dir;
     G.cp = { done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
-      approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','fight','calm','ko0','le0','sp0','alarm0','reason'].map(k => [k,G.rt[k]])) : null,
+      approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','shot','fight','calm','ko0','le0','sp0','alarm0','reason'].map(k => [k,G.rt[k]])) : null,
       contacts: G.rt?.on ? {
         history: structuredClone(G.rt.history), lastReport: G.gd?.radioAt, clock: G.cautionT || 0,
         search: G.gd?.zone ? {...G.gd.zone} : null, hadCombat: !!G.gd?.hadCombat,
@@ -75,18 +76,19 @@
         bodies: G.bodies.map(b => {
           const e = b.e || b.e0;
           if (!e) return null;
-          return { type:e.type, idx:e.idx, x:b.x, y:b.y, level:b.level, ang:e.deadAng, found:!!b.found,
+          return { type:e.type, idx:e.idx, x:b.x, y:b.y, level:b.level, ang:e.deadAng, found:!!b.found, located:!!b.located, reported:!!b.reported,
             stash:!!b.stash, tuck:!!b.tuck, noBlood:e.noBlood, gko:!!e.gko, talked:!!e.talked, hidden:!!e.hidden,
             looted:e.looted, loot:e.loot ? structuredClone(e.loot) : null, pose:e.pose, tdFace:e.tdFace };
         }).filter(Boolean),
         civilians: (G.civs || []).map(v => ({ id:v.witnessId, x:v.x, y:v.y, state:v.state,
           observation:v.observation ? {...v.observation} : null, reported:!!v.reported })),
         panicAt: G.panicAt ? {...G.panicAt} : null,
-        guards: G.enemies.filter(e => !e.dead && (e.talked || e.gknow || e.gdSurr || e.gdCall0 > 0)).map(e => ({
+        guards: G.enemies.filter(e => !e.dead && (e.talked || e.gknow || e.gdSurr || e.gdCall0 > 0 || e.state === 'inspectBody')).map(e => ({
           idx: e.idx, type: e.type, x:e.x, y:e.y, level:e.level, ang:e.ang, via:e.witnessVia || null, contact:e.contact ? {...e.contact} : null,
           knows: !!e.gknow, talked: !!e.talked, call:e.callT, initial:e.gdCall0, shout:e.gdShout, surrendered:!!e.gdSurr,
         })),
       } : null,
+      bodyChecks: HP.saveBodyChecks?.(),
       missionState: G.mission.saveState?.(),
       facility: { mains: G.power.on, backup: G.power.backup, wait: G.power.wait,
         cutBox: G.power.boxes.indexOf(G.power.cutBox), outageTime: G.power.t,
@@ -166,7 +168,7 @@
         G.enemies.push(e); HP.anim.preload(e.spr);
         b = { e, x:q.x, y:q.y, level:q.level }; G.bodies.push(b);
       }
-      Object.assign(b, {found:q.found, stash:q.stash, tuck:q.tuck});
+      Object.assign(b, {found:q.found, located:q.located ?? (q.found && !q.stash && !q.tuck), reported:!!q.reported, stash:q.stash, tuck:q.tuck});
       Object.assign(b.e, {dead:true, state:'dead', hp:0, deadT:4, pool:1, spinV:0, deadAng:q.ang, noBlood:q.noBlood,
         gko:q.gko, talked:!!q.talked, hidden:q.hidden, looted:q.looted, loot:q.loot ? structuredClone(q.loot) : null, pose:q.pose, tdFace:q.tdFace});
       if (b.stash) {
@@ -176,6 +178,18 @@
       }
     }
     Object.assign(D.fired, cp.fired); Object.assign(D.unlocked, cp.unlocked); D.reserve = cp.reserve; D.timer = cp.timer ? Object.assign({}, cp.timer) : null; Object.assign(G.stats, cp.stats, { combo: 0 }); G.time = cp.time; D.kills = G.stats.kills;
+    // Previous builds counted every neutralization as a kill, including nonlethal ones.
+    if (cp.stats.knockouts == null) {
+      const bodies = cp.contacts?.bodies || [];
+      G.stats.knockouts = Math.max(cp.approach?.ko || 0, cp.stats.takedowns || 0, bodies.filter(b => b.gko).length);
+      G.stats.lethalKills = Math.max(cp.approach?.lethal || 0, bodies.filter(b => !b.gko).length,
+        G.stats.kills - G.stats.knockouts);
+      if (G.stats.bodyDiscovered && !G.stats.foundDead && !G.stats.foundKO) {
+        const seen = bodies.filter(b => b.found && !b.stash && !b.tuck);
+        G.stats.foundDead = seen.some(b => !b.gko);
+        G.stats.foundKO = seen.some(b => b.gko);
+      }
+    }
     if (cp.gen && G.power.gen) G.power.gen.dead = true; G.panels.forEach((q, i) => { if (cp.panels[i]) q.dead = true; }); G.cams.forEach((q, i) => { if (cp.cams[i]) { q.dead = true; q.live = false; } });
     if (D.timer) for (const e of G.enemies) if (!e.dead) e.alertTo(p, true);
     if (cp.cut) { D.cut = true; for (const q of G.panels) { q.dead = true; q.known = true; } } if (cp.fleeTag) { const ev = (G.mission.events || []).find(q => q.flee === cp.fleeTag); if (ev) { D.fired.alert = 0; } }
@@ -193,6 +207,7 @@
       G.cams.forEach((c, i) => { c.loop = f.loops[i] || 0; c.live = !c.dead && c.loop <= 0 && G.secPower() && !HP.secroom?.down?.(); });
     }
     if (cp.missionState) G.mission.restoreState?.(cp.missionState);
+    HP.restoreBodyChecks?.(cp.bodyChecks);
     G.cp = cp; HP.render.cam.x = p.x; HP.render.cam.y = p.y; HP.render.prevLevel = -1; U.banner('CHECKPOINT', (G.objective() || {}).text || '', '#7fe0a0', 2.4);
   }
   const us0 = G.updateSecurity; G.updateSecurity = (dt) => {

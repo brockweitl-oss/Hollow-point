@@ -57,8 +57,22 @@
       this.sus = HP.clamp(this.sus, 0, 1.05);
       if (this.sus >= 1) return this.spot();
       if (this.sus > .38 && (this.state === 'patrol' || this.state === 'idle' || this.state === 'return')) { this.setState('suspicious'); this.say('sus'); HP.audio.play('suspicious', this.x, this.y, .7); }
-      // bodies
-      this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = .4; for (const b of G.bodies) { if (b.found || b.level !== this.level) continue; const d = HP.dist(this.x, this.y, b.x, b.y); if (d < (b.tuck ? 70 : 230) && Math.abs(HP.angDiff(this.aim, Math.atan2(b.y - this.y, b.x - this.x))) < this.def.fov && L.los(this.x, this.y, b.x, b.y) && G.lightAt(this.level, b.x, b.y) > .3 && (b.sT = (b.sT || 0) + 1) >= 3) { b.found = true; HP.witnessEvent?.('body', this.name + ' discovered a body', b, this); this.say('body', true); HP.audio.play('alert', this.x, this.y, .8); G.alert = Math.max(G.alert, 2); G.cautionT = 25; this.radio({ x: b.x, y: b.y, level: b.level }, 520); this.alertTo(b, true); break; } } }
+      this.bodyT -= dt;
+      if (this.bodyT > 0 || this.blind > 0 || this.stag > 0 || this.state === 'inspectBody') return;
+      this.bodyT = .4;
+      for (const b of G.bodies) {
+        if (!b.e || b.found || b.reported || b.level !== this.level || b.stash || b.e.hidden || b.e.gdStash) continue;
+        const distance = HP.dist(this.x, this.y, b.x, b.y);
+        if (distance >= (b.tuck ? 70 : 230) || Math.abs(HP.angDiff(this.aim, Math.atan2(b.y-this.y, b.x-this.x))) >= this.def.fov ||
+            !L.los(this.x, this.y, b.x, b.y) || G.lightAt(this.level, b.x, b.y) <= .3 || G.smokeBlocks(this.level,this.x,this.y,b.x,b.y)) continue;
+        if ((b.sT = (b.sT || 0) + 1) < 3) continue;
+        if (!b.located) {
+          HP.witnessEvent('body', this.name + ' discovered a body', b, this);
+          this.say('body', true);
+          HP.audio.play('alert', this.x, this.y, .8);
+        }
+        if (G.inspectBody(this, b)) break;
+      }
     }
     spot() {
       if (this.state === 'combat') return; const first = G.alert < 3; this.setState('combat'); this.sus = 1; this.react = this.hostileT > 0 ? .25 : .5; this.callT = 1.15; this.an.bang = .9; this.lostT = 0; this.hostileT = 20; this.thinkT = 0; this.cov = null;
@@ -404,6 +418,9 @@
       if (this.weapon && !o.takedown) F.dropGun(this.x, this.y, o.ang != null ? o.ang : this.ang, this.level, this.spr !== 'guard' && this.spr !== 'vip' && this.spr !== 'officer' && this.spr !== 'shield');
       const wasCombat = this.state === 'combat'; this.state = 'dead'; G.bodies.push({ x: this.x, y: this.y, level: this.level, found: false, e: this });
       const S = G.stats;
+      this.gko = !!(o.ko || o.takedown);
+      const downKind = this.gko ? 'knockouts' : 'lethalKills';
+      S[downKind] = (S[downKind] || 0) + 1;
       if (o.gunX != null && HP.dist(o.gunX, o.gunY, this.x, this.y) <= 2 * T) S.closeGunKills = (S.closeGunKills || 0) + 1;
       S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
         S.vipKilled = true;

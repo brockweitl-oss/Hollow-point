@@ -113,7 +113,10 @@
       const raid = G.raid, gold0 = P.gold; r0(win); const rows = [], d = diff(), pm = payMul(); const add = (a, b) => rows.push([a, b]);
       if (win && !raid) {
         const extra = Math.round((P.gold - gold0) * (pm - 1)); if (extra > 0) { P.gold += extra; add((P.diff ? d.name + ' ' : '') + (HP.run && HP.run.mods.length ? 'modifiers ' : '') + 'pay x' + pm.toFixed(2), '+' + extra + ' gold'); }
-        const rt = $('res-title').textContent, rep = Math.round((40 + (rt === 'GHOST' ? 50 : rt === 'SHADOW' ? 35 : rt === 'PROFESSIONAL' ? 20 : 10)) * pm); addRep(rep); add('Reputation', '+' + rep);
+        const grade = G.rt?.settlement, title = $('res-title').textContent;
+        const baseRep = grade ? 90 * grade.rate : 40 + (title === 'GHOST' ? 50 : title === 'SHADOW' ? 35 : title === 'PROFESSIONAL' ? 20 : 10);
+        const rep = Math.round(baseRep * pm);
+        addRep(rep); add('Reputation', '+' + rep);
         const sv = 3 + (G.stats.loot || 0) * 2 + Math.round(G.tier || 0); P.salv += sv; add('Salvage', '+' + sv);
         if (P.diff === 1) P.live.vetWin = 1; if (P.diff >= 2) P.live.nmWin = 1;
         const run = HP.run; if (run && !doneKey(run.key)) { P.live.done[run.key] = 1; P.gold += run.gold; P.salv += run.salv; addRep(run.rep); add(run.kind.toUpperCase() + ' contract', '+' + run.gold + ' gold · +' + run.salv + ' salvage · +' + run.rep + ' rep'); if (run.kind === 'daily') P.live.dailies = (P.live.dailies || 0) + 1; if (run.kind === 'weekly') P.live.weeklies = (P.live.weeklies || 0) + 1; if (run.kind === 'open') P.live.openN = (P.live.openN || 0) + 1; }

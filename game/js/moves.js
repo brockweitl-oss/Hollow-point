@@ -48,6 +48,86 @@
   const calmNow = p => G.alert === 0 && !G.enemies.some(e => !e.dead && e.seen && e.level === p.level);
   const victimOk = e => e && !e.dead && !e.grabbed && e.def.takedown !== false && !e.held;
 
+  // Each complete hiding place holds one body. Its centre also identifies it on checkpoint restore.
+  const propHide = {
+    dining: 'UNDER TABLE', dtable: 'UNDER TABLE', cardtable: 'UNDER TABLE', optable: 'UNDER TABLE',
+    desk: 'UNDER DESK', hbed: 'UNDER BED', bed: 'UNDER BED', fourposter: 'UNDER BED',
+    cabinet: 'IN CABINET', booth: 'UNDER BOOTH', container_a: 'IN CONTAINER',
+    container_b: 'IN CONTAINER', container_c: 'IN CONTAINER', crates: 'BEHIND CRATES',
+    boxes: 'BEHIND BOXES', sofa: 'BEHIND SOFA', vsofa: 'BEHIND SOFA'
+  };
+  function bodySpot(p) {
+    if (!p.drag || !S) return null;
+    const L = G.levels[p.level], tx = fl(p.x / T), ty = fl(p.y / T);
+    let best = null, reach = T * .9;
+    function offer(x, y, ax, ay, label, locker) {
+      const d = dist(p.x, p.y, ax, ay);
+      if (d > reach || locker?.body) return;
+      // The access point lies on the near face. Stop the ray just before the prop itself.
+      const end = Math.max(0,d - 1);
+      if (end && L.ray(p.x,p.y,Math.atan2(ay-p.y,ax-p.x),end,(X,Y) => !L.walkable(X,Y)) < end) return;
+      if (G.bodies.some(b => b.stash && b.level === p.level && b.x === x && b.y === y)) return;
+      best = {x,y,label,locker}; reach = d;
+    }
+    for (const q of L.props) {
+      const label = q.stashLabel || propHide[q.key];
+      if (!label) continue;
+      const x=q.tx*T, y=q.ty*T, w=q.w*T, h=q.h*T;
+      offer(x+w/2,y+h/2,clamp(p.x,x,x+w),clamp(p.y,y,y+h),label);
+    }
+    for (let y=ty-1; y<=ty+1; y++) for (let x=tx-1; x<=tx+1; x++) {
+      if (L.P(x,y).hedge) offer((x+.5)*T,(y+.5)*T,clamp(p.x,x*T,(x+1)*T),clamp(p.y,y*T,(y+1)*T),'IN SHRUB');
+    }
+    for (const [dx,dy] of DIRS) {
+      const wx=tx+dx, wy=ty+dy, wall=L.P(wx,wy);
+      if (!wall.low || wall.broken) continue;
+      const x=wx+dx, y=wy+dy;
+      if (L.P(x,y).hedge) {
+        // A planted recess behind a low wall is a same-level hiding place, including for a KO.
+        offer((x+.5)*T,(y+.5)*T,(tx+.5+dx*.5)*T,(ty+.5+dy*.5)*T,'OVER WALL');
+      } else if (!p.drag.gko) {
+        const edge=edgeAt(L,tx,ty,dx,dy);
+        if (edge?.via && !landOf(p.level,edge,(edge.hx+.5)*T,(edge.hy+.5)*T))
+          offer((wx+.5)*T,(wy+.5)*T,(tx+.5+dx*.5)*T,(ty+.5+dy*.5)*T,'OVER WALL');
+      }
+    }
+    for (const h of G.hides || []) if (h.level === p.level) offer(h.x,h.y,h.ex,h.ey,'IN LOCKER',h);
+    return best;
+  }
+  const oldDropLabel = HP.dropLabel, oldDrop = PP.dropDrag;
+  HP.dropLabel = p => {
+    const s = bodySpot(p);
+    if (s) return s.label;
+    const label = oldDropLabel(p);
+    return label === 'STASH' ? 'DROP' : label === 'TUCK AWAY' ? 'DROP IN COVER' : label;
+  };
+  PP.dropDrag = function (deliberate) {
+    const e = this.drag;
+    if (!e) return oldDrop.call(this);
+    const candidate = bodySpot(this);
+    const s = deliberate || candidate?.locker ? candidate : null;
+    const fallback = s ? null : oldDropLabel(this);
+    if (!s && fallback !== 'STASH' && fallback !== 'TUCK AWAY') return oldDrop.call(this);
+    const b = G.bodies.find(q => q.e === e);
+    if (!b) return oldDrop.call(this);
+    this.drag = null;
+    b.x = e.x; b.y = e.y; b.sT = b.cT = 0; b.tuck = false;
+    if (!s) {
+      if (fallback === 'TUCK AWAY') {
+        b.tuck = true;
+        F.text(e.x,e.y-30,'IN COVER','#ffcf70',this.level);
+        HP.witnessEvent('hide',e.name+' was left in low cover',b);
+      }
+      return;
+    }
+    HP.collectKeycard?.(this,e);
+    Object.assign(b,{x:s.x,y:s.y,stash:true,found:true,e0:e,e:null});
+    Object.assign(e,{x:s.x,y:s.y,vx:0,vy:0,gdStash:true,pool:1});
+    if (s.locker) { s.locker.body=e; s.locker.open=1; }
+    HP.audio.play(s.locker || s.label==='IN CABINET' || s.label==='IN CLOSET' ? 'door' : 'bodyfall',s.x,s.y,.45);
+    F.text(s.x,s.y-32,'BODY HIDDEN','#7fd0a0',this.level,true);
+    HP.witnessEvent('hide',e.name+' concealed '+s.label.toLowerCase(),b);
+  };
   // ---------------- ACT prompts in the open (lowest priority: only an empty slot, or a plain vault when crouched) ----------------
   function prompts(p) {
     if (!S || p.state !== 'normal' || p.dead || p.hidden || p.hostage || p.drag || p.s2vent || G.done) return; const c0 = p.ctx; if (c0 && !(c0.kind === 'vault' && c0.v && !c0.v.climb)) return;

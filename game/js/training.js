@@ -589,7 +589,7 @@
         enter(S) { tier('GHOST', '#7fd0a0', 'never seen, nobody touched'); S.g = spawn('guard', 8, 7, { patrol: [[8, 3], [8, 11]] }); }, tick: S => seen(S) ? 'reset' : near(16, 7, 80) }),
       st({ obj: 'Knock a man out', tip: 'Touch a guard and you drop to KNOCKOUT: hands only. Takedowns and fists knock out; bullets and finishers kill.', at: [19, 11], cp: [16, 7, 0], fail: 'THAT KILLED HIM',
         enter(S) { S.g = L.k9 = spawn('guard', 19, 11, { face: PI / 2 }); }, tick: S => S.g.dead ? (S.g.trKo ? (tier('KNOCKOUT', '#8fd0ff', 'a guard was touched'), true) : 'reset') : false }),
-      st({ obj: 'Kill one, quietly', tip: 'HUNTER allows combat. Prevent every alarm and keep bodies undiscovered. You can lose your pursuers afterward. The GHOST award requires a combat-free run.', at: [19, 3], cp: [16, 7, 0], fail: 'HE GOT AWAY',
+      st({ obj: 'Kill one, quietly', tip: 'HUNTER allows combat. Prevent every alarm and keep bodies undiscovered. An unseen kill pays 75% of Ghost. An unseen knockout pays 90%. Both require that nobody finds the body.', at: [19, 3], cp: [16, 7, 0], fail: 'HE GOT AWAY',
         enter(S) { S.g = L.h9 = spawn('guard', 19, 2, { face: -PI / 2 }); }, tick: S => S.g.dead ? (S.g.trKo || !S.g.trHit.silent ? 'reset' : (tier('HUNTER', '#ffd060', 'a guard is dead'), true)) : false }),
       st({ obj: 'Go quiet again', tip: 'To go QUIET again: no living witness, no body left in the light, and the building settled. Hide him and wait.', at: [16, 7], cp: [18, 4, 0],
         enter(S) { if (!L.h9 || !L.h9.dead) { L.h9 = spawn('guard', 19, 2); L.h9.kill({ ang: 0 }); } S.g = L.h9; S.q = 0; },

@@ -375,7 +375,7 @@
       if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead && !e.gdSurr) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n += cnt(it); } if (n) { compact(); U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
       // a checkpoint remembers the bag, every container, and what is still on the bodies (they are gone after a reload, so their pockets become piles where they lay)
       if (G.cp && !G.cp.bag) { try { const bx = (G.boxes || []).map(b => ({ level: b.level, x: b.x, y: b.y, ax: b.ax, ay: b.ay, k: b.k, out: b.out, type: b.type, items: b.items, opened: b.opened, seen: b.seen || 0, coins: b.coins || 0, prog: 0 })), pile = (level, x, y, items, seen) => bx.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, seen: seen ? 1 : 0, coins: 0, prog: 0 });
-          for (const e of G.enemies) if (e.dead && e.loot && e.loot.items && e.loot.items.length) pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
+          for (const e of G.enemies) if (e.dead && !e.gdStash && e.loot && e.loot.items && e.loot.items.length) pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
           if (B.open && B.src && B.src.kind === 'ground' && B.src.items.length) pile(B.src.level, B.src.x, B.src.y, B.src.items, 1);
           G.cp.bag = JSON.parse(JSON.stringify({ items: G.bag.items, boxes: bx })); if (!G.raid) HP.save('resume', { mission: G.mission.id, cp: JSON.parse(JSON.stringify(G.cp)) }); } catch (e) { } }
     }; }

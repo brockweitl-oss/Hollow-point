@@ -2,7 +2,7 @@
 
 ## Current status
 
-The default regression covers 52 scenarios in desktop and phone-size Chromium. Gun-fu counts finishers and firearm kills within two tiles. The Ghost challenge requires a combat-free run. Hunter requires zero alarms and zero discovered bodies. Earlier contract bot grades below were measured under the previous rules. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes side-job variants. The sprite check passed 39 sheets, 499 atlases and 20,776 visible poses.
+The default regression covers 55 scenarios in desktop and phone-size Chromium. Gun-fu counts finishers and firearm kills within two tiles. Ghost requires a combat-free, undetected run with no alarm or discovery. An unseen knockout earns 90% of the clean contract payout and an undiscovered kill earns 75%. Hunter requires zero alarms and zero discovered bodies. Earlier contract bot grades below were measured under the previous rules. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes side-job variants. The sprite check passed 39 sheets, 499 atlases and 20,776 visible poses.
 
 ### Missions and maps
 
@@ -61,7 +61,7 @@ The campaign board separates the 11 story contracts from the three independent j
 ### Testing
 
 1. **Contract bot on every approach and build — PARTLY.** Tower and Whiteout earned Ghost and Rampage in all three fresh profiles per route. Docks Rampage earned 3/3 following a rifle pickup correction, and its alternate exit passed a checkpoint retry. Docks Ghost earned 0/3 on the merged build. The original approach reached the shipping manifest in 0/3 runs. The north-quay route used the breaker and service entrance and reached it in 2/3. Those two runs ended during the Kessler objective at Pier 9 tiles (44,10) and (45,18). The third ended outside dispatch at (40,8). Cold Row earned 3/3 on both routes after the controller verified vent arrivals and used Shadow Step on the exposed return trip. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
-2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 47 scripted fixtures and four touch-played lessons and a Kill House walkthrough. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Portrait checks cover mirrored controls, two-finger actions, target separation, and orientation-specific layout edits. Physical phone and headphone sign-off remain open.
+2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 50 scripted fixtures and four touch-played lessons and a Kill House walkthrough. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Portrait checks cover mirrored controls, two-finger actions, target separation, and orientation-specific layout edits. Physical phone and headphone sign-off remain open.
 
 ### Integrated in 0.40
 

@@ -185,12 +185,37 @@
   const E = HP.ECON = {
     feeBase: t => 1000 + 125 * clamp(t || 0, 0, 12),
     vipBonus: t => 150 + 25 * clamp(t || 0, 0, 12),
-    // base, +40% never spotted, +20% no alarm and no firefight, bonus target on top
-    fee: (S, t) => { const b = E.feeBase(t); let g = b; if (S.spotted === 0) g += b * .4; if (S.alarms === 0 && !S.fought) g += b * .2; if (S.vipKilled) g += E.vipBonus(t); return Math.round(g / 10) * 10; },
+    stealth(S, route, raid, alarmOn) {
+      if (raid || alarmOn || S.alarms || S.fought || route?.fight > 3)
+        return {key:'loud', rate:.50, reason:raid ? 'Siege contract.' : S.alarms || alarmOn ? 'An alarm was raised during the contract.' : 'An open firefight broke out during the contract.'};
+      if (S.foundDead || S.bodyDiscovered && !S.foundKO)
+        return {key:'loud', rate:.60, reason:S.foundDead ? 'A dead body was discovered.' : 'A body was discovered during the contract.'};
+      if (S.foundKO)
+        return {key:'loud', rate:.65, reason:'An unconscious guard was discovered.'};
+      const knockouts = Math.max(S.knockouts || 0, route?.ko || 0, S.takedowns || 0);
+      const lethal = S.lethalKills || route?.lethal || S.finishers || S.civ || (S.kills || 0) > knockouts;
+      if (lethal)
+        return {key:'hunter', rate:.75, reason:'A guard died. No body was discovered.'};
+      if (knockouts)
+        return {key:'ko', rate:S.spotted ? .75 : .90, reason:S.spotted ? 'Wraith was identified and subdued a guard. No body was discovered.' : 'Wraith subdued a guard and left unseen. No body was discovered.'};
+      if (S.spotted || !HP.combatFree(S))
+        return {key:'hunter', rate:.75, reason:S.spotted ? 'Wraith was identified during the contract.' : 'Wraith engaged in combat during the contract.'};
+      return {key:'ghost', rate:1, reason:'Wraith left unseen, without combat or a discovered body.'};
+    },
+    fee(S, t, rate = E.stealth(S).rate, contractScale = 1) {
+      const cleanFee = Math.round(E.feeBase(t) * 1.6 * contractScale / 10) * 10;
+      const targetBonus = S.vipKilled ? Math.round(E.vipBonus(t) * contractScale) : 0;
+      return Math.round(cleanFee * rate) + targetBonus;
+    },
     pocketCap: (t, cls) => Math.round(E.feeBase(t) * (cls === 2 ? .5 : cls ? .25 : .1)),   // the most one item in a guard's pocket may be worth
     rarCap: t => t <= 1 ? 1 : t <= 3 ? 2 : t <= 6 ? 3 : 4,                    // the best tier a rank-and-file guard's gun may drop at
   };
-  HP.contractFee = (S, g0) => { const m = G.mission; if (!m || m.training) return g0; return E.fee(S, tier()); };
+  HP.contractFee = (S, g0, contractScale = 1) => {
+    const m = G.mission;
+    if (!m || m.training) return g0;
+    const outcome = S === G.stats ? G.rt?.settlement || E.stealth(S, G.rt, m.raid, G.alarm.on) : E.stealth(S);
+    return E.fee(S, tier(), outcome.rate, contractScale);
+  };
   const signatureTarget = e => e.vip || e.def.boss || e.def.xp >= 400;
   HP.dropRarCap = e => {
     if (G.raid || signatureTarget(e)) return 4;

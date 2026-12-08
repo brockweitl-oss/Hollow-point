@@ -174,7 +174,7 @@
   // ------------------------------------------------------------------ slower levels, smaller side fees
   HP.xpFor = l => 800 + 300 * (l - 1);
   { const ax = HP.addXP; HP.addXP = function (n, why, quiet) { return ax.call(this, n * .6, why, quiet); }; }
-  { const cf = HP.contractFee; if (cf) HP.contractFee = (S, g0) => { const g = cf(S, g0), s = G.mission && stepOf[G.mission.id]; return s && s.side ? Math.round(g * .6 / 10) * 10 : g; }; }
+  { const cf = HP.contractFee; if (cf) HP.contractFee = (S, g0) => { const s = G.mission && stepOf[G.mission.id]; return cf(S, g0, s?.side ? .6 : 1); }; }
 
   // ------------------------------------------------------------------ loot: tier and model follow the ladder
   const okId = id => { const w = HP.WEAPONS[id]; if (!w || !GATED['w:' + id] || has('w:' + id)) return id; for (const c in (P.granted || {})) if (HP.CLASSES[c] && HP.CLASSES[c].starter === id) return id; return HP.WEAPONS[w.up] ? w.up : 'pistol'; };

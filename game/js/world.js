@@ -40,11 +40,11 @@
     G.enemies = []; G.bullets = []; G.pickups = []; G.noises = []; G.bodies = []; G.marks = []; G.ropes = [];
     G.alarm = { on: false, t: 0, runner: null, reinforced: false, count: 0 }; G.alert = 0; // 0 calm 1 suspicious 2 searching 3 combat
     G.lkp = null; G.combatT = 0; G.seenT = 99; G.cautionT = 0;
-    G.stats = { combat: false, closeGunKills: 0, kills: 0, headshots: 0, takedowns: 0, finishers: 0, spotted: 0, alarms: 0, shots: 0, hits: 0, time: 0, combo: 0, bestCombo: 0, loot: 0, vipKilled: false };
+    G.stats = { combat: false, closeGunKills: 0, knockouts: 0, lethalKills: 0, kills: 0, headshots: 0, takedowns: 0, finishers: 0, spotted: 0, alarms: 0, shots: 0, hits: 0, time: 0, combo: 0, bestCombo: 0, loot: 0, vipKilled: false };
     G.obj = {}; G.done = false; G.result = null; G.xp = 0;
     decals = G.levels.map(l => { const c = document.createElement('canvas'); c.width = l.pw; c.height = l.ph; return { c, ctx: c.getContext('2d'), dirty: true }; }); G.decals = decals;
     // props stamp + list
-    for (const [lv, key, tx, ty, w, h, rot] of mission.props) G.levels[lv].props.push({ key, tx, ty, w, h, rot });
+    for (const [lv, key, tx, ty, w, h, rot, stashLabel] of mission.props) G.levels[lv].props.push({ key, tx, ty, w, h, rot, stashLabel });
     G.decor = mission.decor || [];
     // lights
     for (const [lv, tx, ty, r, color, int, brk, fl, beat] of mission.lights) G.levels[lv].lights.push({ x: tx * T, y: ty * T, r: r * T, color, int, on: true, breakable: !!brk, flicker: !!fl, f: 1, level: lv, beat: beat || 0 });

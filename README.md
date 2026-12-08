@@ -17,6 +17,12 @@ Move with one thumb and drag **AIM** with the other. The white brackets turn amb
 
 The sight brackets show where the next round can land. The pistol stays accurate on the move, the SMG opens up during a burst, and the Veil Scout settles as you stop. In cover, drag COVER to preview a landing and its firing angles. Release to move or drag back to center to stay.
 
+## Stealth rewards
+
+The contract fee, approach bonus, completion XP and contract reputation use the same scale. Ghost pays 100% for leaving unseen with no combat, alarm or discovered body. An unseen run with only knockouts pays 90%. An undiscovered lethal takedown pays 75%. Being identified also caps the payout at 75%. A discovered unconscious guard pays 65%, and a discovered dead guard pays 60%. An alarm or sustained firefight pays 50%. Loot, action bonuses and one-time challenges pay separately.
+
+While carrying a guard, approach a hiding place and read the ACT prompt before releasing. Beds and tables, closets and lockers, shrubs, and designated wall or railing spots offer different stash prompts. Each holds one body. DROP IN COVER leaves the body on the floor, where a guard can still find it. An exposed body can draw an investigator even after Wraith leaves the room. A guard checks the body, attempts to revive an unconscious colleague, and can warn the building by radio.
+
 ## Building security
 
 Interrogate a guard to mark breakers, room light switches, alarm panels and any backup generator on every floor for the rest of the contract. While holding the questioned guard, use **KNOCK OUT** for a nonlethal takedown or **RELEASE** to let them go.

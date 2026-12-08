@@ -86,7 +86,7 @@ module.exports = async function challengeRules(page) {
           Object.assign(seen, { x: px, y: py, sT: 2 });
           witness.bodyT = 0;
           witness.perceive(.016, L);
-          if (!seen.found) throw Error('Guard did not discover the visible body');
+          if (!seen.located) throw Error('Guard did not discover the visible body');
         }
       }
     }
@@ -98,7 +98,9 @@ module.exports = async function challengeRules(page) {
 
   await deploy(page, 'tower');
   const cameraReadings = await page.evaluate(() => {
-    const g = HP.game, T = HP.T, camera = g.cams[0], L = g.levels[camera.level];
+    const g = HP.game, T = HP.T;
+    // The service-day variation takes alternate cameras offline for two minutes.
+    const camera = g.cams.find(c => !c.dead && c.loop <= 0), L = g.levels[camera.level];
     for (let y = 1; y < L.h - 1; y++) for (let x = 1; x < L.w - 1; x++) {
       const px = (x + .5) * T, py = (y + .5) * T;
       if (!L.walkable(x, y) || g.lightAt(camera.level, px, py) <= .3 || !L.los(px - 10, py, px, py)) continue;

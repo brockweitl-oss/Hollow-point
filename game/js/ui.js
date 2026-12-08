@@ -508,11 +508,27 @@
   U.results = (win) => {
     const S = G.stats, P = HP.profile; const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
     let rating = 'PROFESSIONAL', rc = '#cfd8e2';
-    if (!win) { rating = 'CONTRACT FAILED'; rc = '#ff4a3a'; } else if (S.spotted === 0 && HP.combatFree(S)) { rating = 'GHOST'; rc = '#7fd0a0'; } else if (S.spotted === 0) { rating = 'SHADOW'; rc = '#7fd0a0'; } else if (S.alarms === 0 && !S.fought && S.spotted <= 2) { rating = 'PROFESSIONAL'; } else if (S.kills >= 12) { rating = 'ONE MAN ARMY'; rc = '#ffcf70'; } else { rating = 'LOUD'; rc = '#ff9040'; }
-    let bonus = 0; const rows = [];
-    if (win) { bonus += 300; rows.push(['Contract complete', '+300 XP']); if (S.spotted === 0) { bonus += 400; rows.push(['Never spotted', '+400 XP']); } if (S.alarms === 0 && !S.fought) { bonus += 150; rows.push(['No alarms', '+150 XP']); } if (S.vipKilled) { bonus += 200; rows.push(['Bonus target eliminated', '+200 XP']); } if (S.bestCombo >= 5) { bonus += S.bestCombo * 15; rows.push(['Best chain x' + S.bestCombo, '+' + S.bestCombo * 15 + ' XP']); } }
+    if (!win) { rating = 'CONTRACT FAILED'; rc = '#ff4a3a'; } else if (HP.cleanGhost(S)) { rating = 'GHOST'; rc = '#7fd0a0'; } else if (S.spotted === 0) { rating = 'SHADOW'; rc = '#7fd0a0'; } else if (S.alarms === 0 && !S.fought && S.spotted <= 2) { rating = 'PROFESSIONAL'; } else if (S.kills >= 12) { rating = 'ONE MAN ARMY'; rc = '#ffcf70'; } else { rating = 'LOUD'; rc = '#ff9040'; }
+    const lv0 = P.level, rows = [];
+    function awardXP(label, amount) {
+      const before = G.xp || 0;
+      HP.addXP(amount, null, true);
+      rows.push([label, '+' + ((G.xp || 0) - before) + ' XP']);
+    }
+    if (win) {
+      const grade = G.rt?.settlement;
+      if (grade && !G.mission.raid) {
+        awardXP('Contract complete', 850 * grade.rate);
+      } else {
+        awardXP('Contract complete', 300);
+        if (S.spotted === 0) awardXP('Never spotted', 400);
+        if (S.alarms === 0 && !S.fought) awardXP('No alarms', 150);
+      }
+      if (S.vipKilled) awardXP('Bonus target eliminated', 200);
+      if (S.bestCombo >= 5) awardXP('Best chain x' + S.bestCombo, S.bestCombo * 15);
+    }
     if (win) { let g = 120; if (S.spotted === 0) g += 100; if (S.vipKilled) g += 80; if (HP.contractFee) g = HP.contractFee(S, g); P.gold += g; rows.push(['Contract fee', '+' + g + ' gold']); }
-    const lv0 = P.level; if (bonus) HP.addXP(bonus, null, true); const got = HP.extract(win); HP.saveProfile();
+    const got = HP.extract(win); HP.saveProfile();
     if (win) { const B = P.best || (P.best = {}), b = B[G.mission.id]; if (!b || S.time < b.time) B[G.mission.id] = { rating, time: Math.round(S.time) }; HP.saveProfile(); }
     $('res-title').textContent = rating; $('res-title').style.color = rc; $('res-sub').textContent = win ? G.mission.name + ' · ' + fmt(S.time) : (G.raid ? 'Fell on wave ' + G.raid.wave + ' of ' + G.mission.raid.waves.length + '.' : 'The Wraith fell: ' + G.mission.name + '.');
     $('res-stats').innerHTML = [['Kills', S.kills], ['Headshots', S.headshots], ['Takedowns', S.takedowns], ['Finishers', S.finishers], ['Times spotted', S.spotted], ['Accuracy', S.shots ? acc + '%' : 'No shots'], ['Coins collected', G.player.coins]].map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('') + rows.map(r => `<div class="bonus"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
