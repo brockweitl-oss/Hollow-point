@@ -1,5 +1,5 @@
-// Specialists and bosses: medic, hunter, drone operator (and his drone), dog handler, THE SURGEON, VANE.
-// Everything here wraps existing systems. Dogs can never be hurt or killed: bullets pass them, strikes never pick them.
+// Specialists and bosses: medic, hunter, drone operator (and his drone), THE SURGEON, VANE.
+// Everything here wraps existing systems.
 'use strict';
 (function () {
   const G = HP.game, F = HP.fx, U = HP.ui, A = HP.anim, T = 48, DEF = HP.ENEMY, EP = HP.Enemy.prototype, PP = HP.Player.prototype;
@@ -8,12 +8,11 @@
     medic: { name: 'Medic', hp: 55, walk: 62, run: 200, weapon: 'pistol', vision: 520, fov: .95, beh: 'medic', sc: .5, burst: [1, 2], rest: [1.1, 1.8], xp: 45, radio: 1, medic: 1, foe: 1 },
     hunter: { name: 'Hunter', hp: 85, walk: 74, run: 235, weapon: 'smg', vision: 610, fov: 1.05, beh: 'tac', sc: .5, burst: [4, 6], rest: [.6, 1.0], xp: 55, radio: 1, light: 1, scope: .5, hunter: 1, foe: 1 },
     droneop: { name: 'Drone Operator', hp: 65, walk: 58, run: 175, weapon: 'pistol', vision: 520, fov: .9, beh: 'tac', sc: .5, burst: [2, 3], rest: [.9, 1.5], xp: 50, radio: 1, droneop: 1, foe: 1 },
-    handler: { name: 'Dog Handler', hp: 90, walk: 62, run: 185, weapon: 'pistol', vision: 550, fov: .95, beh: 'tac', sc: .5, burst: [2, 3], rest: [.7, 1.3], xp: 45, radio: 1, handler: 1, foe: 1 },
     surgeon: { name: 'THE SURGEON', big: 1.12, hp: 780, walk: 70, run: 250, weapon: 'smg', vision: 640, fov: 1.1, beh: 'surgeon', sc: .6, burst: [3, 5], rest: [.5, .9], xp: 500, radio: 1, finishAt: .12, r: 15, takedown: false, boss: 1, foe: 1 },
     vane: { name: 'VANE', big: 1.06, hp: 620, walk: 64, run: 215, weapon: 'dmr', vision: 900, fov: 1.2, beh: 'vane', sc: .55, burst: [1, 1], rest: [1, 1.5], aim: .5, scope: .5, xp: 600, radio: 1, finishAt: .12, r: 14, takedown: false, boss: 1, foe: 1 },
   });
   if (U.tipSeen && U.tipSeen.boss === 'foe') delete U.tipSeen.boss;
-  HP.FOE_TYPES = ['medic', 'hunter', 'droneop', 'handler', 'surgeon', 'vane'];
+  HP.FOE_TYPES = ['medic', 'hunter', 'droneop', 'surgeon', 'vane'];
   const free = e => { if (e.token) { e.token = false; G.tokens--; } e.aimT = 0; e.burstN = 0; };
   const smokeAt = (e, life) => { G.smokes.push({ x: e.x, y: e.y, level: e.level, r: 0, max: HP.UTIL.smoke.r, t: 0, life: life || 7, seed: Math.random() * 100 }); HP.audio.play('whoosh', e.x, e.y, .8, .5); };
   const green = (x, y, level) => F.p({ x: x + rand(-10, 10), y: y + rand(-10, 10), vx: rand(-12, 12), vy: rand(-55, -20), life: .6, size: 2.4, color: '110,255,150', layer: 2, kind: 'spark', level, drag: 1 });
@@ -27,17 +26,15 @@
   // ---------------- placement ----------------
   const st0 = G.start; G.start = (m) => {
     st0(m); G.drones = []; G.foes = { wave: 0, hint: {} };
-    const tier = m.tier != null ? m.tier : (G.tier || 0), p = G.player;
+    const tier = m.foeTier != null ? m.foeTier : m.tier != null ? m.tier : (G.tier || 0), p = G.player;
     let seed = 7; for (const ch of String(m.id || '')) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
     const hs = n => { const v = Math.sin((n + 1) * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); };
     if (!G.raid && !m.noFoes) {
       const dS = e => dist(e.x, e.y, p.x, p.y) + (e.level !== p.level ? 5000 : 0);
-      const first = G.enemies.filter(e => e.type !== 'dog' && e.weapon).sort((a, b) => dS(a) - dS(b)).slice(0, 2);
+      const first = G.enemies.filter(e => e.weapon).sort((a, b) => dS(a) - dS(b)).slice(0, 2);
       const ok = e => !e.dead && !e.vip && !e.tag && !e.def.boss && !e.reinforce && (e.type === 'guard' || e.type === 'rifle') && e.name === e.def.name && first.indexOf(e) < 0;
       const cand = G.enemies.filter(ok).sort((a, b) => hs(a.idx | 0) - hs(b.idx | 0));
       const take = pref => { if (!cand.length) return null; let i = cand.findIndex(pref); if (i < 0) i = 0; return cand.splice(i, 1)[0]; };
-      // a handler for every dog the contract already has
-      if (tier >= 1) { let n = 0; for (const dg of G.enemies.filter(e => e.type === 'dog')) { if (n >= 2) break; let best = null, bd = 800; for (const e of cand) if (e.level === dg.level) { const d = dist(e.x, e.y, dg.x, dg.y); if (d < bd) { bd = d; best = e; } } if (best) { cand.splice(cand.indexOf(best), 1); const h = convert(best, 'handler'); h.dog = dg; dg.handler = h; n++; } } }
       // small garrisons stay as written
       if (cand.length >= 3) {
         const nM = tier >= 5 ? 2 : tier >= 2 ? 1 : 0, nH = tier >= 6 ? 2 : tier >= 3 ? 1 : 0, nD = tier >= 4 ? 1 : 0;
@@ -51,43 +48,22 @@
     for (const e of G.enemies) if (e.def.foe) A.preload(e.spr);
     G.enemies.forEach((e, i) => { e.idx = i; }); if (G.dir) G.dir.n0 = G.enemies.length;
   };
-  // ---------------- dogs: never hurt, never killed ----------------
-  const off = e => e.mourn || e.cowT > 0;
   const kl0 = EP.kill; EP.kill = function (o) {
-    if (this.type === 'dog') { this.hp = this.maxHp; return; } const was = this.dead; kl0.call(this, o); if (was || !this.dead) return;
-    if (this.def.handler && this.dog && !this.dog.mourn) mourn(this.dog);
+    const was = this.dead; kl0.call(this, o); if (was || !this.dead) return;
     if (this.def.boss && this.def.foe && !(this.tag && G.obj[this.tag])) { U.banner(this.name + ' IS DOWN', '', '#ffcf70', 3); F.slowmo(.25, 1.4); }
   };
   const ht0 = EP.hit; EP.hit = function (b, hx, hy) {
-    if (this.type === 'dog') return;
     if (this.sg && this.sg.open > 0 && this.stag > 0 && !b.sgx) { b.sgx = 1; b.dmg *= 1.5; }
     return ht0.call(this, b, hx, hy);
   };
   const sp0 = EP.spot; EP.spot = function () {
-    if (off(this)) return; const was = this.state; sp0.call(this);
+    const was = this.state; sp0.call(this);
     if (this.def.boss && this.def.foe && !this.intro && was !== 'combat') { this.intro = 1; U.banner(this.name, this.type === 'surgeon' ? 'Roll through the blade. Hit him while he is off balance.' : 'Break his line. Close the distance.', '#ff8040', 3); }
   };
-  const al0 = EP.alertTo; EP.alertTo = function (pos, hostile) { if (off(this)) return; return al0.call(this, pos, hostile); };
-  const hr0 = EP.hear; EP.hear = function (x, y, kind, k, src) { if (off(this)) return; return hr0.call(this, x, y, kind, k, src); };
-  const gt0 = EP.goTo; EP.goTo = function (d, sp, dt, L) { return gt0.call(this, d, this.led ? sp * 1.22 : sp, dt, L); };
-  const up0 = EP.update; EP.update = function (dt) { if (this.type === 'dog') { this.hp = this.maxHp; this.invuln = 1; if (off(this)) this.sus = 0; } return up0.call(this, dt); };
-  const pt0 = PP.pickTarget; PP.pickTarget = function (L) { const ds = []; for (const e of G.enemies) if (e.type === 'dog' && !e.grabbed) { e.grabbed = true; ds.push(e); } try { return pt0.call(this, L); } finally { for (const e of ds) e.grabbed = false; } };
   const pu0 = PP.update; PP.update = function (dt, rdt) {
     const r = pu0.call(this, dt, rdt), m = this.meleeCtx;
-    if (m && m.e) { if (m.e.type === 'dog') { this.meleeCtx = null; if (this.ctxEnemy === m.e) this.ctxEnemy = null; } else if (m.kind === 'finish' && m.e.def.foe && m.e.def.boss && m.e.hp > m.e.maxHp * .12) this.meleeCtx = { kind: 'strike', e: m.e, label: 'STRIKE' }; }
-    if (this.target && this.target.type === 'dog') this.target = null;
+    if (m && m.e) { if (m.kind === 'finish' && m.e.def.foe && m.e.def.boss && m.e.hp > m.e.maxHp * .12) this.meleeCtx = { kind: 'strike', e: m.e, label: 'STRIKE' }; }
     return r;
-  };
-  const mourn = (dg) => { dg.mourn = true; dg.led = false; dg.sus = 0; dg.hostileT = 0; dg.lunge = 0; dg.setState('mourn'); HP.audio.play('bark', dg.x, dg.y, .35, .6); U.addFeed('HANDLER DOWN  the hound stands down', '#7fe0a0'); };
-  EP.s_mourn = function (dt, L) { const h = this.handler; if (!h) { this.vx *= .7; this.vy *= .7; return; } if (dist(this.x, this.y, h.x, h.y) > 36) { this.goTo(h, this.def.walk * 1.7, dt, L); if (isFinite(this.moveAng)) this.look(this.moveAng, 6, dt); } else { this.vx *= .7; this.vy *= .7; this.look(Math.atan2(h.y - this.y, h.x - this.x), 4, dt); } };
-  const dogStep = (e, dt) => {
-    const h = e.handler; if (e.mourn) return; if (h && h.dead) { mourn(e); return; }
-    if (e.cowT > 0) { e.cowT -= dt; return; }
-    e.led = !!(h && h.level === e.level && dist(e.x, e.y, h.x, h.y) < 500);
-    if (e.biteCd > (e.bc0 || 0) + .5) e.bites = (e.bites || 0) + 1; e.bc0 = e.biteCd;
-    if (e.led) { if (e.state === 'combat') e.biteCd -= dt * .7; else if (h.state === 'combat' && e.state !== 'search' && G.lkp && G.lkp.level === e.level) e.alertTo(G.lkp, true); e.chaseT = 0; e.bites = 0; return; }
-    // nobody driving it: a hound loses its nerve after a few lunges or a long chase, and slinks home
-    if (e.state === 'combat') { e.chaseT = (e.chaseT || 0) + dt; if (e.chaseT > 10 || e.bites >= 3) { e.cowT = 14; e.chaseT = 0; e.bites = 0; e.sus = 0; e.hostileT = 0; e.lunge = 0; e.setState('return'); HP.audio.play('bark', e.x, e.y, .3, .7); } } else e.chaseT = Math.max(0, (e.chaseT || 0) - dt);
   };
   // ---------------- medic ----------------
   const patient = (m) => { let best = null, bd = 420; for (const e of G.enemies) { if (e === m || e.dead || e.level !== m.level || e.grabbed || e.held || !e.wounded() || (e.medBy && e.medBy !== m && !e.medBy.dead && e.medBy.healE === e)) continue; const d = dist(m.x, m.y, e.x, e.y); if (d < bd) { bd = d; best = e; } } return best; };
@@ -140,7 +116,7 @@
     const p = G.player, pos = { x: p.x, y: p.y, level: p.level }; d.cd = 6; d.see = 0; d.track = 4; d.marks++;
     F.text(p.x, p.y - 46, 'MARKED', '#ff6a5a', p.level, true); F.ring(p.x, p.y, 70, '255,90,80', p.level, .5); U.addFeed('DRONE  target marked, the squad is moving', '#ff6a5a'); HP.audio.play('alert', d.x, d.y, .6, 1.5);
     G.lkp = { x: p.x, y: p.y, level: p.level, t: G.time }; G.alert = Math.max(G.alert, 2); G.cautionT = Math.max(G.cautionT || 0, 40); if (!d.op.dead) d.op.radioT = 1.2;
-    for (const e of G.enemies) if (!e.dead && e.level === d.level && e.type !== 'dog' && dist(e.x, e.y, d.x, d.y) < 900) e.alertTo(pos, true);
+    for (const e of G.enemies) if (!e.dead && e.level === d.level && dist(e.x, e.y, d.x, d.y) < 900) e.alertTo(pos, true);
   };
   const down = (d, shot) => {
     if (d.dead) return; d.dead = true; d.fall = 0; const p = G.player; if (p.shotLight === d) p.shotLight = null;
@@ -183,7 +159,7 @@
     }
   };
   const nz0 = G.noise; G.noise = (x, y, level, radius, kind, src) => {
-    if (G.drones && G.drones.length && kind !== 'step' && kind !== 'bark' && radius > 100 && !(src && src.team === 1)) for (const d of G.drones) if (!d.dead && d.level === level && !(d.track > 0) && dist(d.x, d.y, x, y) < radius * 1.2 + 120) { d.goal = { x, y }; d.goalT = 9; }
+    if (G.drones && G.drones.length && kind !== 'step' && kind !== 'shout' && radius > 100 && !(src && src.team === 1)) for (const d of G.drones) if (!d.dead && d.level === level && !(d.track > 0) && dist(d.x, d.y, x, y) < radius * 1.2 + 120) { d.goal = { x, y }; d.goalT = 9; }
     return nz0(x, y, level, radius, kind, src);
   };
   const la0 = G.lightAt; G.lightAt = (level, x, y) => { let v = la0(level, x, y); if (G.drones && G.drones.length) for (const d of G.drones) if (!d.dead && d.level === level) { const q = dist(d.x, d.y, x, y); if (q < d.R && G.levels[level].los(d.x, d.y, x, y)) v += .85 * (1 - q / d.R * .6); } return Math.min(1, v); };
@@ -277,20 +253,13 @@
   };
   // ---------------- per-frame ----------------
   const us0 = G.updateSecurity; G.updateSecurity = (dt) => {
-    us0(dt); if (!G.foes || G.done) return; const add = [];
+    us0(dt); if (!G.foes || G.done) return;
     for (const e of G.enemies) {
       if (e.dead) continue; const D = e.def;
-      if (e.type === 'dog') dogStep(e, dt);
-      else if (D.medic) medicIdle(e, dt);
+      if (D.medic) medicIdle(e, dt);
       else if (D.hunter) hunterStep(e, dt);
       else if (D.droneop) { if (!e.drone && !e.droneInit) { e.droneInit = 1; mkDrone(e); } if (e.drone && !e.drone.dead && e.state !== 'combat' && Math.hypot(e.vx, e.vy) < 20) e.radioT = Math.max(e.radioT, .25); }
-      else if (D.handler && !e.dog && !e.dogInit) {   // listed in a contract or sent in later: he brings his own hound
-        e.dogInit = 1; let dg = null, bd = 500; for (const q of G.enemies) if (q.type === 'dog' && !q.dead && !q.handler && q.level === e.level) { const d = dist(q.x, q.y, e.x, e.y); if (d < bd) { bd = d; dg = q; } }
-        if (!dg) { dg = new HP.Enemy('dog', e.level, e.x + 26, e.y + 18, null, { face: e.ang, reinforce: e.reinforce }); if (e.patrol) { dg.patrol = e.patrol; dg.pi = e.pi; dg.state = 'patrol'; } add.push(dg); A.preload('dog'); if (e.state === 'search' || e.state === 'combat') dg.alertTo(G.lkp || G.player, true); }
-        e.dog = dg; dg.handler = e;
-      }
     }
-    for (const dg of add) G.enemies.push(dg);
     updDrones(dt);
     // the stock boss tip talks about a charge and a wall: keep it for the man it was written for
     { const fb = G.enemies.some(e => !e.dead && e.def.foe && e.def.boss && e.state === 'combat'), kb = G.enemies.some(e => !e.dead && e.def.boss && !e.def.foe); if (fb && !kb && !U.tipSeen.boss) U.tipSeen.boss = 'foe'; else if (!fb && U.tipSeen.boss === 'foe') delete U.tipSeen.boss; }

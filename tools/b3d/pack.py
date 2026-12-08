@@ -10,7 +10,9 @@ GAIN = 1.12; GAMMA = .92                                # lift: the game multipl
 man = {}; total = 0
 CF = os.path.join(SRC, 'pack_cache_%d.json' % PXM); cache = json.load(open(CF)) if os.path.exists(CF) else {}
 for cdir in sorted(glob.glob(os.path.join(SRC, '*', ''))):
-    ch = os.path.basename(os.path.dirname(cdir)); meta = json.load(open(os.path.join(cdir, 'meta.json'))); man[ch] = {}
+    ch = os.path.basename(os.path.dirname(cdir))
+    if ch in ('dog', 'handler'): continue   # cut from the game: never pack these even if old renders are still on disk
+    meta = json.load(open(os.path.join(cdir, 'meta.json'))); man[ch] = {}
     for key, m in meta.items():
         n = m['n']; fr = {}; ck = ch + '_' + key; of = os.path.join(OUT, ck + '.webp')
         if ck in cache and os.path.exists(of) and os.path.getmtime(of) >= max(os.path.getmtime(f) for f in glob.glob(os.path.join(cdir, key + '.*.png'))): man[ch][key] = cache[ck]; continue

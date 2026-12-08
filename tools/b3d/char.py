@@ -903,8 +903,6 @@ SPECS = {
                 skirt=(.42, 1.35), cowl=True, balaclava=True, kneepad=True, holster=True, wet=.25, top_bump=120, weapons=['smg'], w=.98),
  'droneop': dict(col=dict(top=(.06, .1, .2), pant=(.04, .045, .055), vest=(.05, .06, .08), skin=(.6, .42, .34), hair=(.03, .02, .02), glove=(.03, .03, .03)),
                  skirt=(.2, 1.12), cap=(.9, .5, .04), pack=(.1, .11, .13), antenna=True, earpiece=True, wet=.3, top_bump=200, weapons=['pistol']),
- 'handler': dict(col=dict(top=(.3, .22, .11), pant=(.05, .05, .04), vest=(.2, .15, .08), skin=(.55, .4, .32), hair=(.03, .02, .02), glove=(.2, .14, .07)),
-                 skirt=(.2, 1.12), cap=(.1, .2, .07), sleeve=(.45, .36, .22), kneepad=True, holster=True, wet=.25, top_bump=180, weapons=['pistol'], w=1.03),
  'surgeon': dict(col=dict(top=(.03, .26, .24), pant=(.02, .1, .1), vest=(.02, .02, .024), skin=(.6, .45, .38), hair=(.02, .02, .02), glove=(.45, .02, .02)),
                  skirt=(.5, 1.3), cap=(.7, .78, .78), capbrim=False, bands=(.02, .02, .024), blade=True, harness=True, wet=.4, top_bump=200, weapons=['smg'], w=1.02),
  'vane': dict(col=dict(top=(.075, .016, .022), pant=(.02, .02, .024), vest=(.3, .3, .32), skin=(.62, .46, .38), hair=(.6, .6, .62), glove=(.5, .5, .52)),
@@ -976,12 +974,10 @@ def tw(fn):
 X2 = ('f_takedown', 'f_tdknee', 'f_throw', 'f_melee', 'f_melee2', 'f_kick', 'f_choked', 'f_kneel', 'f_thrown', 'f_death', 'f_death2', 'f_vault', 'f_slide', 'climbup', 'dropkill', 'breach', 'pulled')
 def main():
     sc = setup_scene(); os.makedirs(OUT, exist_ok=True)
-    if CHAR == 'dog':
-        import dog; ch = dog.Dog(sys.modules[__name__]); A = dog.anims(ch)
-    else: ch = Char(SPECS[CHAR]); A = anims(ch)
+    ch = Char(SPECS[CHAR]); A = anims(ch)
     meta = {}; cnt = 0
     for key, layer, n, fn, fps, loop in A:
-        x2 = CHAR != 'dog' and not SPECS[CHAR].get('civ') and key in X2 and n > 1
+        x2 = not SPECS[CHAR].get('civ') and key in X2 and n > 1
         if x2: fn = tw(fn); n = 2 * n - 1
         meta[key] = dict(layer=layer, n=n, fps=fps, loop=loop, x2=1 if x2 else 0)
         if ONLY and not any(key == o or key.startswith(o + '_') or (o.endswith('*') and key.startswith(o[:-1])) for o in ONLY.split(',')): continue

@@ -16,10 +16,10 @@
     const x = Math.floor(p.x / T), y = Math.floor(p.y / T);
     return x >= z[1] && x <= z[3] && y >= z[2] && y <= z[4];
   };
-  const thr = (e) => (e.def.officer || e.hostileT > 0 || e.state === 'search') ? 300 : 150;
-  const plainGuard = (e) => e.type !== 'dog' && !e.def.frontArmor && !e.def.shield && !e.def.boss && !e.vip;
+  const thr = (e) => (e.def.officer || e.hostileT > 0 || e.state === 'search') ? 300 : 150; HP.disguiseReach = (e, p) => p.disguised && !e.def.officer && !rankMismatch(p) && e.state !== 'combat' ? thr(e) : 0;
+  const plainGuard = (e) => !e.def.frontArmor && !e.def.shield && !e.def.boss && !e.vip;
   const calm = (e) => e.state === 'idle' || e.state === 'patrol';
-  const canSend = (e) => !e.dead && e.weapon && e.type !== 'dog' && !e.def.hold && !e.def.boss && !e.vip && !e.grabbed;
+  const canSend = (e) => !e.dead && e.weapon && !e.def.hold && !e.def.boss && !e.vip && !e.grabbed;
 
   // ---------------- placement: radios and one vent pair per level ----------------
   const st0 = G.start; G.start = (m) => {
@@ -91,7 +91,7 @@
   const sk0 = PP.strike; PP.strike = function (e) {
     const a = this.tdAng, L = G.levels[this.level], aware = e.state === 'combat' || e.hostileT > 0, open = e.stag > 0 || e.blind > 0 || !aware;
     let slam = null; const front = Math.cos(HP.angDiff(e.ang, a + Math.PI)) > .25;
-    if (open && !e.dead && !e.def.boss && e.type !== 'dog' && !(e.def.frontArmor && front)) for (let r = 12; r <= 44; r += 4) { const wx = e.x + Math.cos(a) * r, wy = e.y + Math.sin(a) * r, t = L.at(wx, wy); if (t.wall || t.glass) { slam = { x: wx, y: wy }; break; } if (t.water) { slam = { x: wx, y: wy, name: 'OVER THE RAIL' }; break; } if (t.solid && !t.door) { slam = { x: wx, y: wy, name: 'TABLE SLAM' }; break; } if (t.solid || (t.door && !L.doorOpen(Math.floor(wx / T), Math.floor(wy / T)))) break; }
+    if (open && !e.dead && !e.def.boss && !(e.def.frontArmor && front)) for (let r = 12; r <= 44; r += 4) { const wx = e.x + Math.cos(a) * r, wy = e.y + Math.sin(a) * r, t = L.at(wx, wy); if (t.wall || t.glass) { slam = { x: wx, y: wy }; break; } if (t.water) { slam = { x: wx, y: wy, name: 'OVER THE RAIL' }; break; } if (t.solid && !t.door) { slam = { x: wx, y: wy, name: 'TABLE SLAM' }; break; } if (t.solid || (t.door && !L.doorOpen(Math.floor(wx / T), Math.floor(wy / T)))) break; }
     if (slam) e.hp = Math.min(e.hp, 1);
     sk0.call(this, e);
     if (slam && e.dead) {
@@ -99,7 +99,7 @@
       HP.decal(lv, d => { d.save(); d.translate(sx, sy); d.strokeStyle = 'rgba(8,8,10,.6)'; d.lineCap = 'round'; for (let i = 0; i < 7; i++) { const q = a + Math.PI + (i - 3) * .42 + HP.rand(-.12, .12), l = HP.rand(9, 22), k = HP.rand(-.4, .4); d.lineWidth = HP.rand(.8, 1.7); d.beginPath(); d.moveTo(0, 0); d.lineTo(Math.cos(q) * l * .55, Math.sin(q) * l * .55); d.lineTo(Math.cos(q + k) * l, Math.sin(q + k) * l); d.stroke(); } d.fillStyle = 'rgba(84,6,12,.5)'; d.beginPath(); d.ellipse(0, 0, 5, 3.4, a, 0, 7); d.fill(); d.restore(); });
       return;
     }
-    if (!e.dead && aware && e.weapon && e.type !== 'dog' && !e.def.frontArmor && !e.def.shield && !e.def.boss && !(e.s2dis > G.time) && S2.rng() < (HP.M.melee === 'baton' ? .6 : .35)) {
+    if (!e.dead && aware && e.weapon && !e.def.frontArmor && !e.def.shield && !e.def.boss && !(e.s2dis > G.time) && S2.rng() < (HP.M.melee === 'baton' ? .6 : .35)) {
       // he keeps the gun, but it is out of line and he has to fight it back up: the reload timer is the lockout the AI already respects
       e.s2dis = G.time + 6; e.stagger(1.4, a); e.reloadT = Math.max(e.reloadT || 0, .7); F.text(e.x, e.y - 60, 'DISARMED', '#8fd0ff', this.level, true); HP.audio.play('hit_armor', e.x, e.y, .7, 1.3); F.sparks(e.x, e.y, a, this.level, 4);
     }
@@ -216,7 +216,7 @@
       if (r.cd > 0) r.cd -= dt; if (!r.on) continue; const t0 = r.t; r.t += dt; r.pulse -= dt;
       if (Math.floor(r.t / .75) !== Math.floor(t0 / .75)) F.text(r.x + HP.rand(-8, 8), r.y - 14, Math.random() < .5 ? '♪' : '♫', '#ffd98a', r.level);
       if (r.pulse <= 0) { r.pulse = 1.5; G.noise(r.ex, r.ey, r.level, 300, 'radio', r); HP.audio.play('radio', r.x, r.y, .45, 1.25); }
-      for (const e of G.enemies) if (!e.dead && e.level === r.level && e.type !== 'dog' && !(e.stag > 0) && !e.grabbed && e.state !== 'combat' && HP.dist(e.x, e.y, r.ex, r.ey) < 46) { radioOff(r); r.offBy = e; e.aim = Math.atan2(r.y - e.y, r.x - e.x); F.text(e.x, e.y - 40, HP.pick(['"Who left this on?"', '"Turn that off."', '"Whose is this?"']), '#c9d2dc', r.level); break; }
+      for (const e of G.enemies) if (!e.dead && e.level === r.level && !(e.stag > 0) && !e.grabbed && e.state !== 'combat' && HP.dist(e.x, e.y, r.ex, r.ey) < 46) { radioOff(r); r.offBy = e; e.aim = Math.atan2(r.y - e.y, r.x - e.x); F.text(e.x, e.y - 40, HP.pick(['"Who left this on?"', '"Turn that off."', '"Whose is this?"']), '#c9d2dc', r.level); break; }
       if (r.on && r.t > 20) radioOff(r);
     }
     // doors the player walked through standing up stay open behind him for a while, and a guard who sees one comes to look
@@ -238,7 +238,7 @@
     if (S.checkT <= 0) {
       S.checkT = 2;
       if (G.alert === 0 && !G.raid && !(G.dir && G.dir.timer)) for (const b of G.bodies) {
-        const e = b.e; if (b.found || b.s2chk || !e || e.type === 'dog' || !e.def.radio || !(e.deadT > 60)) continue;
+        const e = b.e; if (b.found || b.s2chk || !e || !e.def.radio || !(e.deadT > 60)) continue;
         const lv = e.level, Lb = G.levels[lv]; let g = null, gd = 1e9; for (const q of G.enemies) { if (!canSend(q) || !q.def.radio || q.level !== lv || !calm(q)) continue; const dd = HP.dist(q.x, q.y, b.x, b.y); if (dd < gd) { gd = dd; g = q; } }
         if (!g) continue; b.s2chk = 1; S.checkT = 45; S.checks = (S.checks | 0) + 1;
         let pos = { x: e.home.x, y: e.home.y }; for (let k = 0; k < 10; k++) { const a = hs(b.x + k, b.y) * 6.283, r = 90 + hs(b.y, b.x + k) * 50, nx = b.x + Math.cos(a) * r, ny = b.y + Math.sin(a) * r; if (Lb.walkable(Math.floor(nx / T), Math.floor(ny / T)) && Lb.los(nx, ny, b.x, b.y)) { pos = { x: nx, y: ny }; break; } }
@@ -250,8 +250,6 @@
       const q = S.thrown[i], e = q.e; q.t += dt; const k = Math.min(1, q.t / q.dur); q.x = HP.lerp(q.x0, e.x, k); q.y = HP.lerp(q.y0, e.y, k); q.rot += dt * 22; if (k < 1) continue; S.thrown.splice(i, 1);
       const a = Math.atan2(e.y - q.y0, e.x - q.x0); F.dropGun(e.x, e.y, a + Math.PI, q.level, q.long); if (e.dead) continue;
       HP.audio.play('punch', e.x, e.y, .9, 1.2); F.ring(e.x, e.y, 30, '255,255,255', q.level, .2); F.addShake(4); e.an.hurt = .18;
-      // dogs are never killed: it only makes them flinch
-      if (e.type === 'dog') { e.stagger(.8, a); continue; }
       e.hp -= 25; if (e.hp <= 0) { e.kill({ ang: a, force: 180, silent: true }); continue; }
       e.stagger(1.2, a); F.text(e.x, e.y - 30, '25', '#e8ecf0', q.level); if (e.state !== 'combat') { e.sus = 1; e.spot(); }
     }

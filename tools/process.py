@@ -60,7 +60,6 @@ slice_sheet('s_hero_parts',['heroB_pistol','heroB_smg','heroB_shotgun','hero_coa
 slice_sheet('s_hero_parts2',['hero_up_pistol','hero_up_smg','hero_up_shotgun','hero_up_rifle','hero_up_melee','hero_up_rope'],CH*1536/1254*0.62)
 for t in ['guard','rifle','heavy','shield']:
     slice_sheet('s_en_'+t,[t+'_aim',t+'_walk',t+'_crouch',t+'_dead'],CH,dil=22)
-slice_sheet('s_en_dog',['dog_stand','dog_run','dog_bite','dog_dead'],CH)
 slice_sheet('p_interior',['p_sofa','p_armchair','p_coffee','p_bar','p_dining','p_bed','p_bonsai','p_lampf','p_desk','p_piano','p_sculpture','p_bookshelf'],0.5,dil=4)
 slice_sheet('p_roof',['p_hvac','p_vent','p_hatch','p_tank','p_dish','p_crates','p_toolbox','p_boxes','p_generator','p_anchor'],0.5,dil=10)
 for k,n,s in [('t_floor_wood','t_wood',512),('t_floor_concrete','t_concrete',512),('t_floor_marble','t_marble',512),('t_roof','t_roof',512),('t_wall','t_wall',512),('t_carpet','t_carpet',512),('b_city','b_city',1024)]:

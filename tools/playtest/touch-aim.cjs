@@ -49,10 +49,10 @@ module.exports = async function touchAim(page) {
       await page.evaluate(()=>{
         const G=HP.game,p=G.player;
         G.levels[p.level].set(14,12,'.');
-        const dog=new HP.Enemy('dog',p.level,p.x+HP.T,p.y,null,{});
-        dog.update=()=>{};dog.shownA=1;G.enemies.push(dog);
+        const bystander=new HP.Enemy('guard',p.level,p.x+HP.T,p.y,null,{});
+        bystander.update=()=>{};bystander.shownA=1;bystander.state='gdsurr';bystander.gdSurr=true;G.enemies.push(bystander);
       });
-      await quiet('Fired through a dog toward a guard',initial);
+      await quiet('Fired through a surrendered guard toward a hostile',initial);
       await page.evaluate(()=>{
         const G=HP.game;
         G.enemies.pop();

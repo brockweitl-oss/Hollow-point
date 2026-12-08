@@ -71,8 +71,7 @@ module.exports = async function cameras(page) {
     ...r.failures.map(f => [f.onMountTile ? 'mount' : 'blind', f]),
     ...r.obstructed.map(f => ['shot', f]),
   ].map(([kind, f]) => [kind, f.mission, f.level, ...f.tile].join('/'));
-  const known = ['mount/docks/0/21/16', 'mount/burn/0/21/16', 'shot/tower/0/36/24', 'shot/audit/0/36/24'];
-  assert.deepEqual(issues.filter(id => process.env.HP_CAMERA_STRICT === '1' || !known.includes(id)), [],
+  assert.deepEqual(issues, [],
     'Camera placements require review');
 };
 module.exports.audit = audit;

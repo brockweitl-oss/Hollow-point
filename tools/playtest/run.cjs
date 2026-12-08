@@ -5,6 +5,11 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
+  pace: require('./pace.cjs'),
+  wheel: require('./wheel.cjs'),
+  nodogs: require('./nodogs.cjs'),
+  jobs: require('./jobs.cjs'),
+  feel: require('./feel.cjs'),
   'grid-aisle': require('./grid-aisle.cjs'),
   dispersion: require('./dispersion.cjs'),
   'touch-aim': require('./touch-aim.cjs'),
@@ -66,19 +71,23 @@ async function run(browser, id, base) {
       await page.waitForFunction((id) => HP.game.mission?.id === id && HP.ui.screen === 'play', {}, id);
       const c = await controls(page);
       await wait(600);
-      // Large arenas can finish midway through a held input. Observe the saved
-      // tick immediately, before subsequent taps can select another lesson.
-      const saved = (key) => HP.ui.screen === 'training' && !!HP.profile.train?.[key];
-      const stop = new AbortController();
-      try {
-        await Promise.race([
-          page.waitForFunction(saved, { polling: 'raf', timeout: 360000, signal: stop.signal }, id),
-          lessons[id](c).then(() => page.waitForFunction(saved, { timeout: 4500, signal: stop.signal }, id)),
-        ]);
-      } finally {
-        stop.abort();
+      if (id === 'killhouse') {
+        outcome = await lessons[id](c, page);
+      } else {
+        // Large arenas can finish midway through a held input. Observe the saved
+        // tick immediately, before subsequent taps can select another lesson.
+        const saved = (key) => HP.ui.screen === 'training' && !!HP.profile.train?.[key];
+        const stop = new AbortController();
+        try {
+          await Promise.race([
+            page.waitForFunction(saved, { polling: 'raf', timeout: 360000, signal: stop.signal }, id),
+            lessons[id](c).then(() => page.waitForFunction(saved, { timeout: 4500, signal: stop.signal }, id)),
+          ]);
+        } finally {
+          stop.abort();
+        }
+        outcome = 'reached the completion screen with its saved tick.';
       }
-      outcome = 'reached the completion screen with its saved tick.';
     } else {
       const [contract, style] = id.split('/');
       await contracts.deploy(page, contract);

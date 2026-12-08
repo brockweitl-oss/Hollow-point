@@ -60,7 +60,6 @@ async function observe(page) {
         screen: HP.worldToScreen(e.x, e.y),
         behind: Math.cos(e.ang - Math.atan2(e.y - p.y, e.x - p.x)) > 0.35,
       }))
-      .filter((e) => e.type !== 'dog')
       .sort((a, b) => a.near - b.near);
     const desired =
       o?.below != null ? o.below - 1 : G.mission.id === 'grid' && o?.kind === 'enter' ? 1 : o?.level;
@@ -158,6 +157,12 @@ async function basePlay(page, c, id, style) {
     [39, 30],
     [39, 3],
   ];
+  // Enter dispatch through the north service door to avoid crossing Kessler's firing lane.
+  const containerYard = [[7, 31], [8, 25], [8, 19], [12, 15], [13, 6], [10, 4]];
+  const northQuay = [[14, 3], [22, 3], [28, 3], [34, 3], [39, 3]];
+  const dispatch = [[40, 7], [40, 9], [43, 10], [47, 9]];
+  const dockIngress = [...containerYard, ...northQuay, ...dispatch];
+  let dockLeg = 0;
   let exteriorLeg = 0;
   let step = 0,
     last = '',
@@ -177,6 +182,27 @@ async function basePlay(page, c, id, style) {
     if (s.ammo === 0) {
       await c.press('reload');
       await c.wait(1300);
+      continue;
+    }
+    if (id === 'docks' && style === 'ghost' && s.objective === 'manifest' && dockLeg < dockIngress.length) {
+      const [x, y] = dockIngress[dockLeg];
+      const atOffice = dockLeg >= containerYard.length + northQuay.length;
+      const crossingPatrol = x === 34 && y === 3 && s.foes.some(f => f.visible && f.near < 420);
+      const field = await page.evaluate(() => {
+        const p = HP.game.player, sig = HP.ui.chips?.find(ch => ch.id === 'sig')?.r;
+        return { pick:p.util.pick, selected:p.utilSel, hacking:!!HP.game.dir.hack,
+          signature:sig && !(p.sigCd > 0 || p.sigT > 0) && [(sig[0]+sig[2])/2,(sig[1]+sig[3])/2] };
+      });
+      if (s.kind === 'power') await c.press('action');
+      else if (atOffice && s.kind === 'roomControl') await c.press('action');
+      else if (atOffice && field.pick && field.selected !== 'pick') await c.press('util',65);
+      else if (s.kind === 'hack' && field.selected === 'pick' && field.pick) await c.press('util',475);
+      else if (['unlock','hack','grab'].includes(s.kind)) await c.press('action');
+      else if (field.hacking) await c.wait(300);
+      else if (field.signature && (atOffice || crossingPatrol)) await page.touchscreen.tap(...field.signature);
+      else if (Math.hypot(s.pos[0]-x-.5,s.pos[1]-y-.5)<.8) dockLeg++;
+      else if (dockLeg >= containerYard.length && !atOffice) await c.walk(x,y,'sneak',1800);
+      else await c.sneak(x,y,{limit:2500,patience:1.5});
       continue;
     }
     if (id === 'tenement' && s.goal === 'zone' && exteriorLeg < exterior.length) {

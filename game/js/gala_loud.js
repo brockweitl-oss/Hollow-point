@@ -382,7 +382,7 @@
       if (S.cd <= 0) { G.failWhy = 'The cordon closed with you still inside it.'; U.banner('CORDON CLOSED', 'Contract void', '#ff4a3a', 3); HP.endMission(false); return; } }
     // ---- doorways: a man coming into the hall is lit from behind for a moment ----
     if (p.level === 0) for (const e of G.enemies) { if (e.dead || e.level !== 0) { continue; } const inside = inHall(e.x, e.y);
-      if (inside && e.glIn === false && !calm(e) && e.type !== 'dog') { let door = null, bd = 2.2 * T; for (const d of DOORS) { const q = c(d[0], d[1]), dd = dist(e.x, e.y, q.x, q.y); if (dd < bd) { bd = dd; door = q; } }
+      if (inside && e.glIn === false && !calm(e)) { let door = null, bd = 2.2 * T; for (const d of DOORS) { const q = c(d[0], d[1]), dd = dist(e.x, e.y, q.x, q.y); if (dd < bd) { bd = dd; door = q; } }
         if (door) { e.glSil = 1.5; e.glSilAt = door; S.silN++; if (!S.told.sil && inHall(p.x, p.y)) { S.told.sil = 1; U.addFeed('DOORWAY  they come through lit from behind. Dead Eye catches them in the frame', '#8fd0ff'); } } }
       e.glIn = inside; if (e.glSil > 0) { e.glSil -= dt; e.shownA = 1; } }
   };

@@ -82,7 +82,15 @@ module.exports = async function galaCover(page) {
     check(bg.state === 'challenge' && bg.cv.why === 'crouch' && Math.abs(first - C.RING_STRICT) < .01, 'bodyguard ring should be 2.5s, got ' + first);
     tick(1); check(bg.state === 'challenge' && cv2.state !== 'combat' && G.alert < 3 && !G.stats.spotted, 'rostrum crouch went straight to combat');
     p.stance = 'stand'; check(tick(2, () => !bg.cv) && C.last.how === 'passed' && bg.state !== 'combat', 'standing still in an allowed zone should pass: ' + JSON.stringify(C.last));
-    tick(3.2); p.stance = 'crouch'; check(tick(2, () => !!bg.cv) && bg.cv.dur < first - .5, 'the second challenge from the same guard should be shorter');
+    // Passing sends the guard back to his post, where he can face away from the rostrum.
+    // Re-stage the sight line on the same actor after his real cooldown expires.
+    check(tick(4, () => bg.cvCool <= 0), 'bodyguard challenge cooldown did not expire');
+    const face = Math.atan2(p.y - bg.y, p.x - bg.x);
+    put(bg, bg.x / T, bg.y / T, face);
+    p.stance = 'crouch';
+    check(tick(2, () => !!bg.cv), 'same guard did not see the second crouch: ' + [bg.state, bg.seen, bg.cvN]);
+    check(bg.cv.why === 'crouch' && bg.cvN === 2 && bg.cv.dur < first - .5,
+      'the second crouch challenge from the same guard should be shorter: ' + [bg.cv.why, bg.cvN, first, bg.cv.dur]);
     out.rings = [first, +bg.cv.dur.toFixed(2)];
     // ---- act: the normal chain ----
     bg.hp -= 5; tick(.2); check(bg.state === 'combat' && C.last.how === 'act', 'hurting the man who is asking should start the fight: ' + bg.state);

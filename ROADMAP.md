@@ -1,8 +1,8 @@
-# Hollow Point roadmap · prototype build 0.39
+# Hollow Point roadmap · prototype build 0.40
 
 ## Current status
 
-The default regression covers 43 scenarios in desktop and phone-size Chromium. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes all 27 registered mission definitions. The sprite check passed 42 sheets, 535 atlases and 22,264 visible poses.
+The default regression covers 49 scenarios in desktop and phone-size Chromium. The contract repeat runs use fresh profiles and check the grade on the debrief. The camera audit includes side-job variants. The sprite check passed 39 sheets, 499 atlases and 20,776 visible poses.
 
 ### Missions and maps
 
@@ -24,7 +24,7 @@ The default regression covers 43 scenarios in desktop and phone-size Chromium. T
 5. **Surrender and interrogation — DONE.** ACT can question a surrendered guard or hostage. Intel reveals patrols, and eligible carriers provide access.
 6. **Disguise depth — DONE.** Staff access depends on rank. Officers and the museum’s staff challenges can expose Wraith.
 7. **Civilian witnesses on public maps — DONE.** Twelve of the 13 graded contracts deploy civilians who can witness and report incidents. Cold Row is a restricted data centre with no civilian actors.
-8. **Camera placement — PARTLY.** The scanner checks coverage and a direct shot at the mounted housing. Four placements need review on Docks, Burn, Tower and Audit. [Coordinates and method](CAMERA_AUDIT_0.39.md)
+8. **Camera placement — DONE.** The strict scanner confirms all 231 cameras across 60 mission definitions see and can be shot from a separate walkable tile. The Docks camera now faces the yard, and the Tower housing sits inside the bedroom window. Each fix also applies to the contracts and side jobs sharing that floor.
 
 ### Combat and controls
 
@@ -47,7 +47,7 @@ The default regression covers 43 scenarios in desktop and phone-size Chromium. T
 The campaign board separates the 11 story contracts from the three independent jobs. The story archive recovers earned scenes on older saves, and replaying the prologue preserves the field checkpoint. Settings and training keep their navigation visible in both phone orientations. The debrief offers separate actions to replay the completed contract and open the next briefing.
 
 1. **Practice range — DONE.** The range offers repeatable combat and stealth practice alongside nine standalone lessons.
-2. **First-use controls — PARTLY.** Thirteen named first-use hints and the contextual lessons explain core touch actions, including finishers. Delivery for every HUD chip still needs a replay.
+2. **First-use controls — DONE.** HUD actions queue short tips until they can be read during play. The portrait fixture taps LIGHT, NV, LASER, the class ability and Pause, and checks each tip appears and is saved. Contextual combat lessons cover finishers.
 3. **Portrait, left-handed and twin-stick layouts — PARTLY.** The browser checks cover mirrored controls, twin-stick input, portrait briefings and the armory and market cards at 844×390 and 390×844. Physical-handset usability, including the open bag, remains open.
 4. **Furniture contact shadows — DONE.** Baked floor and prop layers establish contact at gameplay scale.
 
@@ -55,13 +55,17 @@ The campaign board separates the 11 story contracts from the three independent j
 
 1. **Audio pass on headphones — OPEN.** Recorded effects, approach stingers and ambience are implemented. A headphone listening pass still needs evidence.
 2. **Handler and target portraits — DONE.** Juno and the targets have briefing or dossier art.
-3. **Character and traversal animation — PARTLY.** Surrender, rope, window, vent and carried-body clips are implemented. Thirteen enemy sprite sets have their own carried atlas. Guard, heavy and shield carry/drop registrations match within one pixel in phone-size tests. Visual review across the remaining enemy models and physical devices is still open. [Carry screenshots](tools/playtest/evidence/carry-0.39)
+3. **Character and traversal animation — PARTLY.** Surrender, rope, window, vent and carried-body clips are implemented. The active enemy sprite sets use guard-specific carried atlases. Guard, heavy and shield carry/drop registrations match within one pixel in phone-size tests. Visual review across the remaining enemy models and physical devices is still open. [Carry screenshots](tools/playtest/evidence/carry-0.39)
 4. **Mid-range phone performance — PARTLY.** The recorder exports timings. Sustained performance and thermal measurements on physical hardware are outstanding.
 
 ### Testing
 
-1. **Contract bot on every approach and build — PARTLY.** Tower and Whiteout earned Ghost and Rampage in all three fresh profiles per route. Docks Rampage earned 3/3 following a rifle pickup correction, and its alternate exit passed a checkpoint retry. Docks Ghost earned 0/3. Cold Row earned 3/3 on both routes after the controller verified vent arrivals and used Shadow Step on the exposed return trip. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
-2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 39 scripted fixtures and four touch-played lessons. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Portrait checks cover mirrored controls, two-finger actions, target separation, and orientation-specific layout edits. Physical phone and headphone sign-off remain open.
+1. **Contract bot on every approach and build — PARTLY.** Tower and Whiteout earned Ghost and Rampage in all three fresh profiles per route. Docks Rampage earned 3/3 following a rifle pickup correction, and its alternate exit passed a checkpoint retry. Docks Ghost earned 0/3 on the merged build. The original approach reached the shipping manifest in 0/3 runs. The north-quay route used the breaker and service entrance and reached it in 2/3. Those two runs ended during the Kessler objective at Pier 9 tiles (44,10) and (45,18). The third ended outside dispatch at (40,8). Cold Row earned 3/3 on both routes after the controller verified vent arrivals and used Shadow Step on the exposed return trip. The full matrix is opt-in. A workflow template exists under tools/playtest, and automatic per-build execution is still open.
+2. **Touch regression and physical device smoke tests — PARTLY.** The default suite covers 44 scripted fixtures and four touch-played lessons and a Kill House walkthrough. It verifies 48 stair transfers, weapon handling, card layouts, carry/drop and camera coverage. Portrait checks cover mirrored controls, two-finger actions, target separation, and orientation-specific layout edits. Physical phone and headphone sign-off remain open.
+
+### Integrated in 0.40
+
+The campaign pacing system introduces equipment, abilities and opposition over a sequence of contracts and 32 side jobs. The killhouse adds basic and advanced practice rooms alongside the nine standalone lessons. Desktop wheel input cycles weapons and Ctrl+wheel adjusts zoom. The combat feedback pass covers guard tracking, noise reach, interrupted sightings and clean-room feedback. The roster and asset manifests omit dogs and dog handlers.
 
 ## Build history
 
@@ -101,7 +105,7 @@ Repeat the pose audit with `python tools/b3d/check_sheets.py` and the phone-size
 
 - Wraith accelerates and brakes through stick changes. Walking and running advance the leg animation with ground travel.
 - Window crossings meet the pane before it breaks. Ledge movement follows the direction of travel, and pulling onto a perch preserves height through the transition.
-- Guards and dogs plant their feet at obstacles. Their animation and footstep cues follow the distance they actually move.
+- Guards plant their feet at obstacles. Their animation and footstep cues follow the distance they actually move.
 - The portable playtest runner includes stride, patrol and traverse scenarios for these transitions.
 
 ## Prototype build 0.31
@@ -115,7 +119,7 @@ All four Provenance debrief marks were earned through real inputs. The Hunter ru
 - Provenance runs a public bidding cycle. Guests raise paddles, a porter carries the catalogue, and the target's appointment changes the bodyguard's post. A lockdown interrupts the auction. Cold Row marks the cage return and stairs. Whiteout identifies its landings and routes to the street.
 - Recorded footsteps respond to surface and room acoustics. Doors have a latch sound, radio traffic has a separate click, and restored power has its own cue. Intact glass has paired safety marks. Stair and exit fittings remain readable in a blackout.
 - Take All first uses immediate supplies and existing stacks, then considers value per slot. Fence surplus sales reserve goods for open orders. Weapon mastery follows the weapon that fired a lethal round. Additional contract rewards and achievements sit behind expandable summaries.
-- The renderer builds static floor art when a floor first appears, including through scout openings and during transitions. The optional device recorder runs through the normal game and exports from Pause. The twelve build fixtures passed, including the four touch-played lessons and 72 rendered contact pairings. Physical-handset timing and listening tests remain open. See README.md for the procedure.
+- The renderer builds static floor art when a floor first appears, including through scout openings and during transitions. The optional device recorder runs through the normal game and exports from Pause. The twelve build fixtures passed, including the four touch-played lessons and a Kill House walkthrough and 72 rendered contact pairings. Physical-handset timing and listening tests remain open. See README.md for the procedure.
 
 ## Prototype build 0.29
 

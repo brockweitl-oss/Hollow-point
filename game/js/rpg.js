@@ -33,12 +33,13 @@
   // the loot moment: the world holds its breath, a column of light, the name
   const reveal = (x, y, level, w) => { const col = w.rar >= 5 ? '255,106,74' : '255,178,58'; F.slowmo(.3, .9); F.ring(x, y, 120, col, level, .8); F.ring(x, y, 60, '255,255,255', level, .5); for (let i = 0; i < 16; i++) { const a = HP.rand(0, 7), s = HP.rand(40, 200); F.p({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: HP.rand(.5, 1.1), size: 1.6, color: col, layer: 2, kind: 'spark', level, drag: 3, pass: 'E' }); } F.p({ x, y, life: .9, size: 90, color: col, layer: 2, kind: 'glow', level, a: .5 }); U.banner(w.rar >= 5 ? 'LEGENDARY WEAPON' : 'SANCTUM-GRADE WEAPON', w.name.toUpperCase(), w.rar >= 5 ? '#ff6a4a' : '#ffb23a', 2.6); HP.audio.play('loot_rare', null, null, 1, .8); HP.buzz && HP.buzz([30, 40, 60]); };
   { const dl0 = G.dropLoot; G.dropLoot = (e) => {
-      const n0 = G.pickups.length; dl0(e); if (e.type === 'dog') return;
-      for (let i = n0; i < G.pickups.length; i++) { const pk = G.pickups[i]; if (pk.kind !== 'weapon' || pk.data.rar < 3) continue; if (Math.random() < (pk.data.rar >= 4 ? .3 : .1)) { const pool = pk.data.kind === 'smg' ? 'metronome' : pk.data.id === 'revolver' || pk.data.kind === 'pistol' ? 'judge' : null; if (pool) { pk.data = HP.makeUnique(pool); pk.legend = 1; } } if (pk.data.rar >= 4) reveal(pk.x, pk.y, pk.level, pk.data); }
+      const n0 = G.pickups.length; dl0(e);
+      for (let i = n0; i < G.pickups.length; i++) { const pk = G.pickups[i]; if (pk.kind !== 'weapon' || pk.data.rar < 3) continue; if ((!HP.pace || HP.pace.can('rar5')) && Math.random() < (pk.data.rar >= 4 ? .3 : .1)) { const pool = pk.data.kind === 'smg' ? 'metronome' : pk.data.id === 'revolver' || pk.data.kind === 'pistol' ? 'judge' : null; if (pool) { pk.data = HP.makeUnique(pool); pk.legend = 1; } } if (pk.data.rar >= 4) reveal(pk.x, pk.y, pk.level, pk.data); }
       const t = e.type, first = id => !P.uniq[id]; let uid = null;
       if (t === 'boss') uid = 'lastrites'; else if (t === 'surgeon') uid = 'vesper'; else if (t === 'vane') uid = 'coldcomfort'; else if (e.vip) uid = 'widow';
+      if (uid && HP.pace && !HP.pace.can('rar5')) uid = null;   // legendaries are the last tier to reach the field
       if (uid && (first(uid) || Math.random() < .25)) dropUnique(e, uid);
-      if (G.raid && G.raid.wave >= 5 && e.def.xp >= 80 && Math.random() < .12) dropUnique(e, 'oathkeeper');
+      if (G.raid && G.raid.wave >= 5 && e.def.xp >= 80 && (!HP.pace || HP.pace.can('rar5')) && Math.random() < .12) dropUnique(e, 'oathkeeper');
     }; }
   // found legendaries are remembered for the collection
   { const ex0 = HP.extract; HP.extract = (win) => { const got = ex0(win); for (const s of got) if (s.uniq) P.uniq[s.uniq] = 1; return got; }; }

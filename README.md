@@ -5,7 +5,11 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 - `game/` is the playable game. Open `game/index.html` through any static web server.
 - `tools/` holds the asset pipeline: Blender character rendering (`tools/b3d`), sprite packing, and art and audio helpers.
 
-Prototype build, version 0.x.
+## Prototype build 0.40
+
+New operatives progress through 46 contracts, including 32 side jobs. Chapter cards show the next objective, opposition and reward. Returning operatives keep their existing equipment, wallet, contract access and checkpoint.
+
+Training includes nine standalone lessons, the practice range and a 31-room Kill House. The basic wing teaches the controls. The advanced rooms and guard gallery let you practise specific encounters.
 
 ## Playing on touch
 
@@ -23,7 +27,7 @@ Pause to check building lights, active camera feeds and the alarm. A paused came
 
 ## Playing on PC
 
-Move with WASD or the arrow keys while aiming with the mouse. Hold Shift to sprint or Alt to walk quietly. Left-click to fire. Press F to enter Dead Eye, click to mark targets, then press F to execute or Backspace to cancel. E uses the current interaction, V uses melee, and M opens the tactical map. The briefing's controls reference lists the remaining keys.
+Move with WASD or the arrow keys while aiming with the mouse. Hold Shift to sprint or Alt to walk quietly. Left-click to fire. Scroll to swap weapons and hold Ctrl while scrolling to zoom. Press F to enter Dead Eye, click to mark targets, then press F to execute or Backspace to cancel. E uses the current interaction, V uses melee, and M opens the tactical map. The briefing's controls reference lists the remaining keys.
 
 ## Rehearsing Cold Row
 
@@ -39,4 +43,4 @@ Install the Node 22.12+ test dependency once with `npm ci --prefix tools/playtes
 
 The five-job GitHub Actions workflow is provided in `tools/playtest/github-workflow.yml`. To enable it, install it at `.github/workflows/playtests.yml` with an account authorized to write workflows. Run `npm --prefix tools/playtest test -- all` for the equivalent local build check. It first checks the device recorder, material audio and loot, the auction cycle, witness reports, movement and paired poses, all nine lessons and the practice range. It then plays training lessons 1, 4, 7 and 8 and attempts every registered campaign contract on each supported approach. Raid supports Rampage. Each attempt gets its own profile. Contract setup selects the briefing, then browser touch events drive deployment, movement, HUD actions and combat. A contract passes only when its debrief awards the requested approach. A failed attempt records the objective, position and screenshot and makes the command exit nonzero.
 
-Use `npm --prefix tools/playtest test` for training checks and the four touch replays or pass individual scenarios such as `tr7` and `grid/ghost`. Contract approach IDs are `ghost`, `ko`, `hunter` and `loud`. Set `HP_BROWSER` to choose a browser executable, `HP_BASE_URL` to test a hosted build, `HP_TEST_SECONDS` to override the contract timeout, or `HP_TEST_OUTPUT` to choose the failure screenshot folder. Set `HP_TEST_REPEAT=3` to run each selected route three times, each in a fresh browser profile. A contract passes only when its debrief awards the requested approach.
+Use `npm --prefix tools/playtest test` for training checks and the four lesson replays and the Kill House walkthrough or pass individual scenarios such as `tr7` and `grid/ghost`. Contract approach IDs are `ghost`, `ko`, `hunter` and `loud`. Set `HP_BROWSER` to choose a browser executable, `HP_BASE_URL` to test a hosted build, `HP_TEST_SECONDS` to override the contract timeout, or `HP_TEST_OUTPUT` to choose the failure screenshot folder. Set `HP_TEST_REPEAT=3` to run each selected route three times, each in a fresh browser profile. A contract passes only when its debrief awards the requested approach.

@@ -1,5 +1,21 @@
 # Build 0.39 economy verification
 
+## Combined campaign and sandbox
+
+The paced campaign has 46 contracts, including 32 side jobs. Its first base fee is 400 gold and its first clean fee is 640. The fourteen-contract sandbox uses the original payout table below. Existing operatives keep their balances and equipment. A fresh paced operative starts at zero and a fresh sandbox operative starts with 1,500 gold.
+
+| Paced measurement | Before combining the price and purse rules | Combined build |
+|---|---:|---:|
+| Largest normal opening guard drop, gold | 73 | 40 |
+| Total proceeds from Tower's seven guards, gold | 266 | 166 |
+| Contracts with a clean fee at least 20% above all projected corpse proceeds | 25/46 | 46/46 |
+| Clean runs for each purchase tier | 3, 7, 10, 13, 17 | 2, 4, 6, 8, 10 |
+| Clean runs for each upgrade tier | 3, 6, 9, 13 | 2, 4, 6, 8 |
+
+The price comparison counts repeatable clean fees and approach awards, using representative tiers 0, 2, 4, 6 and 8. First-clear rewards and chapter or level gates affect actual unlock dates. Five workbench purchases add up to each upgrade price. The paced opening guard also stayed at or below 40 gold on Nightmare.
+
+## Sandbox comparison
+
 Each column uses the same seeded roster simulation. For each contract, the fixture rolls 2,000 guard drops weighted by actual roster slots and 2,000 independent drops from the first guard. It includes siege waves, loose coins, searchable items and the resale value of all dropped weapons. The projected roster total assumes every item can be extracted and sold. It excludes boxes, placed gear, fence orders and one-time challenge rewards.
 
 | Contract | Roster | Corpse gold before | Corpse gold after | Clean fee | Fee plus approach |
@@ -38,6 +54,6 @@ The opening fee is 1,000 gold. The shared purse caps newly generated coins and f
 | 4 | 6 → 6 | 4 → 6 |
 | 5 | 6 → 7 | — |
 
-Each price is measured from zero available funds against the recurring clean payout and salvage at campaign indices 0, 2, 4, 6 and 8 respectively. These are earnings for one purchase or one upgrade. A new profile receives the 1,500-gold starter grant once.
+Each price is measured from zero available funds against the recurring clean payout and salvage at campaign indices 0, 2, 4, 6 and 8 respectively. These are earnings for one purchase or one upgrade. A fresh sandbox profile receives the 1,500-gold starter grant once.
 
 Run `node run.cjs economy` in `tools/playtest` to reproduce the current measurements.

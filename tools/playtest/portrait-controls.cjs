@@ -132,6 +132,38 @@ module.exports = async function portraitControls(page) {
     await resize(844,390);
     await resize(390,844);
     checkGeometry(390,844,true,await layout(true));
+
+    // Replay each equipment chip, including optional optics and a signature, at its real touch target.
+    await page.evaluate(() => {
+      const p = HP.game.player;
+      HP.M.eyes = 'nvg'; p.w.laser = 'laser'; p.vanishT = 999;
+      HP.ui.tipsOff = false;
+    });
+    await until(() => HP.ui.chips.length === 4);
+    for (const [id, text] of [['torch','LIGHT illuminates'], ['nv','NV changes'], ['laser','The laser'], ['sig','Your class ability']]) {
+      const pos = await page.evaluate(id => {
+        const rect = HP.ui.chips.find(chip => chip.id === id).r;
+        return {x:(rect[0]+rect[2])/2, y:(rect[1]+rect[3])/2};
+      }, id);
+      await page.touchscreen.tap(pos.x, pos.y);
+      await until(({id,text}) => {
+        // Expire earlier hints to test the queue without waiting four seconds per chip.
+        const u = HP.ui;
+        if (u.tip?.startsWith(text) && u.showingUseHint && u.tipSeen['use.'+id]) return true;
+        u.tipT = 0; return false;
+      }, {id,text});
+      assert.ok(await page.evaluate(id => HP.load('tips', {})['use.'+id], id));
+    }
+    const pause = await page.evaluate(() => HP.ui.pauseR);
+    await page.touchscreen.tap((pause[0]+pause[2])/2, (pause[1]+pause[3])/2);
+    await until(() => HP.ui.screen === 'pause');
+    assert.equal(await page.evaluate(() => !!HP.ui.tipSeen['use.pause']), false);
+    await page.tap('#scr-pause [data-go="resume"]');
+    await until(() => {
+      if (HP.ui.tipSeen['use.pause'] && HP.ui.tip?.includes('building security')) return true;
+      HP.ui.tipT = 0; return false;
+    });
+
   } finally {
     await send('touchCancel',[]).catch(()=>{});
     await client.detach();

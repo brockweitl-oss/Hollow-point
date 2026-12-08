@@ -4,7 +4,13 @@ module.exports = async function galaIntel(page) {
   const fs = require('node:fs'), path = require('node:path');
   const out = process.env.HP_GALA_SHOTS;
   if (out) fs.mkdirSync(out, { recursive: true });
+  // Replay the same museum shift while comparing forecasts against a simulated clock.
   const result = await page.evaluate(() => {
+    const random = Math.random;
+    let seed = 0x47414c41;
+    Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+    try { return runShift(); } finally { Math.random = random; }
+    function runShift() {
     const G = HP.game, T = HP.T, I = HP.input, A = HP.gala, dist = HP.dist;
     const check = (ok, why) => { if (!ok) throw Error(why); };
     check(A && A.learn && A.facts && A.schedule, 'HP.gala intel hooks are missing');
@@ -41,9 +47,27 @@ module.exports = async function galaIntel(page) {
     const pairUp = () => G.enemies.find(e => !e.dead && !e.galaT && e.state === 'idle' && e.gh && e.gh.kind === 'chat' && e.gh.lead && e.gh.partner && e.gh.partner.gh && e.gh.partner.gh.partner === e && !e.gh.partner.galaT && e.gh.partner.state === 'idle' && dist(e.x, e.y, e.gh.partner.x, e.gh.partner.y) < 260);
     tick(400, () => !!pairUp()); const lead = pairUp();
     check(lead, 'No talking guards on the map: ' + G.enemies.filter(e => !e.galaT && e.weapon).map(e => e.state + ':' + (e.gh && e.gh.kind) + '@' + e.level + ':' + Math.round(e.x / T) + ',' + Math.round(e.y / T)).join(' ')); driven.push(lead, lead.gh.partner);
-    { // within earshot, out of everyone's sight if the building allows it
-      const L = G.levels[lead.level], q = lead.gh.partner; let spot = null; for (let ty = 1; ty < L.h - 1 && !spot; ty++) for (let tx = 1; tx < L.w - 1; tx++) { const x = (tx + .5) * T, y = (ty + .5) * T, d = dist(x, y, lead.x, lead.y); if (d < 110 || d > 215 || !L.walkable(tx, ty) || L.P(tx, ty).door) continue; if (lead.level === 0 && !HP.missions.gala.guest.zones.some(([x0, y0, x1, y1]) => tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1)) continue; if (G.enemies.some(g => !g.dead && g.level === lead.level && dist(g.x, g.y, x, y) < 420 && g !== lead && g !== q && L.los(g.x, g.y, x, y))) continue; spot = { x, y }; break; }
-      spot = spot || { x: lead.x + 150, y: lead.y + 30 }; put(spot.x, spot.y, lead.level); }
+    {
+      // Stand behind cover, or blend in on the legal public floor. The two
+      // speakers can watch the listener just like any other guard.
+      const L = G.levels[lead.level], partner = lead.gh.partner;
+      const guards = G.enemies.filter(e => !e.dead && e.level === lead.level);
+      let spot = null, best = Infinity;
+      for (let ty = 1; ty < L.h - 1; ty++) for (let tx = 1; tx < L.w - 1; tx++) {
+        if (!L.walkable(tx, ty, p) || L.P(tx, ty).door) continue;
+        const x = (tx + .5) * T, y = (ty + .5) * T;
+        const hearing = Math.min(dist(x, y, lead.x, lead.y), dist(x, y, partner.x, partner.y));
+        if (hearing >= 224 || hearing < 48) continue;
+        const guest = lead.level === 0 && HP.missions.gala.guest.zones.some(([x0, y0, x1, y1]) =>
+          tx >= x0 && tx <= x1 && ty >= y0 && ty <= y1);
+        const visible = guards.some(g => dist(g.x, g.y, x, y) < 500 && L.los(g.x, g.y, x, y));
+        if (visible && !guest) continue;
+        const score = (visible ? 500 : 0) + Math.abs(hearing - 150);
+        if (score < best) { best = score; spot = { x, y }; }
+      }
+      check(spot, 'No concealed listening position beside ' + lead.name + ' and ' + partner.name);
+      put(spot.x, spot.y, lead.level);
+    }
     check(G.alert === 0 && !A.facts.relief.got && lead.state === 'idle', 'Overheard from across the building'); tick(60); check(!A.facts.relief.got, 'Overheard in two seconds'); const h0 = S.t - 2;
     check(tick(600, () => A.facts.relief.got), 'Nothing overheard (alert ' + G.alert + ' ' + [lead, lead.gh.partner].map(e => e.name + ':' + e.state + ':' + e.sus.toFixed(2) + ':' + (e.gh && e.gh.kind) + ':' + e.level + ':' + Math.round(dist(e.x, e.y, p.x, p.y))).join(' ') + ' hear ' + G.galaIntel.hearT.toFixed(1) + ')');
     check(S.t - h0 > 3.5 && S.t - h0 < 6 && seenFeeds.intel === 1 && G.alert === 0, 'Overhearing took ' + (S.t - h0).toFixed(1) + 's');
@@ -128,6 +152,7 @@ module.exports = async function galaIntel(page) {
     check(G.galaIntel && A.learned.corvin && A.learned.hale && A.facts.code.got && A.facts.relief.got && !A.door.locked && A.door.code === code, 'Checkpoint lost the intel');
     HP.ui.addFeed = addFeed;
     return { laps, code };
+    }
   });
   // pause screen and pause map, with the play screen behind them
   await page.evaluate(() => { const G = HP.game, p = G.player; p.level = 0; p.x = 30 * HP.T; p.y = 26.5 * HP.T; G.levels.forEach(L => L.seen.fill(1)); HP.ui.show('play'); });

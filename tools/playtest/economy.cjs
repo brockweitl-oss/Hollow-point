@@ -189,6 +189,17 @@ module.exports = async function economy(page) {
   const report = await measure(page);
   validate(report);
   await verifyCheckpointCoins(page);
+  // The public campaign uses its own fees, roster sizes, side jobs and workbench prices.
+  await page.evaluate(() => localStorage.clear());
+  const url = new URL(page.url());
+  url.searchParams.delete('nopace');
+  url.searchParams.set('pace', '1');
+  await page.goto(url.href, {waitUntil:'load'});
+  await page.waitForFunction(() => window.HP?.pace?.on);
+  assert.equal(await page.evaluate(() => HP.profile.gold), 0, 'First paced contract starts with an empty wallet');
+  const paced = await measure(page);
+  assert.equal(paced.missions.length, await page.evaluate(() => HP.pace.chain.length));
+  validate(paced);
 };
 module.exports.measure = measure;
 module.exports.verifySaves = verifySaves;

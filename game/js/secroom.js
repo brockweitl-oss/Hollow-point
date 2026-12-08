@@ -38,7 +38,7 @@
   const BLUE = '#8fd0ff', HOLD = 1.6, FIX = 12, RELIEF = 120, RING = 3;
   const ctr = q => ({ x: (q[0] + .5) * T, y: (q[1] + .5) * T });
   const say = (e, s, col) => F.text(e.x, e.y - 40, s, col || '#c9d2dc', e.level);
-  const plain = e => e && !e.dead && e.weapon && e.type !== 'dog' && !e.vip && !e.tag && !e.def.boss && !e.gs && !e.reinforce && !e.gdSurr;
+  const plain = e => e && !e.dead && e.weapon && !e.vip && !e.tag && !e.def.boss && !e.gs && !e.reinforce && !e.gdSurr;
   const idle = e => e.state === 'idle' || e.state === 'patrol' || e.state === 'return';
   SR.down = () => !!(G.sr && !G.sr.up);
   SR.state = () => { const S = G.sr; return !S ? 'none' : S.up ? 'up' : S.dead ? 'destroyed' : 'down'; };
@@ -56,7 +56,7 @@
     // where a visitor stands: the open tile beside the chair nearest the door
     let visit = seat; { let bd = 1e9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = d.post[0] + dx, y = d.post[1] + dy; if (!L.walkable(x, y) || L.P(x, y).door) continue; const q = ctr([x, y]), dd = dist(q.x, q.y, door.x, door.y); if (dd < bd && L.los(q.x, q.y, seat.x, seat.y)) { bd = dd; visit = q; } } }
     const S = G.sr = { d, lv: d.level, seat, con, door, out, visit, face, up: true, dead: false, q: [], awayT: 0, backT: 0, hold: 0, relT: RELIEF * .5, relief: null, finder: null, fixT: 0, doorT: 0, t: 0, strikes: 0 };
-    const desk = e => plain(e) && e.level === S.lv && !e.patrol && !e.def.hold && !e.def.frontArmor && !e.def.shield && !e.def.droneop && !e.def.handler;   // a man who can be moved to a chair or a door
+    const desk = e => plain(e) && e.level === S.lv && !e.patrol && !e.def.hold && !e.def.frontArmor && !e.def.shield && !e.def.droneop;   // a man who can be moved to a chair or a door
     const near = (pt, r, skip) => G.enemies.filter(e => desk(e) && e !== skip && dist(e.x, e.y, pt.x, pt.y) < r).sort((a, b) => dist(a.x, a.y, pt.x, pt.y) - dist(b.x, b.y, pt.x, pt.y))[0];
     const add = (pt, ang) => { const e = new HP.Enemy('guard', S.lv, pt.x, pt.y, null, { face: ang }); if (G.enemies.some(q => q.idx != null)) e.idx = G.enemies.reduce((n, q) => Math.max(n, q.idx == null ? -1 : q.idx), -1) + 1; G.enemies.push(e); try { HP.anim.preload(e.spr); } catch (err) { } return e; };
     // the operator: a man already posted in the room takes the chair, else one is added

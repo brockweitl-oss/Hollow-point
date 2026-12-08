@@ -37,7 +37,8 @@ module.exports = async function menus(page) {
     await page.tap('#scr-opts [data-go="back"]');
     await page.tap('#scr-title [data-go="training"]');
     await checkScreen('#scr-training', ['#tr-exit']);
-    assert.equal(await page.$$eval('#tr-body button[data-train]', els => els.length), 10);
+    assert.deepEqual(await page.$$eval('#tr-body button[data-train]', els => els.map(el => el.dataset.train).sort()),
+      ['killhouse', 'range', ...Array.from({length:9}, (_, i) => 'tr' + (i + 1))].sort());
     assert.equal(await page.$eval('#tr-body [aria-current="step"]', el => el.dataset.train), 'tr1');
     assert.equal(await page.$eval('#tr-body progress', el => el.value), 0);
     await page.$eval('#tr-body [data-train="range"]', el => el.scrollIntoView({block:'end'}));

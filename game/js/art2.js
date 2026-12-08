@@ -18,7 +18,7 @@
   HP.idleAnim = { on: true, gap: [5, 11], heroAfter: 3 };
   function guardIdle(e) {
     const I = HP.idleAnim, t = G.time; let i = e._idl; if (!i) i = e._idl = { next: t + rand(1.5, I.gap[1]), k: null, t0: 0, last: -1 };
-    const calm = I.on && !e.dead && e.type !== 'dog' && e.state === 'idle' && !(e.sus > .05) && Math.hypot(e.vx, e.vy) < 6 && !(e.stag > 0) && !e.held && !e.grabbed && !(e.blind > 0) && !(e.radioT > 0) && !(e.reloadT > 0);
+    const calm = I.on && !e.dead && e.state === 'idle' && !(e.sus > .05) && Math.hypot(e.vx, e.vy) < 6 && !(e.stag > 0) && !e.held && !e.grabbed && !(e.blind > 0) && !(e.radioT > 0) && !(e.reloadT > 0);
     if (!calm) { if (i.k || i.next < t + 2) i.next = t + rand(I.gap[0], I.gap[1]); i.k = null; return null; }
     if (i.next - t > I.gap[1] + 1) i.next = t + rand(1, I.gap[0]);
     if (!i.k) {

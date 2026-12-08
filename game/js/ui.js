@@ -49,7 +49,14 @@
   U.tipSeen = HP.load('tips', {}); U.tipsOff = HP.load('tipsOff', false);
 
   const controlHints = {
-    cover: 'Tap COVER to take the marked position. Drag COVER to preview a switch. Release to go, drag back to stay. Tap with the stick centered to leave.',
+    cover: 'Drag COVER towards another position. Release to move, or drag back to stay.',
+    action: 'ACT uses the object named on the button. Step closer to change the target.',
+    melee: 'Tap MELEE to strike. Behind an unaware guard, tap it for a quiet takedown.',
+    roll: 'Move and tap ROLL to dodge. Hold it for a dive once unlocked.',
+    util: 'Tap THROW to cycle gadgets. Hold, drag to aim, then release to throw.',
+    focus: 'Tap enemies in order during Dead Eye. Tap SHOOT to execute.',
+    fire: 'SHOOT executes the targets you marked in Dead Eye.',
+    pause: 'Pause shows the map, building security and control settings.',
     nv: 'NV changes your view in dark rooms. Guards still see by the light around you.',
     torch: 'LIGHT illuminates the space ahead. Guards can see the beam.',
     laser: 'The laser tightens your aim. A visible beam can give you away.',
@@ -74,7 +81,11 @@
     grab: 'Press E to grab a guard. Press E again to interrogate, or V to put him down.',
     crouch: 'Press C to crouch or X to go prone.',
     stance: 'Press C to change stance. X takes you straight to prone.',
-    look: 'Drag with the right or middle mouse button to look around. Use the wheel to zoom.',
+    look: 'Drag with the right or middle mouse button to look around. Scroll to swap weapons. Ctrl+scroll to zoom.',
+    action: 'E uses the object named in the prompt.',
+    focus: 'Click targets in order during Dead Eye. Press F to execute.',
+    fire: 'Point and hold the left mouse button to fire.',
+    util: 'Hold G, aim with the mouse, then release G to throw.',
     mark: 'Press F for Dead Eye. Click to mark. Press F to execute or Backspace to cancel.',
     sig: 'Press Z to use your signature ability. The chip shows its cooldown.',
     throw: 'Press H to select a gadget. Hold G, aim with the mouse, then release G.',
@@ -88,16 +99,10 @@
     roll: 'Tap Space to roll. Hold it to dive. Press Q near a wall to take cover.'
   };
   const hintFor = (id, fallback) => (I.desktop && keyboardHints[id]) || fallback;
-  const pendingHints = [];
+  const pendingHints = new Map();
   U.hintOnUse = id => {
     if (U.tipsOff || !controlHints[id] || U.tipSeen['use.' + id]) return;
-    U.tipSeen['use.' + id] = true; HP.save('tips', U.tipSeen);
-    if (U.screen === 'play' && !U.showingUseHint) {
-      U.tip = hintFor(id, controlHints[id]); U.tipT = 4; U.showingUseHint = true;
-    } else {
-      pendingHints.push(hintFor(id, controlHints[id]));
-      if (!U.showingUseHint) U.tipT = 0;
-    }
+    pendingHints.set(id, hintFor(id, controlHints[id]));
   };
 
   // world taps: mark enemies, shoot out lights, pause
@@ -132,7 +137,7 @@
   };
   U.hudTap = (x, y) => {
     if (U.screen !== 'play') return false; const w = HP.render.w;
-    if (U.pauseR && x >= U.pauseR[0] && x <= U.pauseR[2] && y >= U.pauseR[1] && y <= U.pauseR[3]) { HP.pause(); return true; }
+    if (U.pauseR && x >= U.pauseR[0] && x <= U.pauseR[2] && y >= U.pauseR[1] && y <= U.pauseR[3]) { U.hintOnUse('pause'); HP.pause(); return true; }
     { const r = U.wpR, n = U.nvR, pl = G.player; if (r && x > r[0] && x < r[2] && y > r[1] && y < r[3]) { U.hintOnUse('swap'); pl.swap(); return true; } for (const q of (U.chips || [])) { const n = q.r; if (x > n[0] && x < n[2] && y > n[1] && y < n[3]) { U.hintOnUse(q.id); if (q.id === 'sig') HP.sigUse(); else if (q.id === 'nv') pl.toggleNV(); else if (q.id === 'torch') pl.toggleTorch(); else pl.toggleLaser(); return true; } } }
     const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
     let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } }
@@ -401,13 +406,18 @@
     // ---- tips ----
     // one quiet line, low and out of the way; each tip is shown once, ever, when it first matters
     if (U.screen === 'play') {
-      U.tipT -= rdt;
-      if (U.tipsOff) pendingHints.length = 0;
-      if (U.tipT <= 0) { U.showingUseHint = false; if (pendingHints.length) {
-        U.tip = pendingHints.shift(); U.tipT = 4; U.showingUseHint = true;
-      } }
+      const hintVisible = !(portrait && p.focusOn) && !HP.bag?.open;
+      if (U.tipsOff) { pendingHints.clear(); U.showingUseHint = false; }
+      if (!U.showingUseHint || hintVisible) U.tipT -= rdt;
+      if (U.tipT <= 0) U.showingUseHint = false;
+      if (hintVisible && pendingHints.size && !U.showingUseHint) {
+        const [id, tip] = pendingHints.entries().next().value;
+        pendingHints.delete(id);
+        U.tip = tip; U.tipT = 4; U.showingUseHint = true;
+        U.tipSeen['use.' + id] = true; HP.save('tips', U.tipSeen);
+      }
       if (U.tipT <= 0) { U.tip = null; const nx = U.tipsOff ? null : TIPS.find(q => !U.tipSeen[q[0]] && q[1]()); if (nx) { U.tip = hintFor(nx[0], nx[2]); U.tipT = 5.5; U.tipSeen[nx[0]] = 1; HP.save('tips', U.tipSeen); } else U.tipT = 1.2; }
-      if (U.tip && U.tipT > 0 && U.tipT < 5.5 && !(portrait && p.focusOn)) {
+      if (U.tip && U.tipT > 0 && U.tipT < 5.5 && hintVisible && !U.tipsOff) {
         const a = Math.min(1, U.tipT * 2) * Math.min(1, (5.5 - U.tipT) * 3), fs = 9.5 * s; c.globalAlpha = a * .92; c.font = `500 ${fs}px system-ui`;
         const mw = portrait ? Math.min(roomWidth - 24, 310 * s) : Math.min(W * .3, 250 * s), words = U.tip.split(' '), lines = []; let line = ''; for (const wd of words) { if (line && c.measureText(line + wd).width > mw) { lines.push(line.trim()); line = ''; } line += wd + ' '; } lines.push(line.trim());
         const tw = Math.max(...lines.map(l => c.measureText(l).width)) + 14 * s, th = lines.length * fs * 1.25 + 7 * s, tx = portrait ? (X0 + right - tw) / 2 : W * .44 - tw / 2;

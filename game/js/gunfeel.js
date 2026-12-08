@@ -184,8 +184,9 @@
   const tier = () => clamp(G.tier || 0, 0, 12);
   const E = HP.ECON = {
     feeBase: t => 1000 + 125 * clamp(t || 0, 0, 12),
+    vipBonus: t => 150 + 25 * clamp(t || 0, 0, 12),
     // base, +40% never spotted, +20% no alarm and no firefight, bonus target on top
-    fee: (S, t) => { const b = E.feeBase(t); let g = b; if (S.spotted === 0) g += b * .4; if (S.alarms === 0 && !S.fought) g += b * .2; if (S.vipKilled) g += 150 + 25 * clamp(t || 0, 0, 12); return Math.round(g / 10) * 10; },
+    fee: (S, t) => { const b = E.feeBase(t); let g = b; if (S.spotted === 0) g += b * .4; if (S.alarms === 0 && !S.fought) g += b * .2; if (S.vipKilled) g += E.vipBonus(t); return Math.round(g / 10) * 10; },
     pocketCap: (t, cls) => Math.round(E.feeBase(t) * (cls === 2 ? .5 : cls ? .25 : .1)),   // the most one item in a guard's pocket may be worth
     rarCap: t => t <= 1 ? 1 : t <= 3 ? 2 : t <= 6 ? 3 : 4,                    // the best tier a rank-and-file guard's gun may drop at
   };
@@ -210,9 +211,10 @@
     const m = G.mission;
     const waveCount = m?.raid?.waves?.reduce((sum, wave) => sum + wave.filter(type => type !== 'dog').length, 0) || 0;
     const roster = Math.max(1, (G.dir?.n0 || m?.enemies?.length || 1) + waveCount);
-    const cleanFee = E.fee({ spotted: 0, alarms: 0 }, t);
+    const cleanStats = { spotted: 0, alarms: 0, fought: false };
+    const cleanFee = HP.contractFee(cleanStats, E.fee(cleanStats, t));
     const share = Math.floor(cleanFee * .8 / roster);
-    let remaining = Math.max(1, Math.min(t === 0 ? 100 : Infinity, share));
+    let remaining = Math.max(1, Math.min(t === 0 ? Math.floor(E.feeBase(t) / 10) : Infinity, share));
     for (let i = pendingStart; i < HP.bag.pend.length; i++) {
       const payment = HP.bag.pend[i];
       payment.coins = Math.min(payment.coins, remaining);

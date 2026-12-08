@@ -8,7 +8,7 @@
     mode: HP.load('ctrl', 'auto'),     // 'auto' | 'hold' | 'twin'
     sticks: [], mouse: { x: 0, y: 0, down: false, used: false },
     holdTime: {},
-    pan: { x: 0, y: 0, n: 0, idle: 9 }, zoom: HP.clamp(+HP.load('zoom', 1) || 1, .5, 1.7),   // camera: drag to look around, pinch / wheel to zoom
+    pan: { x: 0, y: 0, n: 0, idle: 9 }, zoom: HP.clamp(+HP.load('zoom', 1) || 1, .5, 1.7),   // camera: drag to look around, pinch or Ctrl+wheel to zoom
   };
   const BTN = I.buttons = [
     // id, label, rel x (from right), rel y (from bottom), radius, group
@@ -313,10 +313,19 @@
     if (I.mouse.rdown) { I.pan.x -= e.clientX - I.mouse.x; I.pan.y -= e.clientY - I.mouse.y; I.pan.idle = 0; }
     mousePosition(e);
   };
+  let wheelT = -Infinity;
   I.onWheel = e => {
-    if (!inField() || HP.bag?.open || e.ctrlKey || !e.deltaY) return;
-    I.zoom = HP.clamp(I.zoom * (e.deltaY > 0 ? .9 : 1.11), .5, 1.7);
-    HP.save('zoom', I.zoom); e.preventDefault();
+    if (!inField() || HP.bag?.open || HP.ui.blocking() || !e.deltaY) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+      I.zoom = HP.clamp(I.zoom * (e.deltaY > 0 ? .9 : 1.11), .5, 1.7);
+      HP.save('zoom', I.zoom);
+      return;
+    }
+    const now = performance.now();
+    const newFlick = now - wheelT >= 180;
+    wheelT = now;
+    if (newFlick) { press('swap'); release('swap'); }
   };
   I.onMouseDown = e => {
     if (!inField() || e.sourceCapabilities?.firesTouchEvents) return;

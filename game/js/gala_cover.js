@@ -59,7 +59,7 @@
   const sight = (e, p, L) => !p.dead && !p.hidden && !(p.vanishT > 0) && p.level === e.level && dist(e.x, e.y, p.x, p.y) < SIGHT && L.los(e.x, e.y, p.x, p.y);
   const eligible = e => {
     const p = G.player, S = G.cover; if (!S || S.off || HP.gala.coverOff) return false;
-    return !e.dead && e.weapon && e.type !== 'dog' && !e.gdSurr && !e.grabbed && !(e.stag > 0) && !(e.blind > 0) && !(e.hostileT > 0) && !e.gknow && e.hp >= (e.cvHp0 == null ? e.hp : e.cvHp0) &&
+    return !e.dead && e.weapon && !e.gdSurr && !e.grabbed && !(e.stag > 0) && !(e.blind > 0) && !(e.hostileT > 0) && !e.gknow && e.hp >= (e.cvHp0 == null ? e.hp : e.cvHp0) &&
       G.alert < 3 && !G.alarm.on && !G.panicAt && !(G.gala && G.gala.lock) && !p.dead && !p.hostage && p.state !== 'melee' && p.state !== 'takedown' && !p.firing && quietFor(p) > 1.5;
   };
   const LINES = {

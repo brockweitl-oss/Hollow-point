@@ -110,7 +110,7 @@
     if (src && src === G.player && kind === 'step') radius *= HP.M.stepNoise;
     if (radius <= 0) return; const L = G.levels[level];
     if (G.mission.rain && L.at(x, y).outside) radius *= .65; // rain masks sound
-    if (G.thunderT > 0 && kind !== 'blast' && kind !== 'bark') radius *= .45;   // so does thunder, for a second or two
+    if (G.thunderT > 0 && kind !== 'blast' && kind !== 'shout') radius *= .45;   // so does thunder, for a second or two
     G.noises.push({ x, y, level, r: radius, t: 0, kind, mine: src === G.player });
     for (const e of G.enemies) { if (e.dead || e.level !== level || e === src) continue; let d = HP.dist(e.x, e.y, x, y); if (!L.los(x, y, e.x, e.y)) d *= 1.45; if (d < radius) e.hear(x, y, kind, 1 - d / radius, src); }
   };
@@ -211,7 +211,7 @@
   G.spawnPickup = (kind, level, x, y, data) => { G.pickups.push({ kind, level, x, y, data, t: 0, bob: Math.random() * 6, vx: 0, vy: 0 }); };
   G.dropLoot = (e) => {
     // the weapon lands by the body; everything else stays on him until he is searched
-    if (e.type === 'dog') return; const u = Math.random();
+    const u = Math.random();
     e.loot = { ammo: Math.random() < .8, util: u < .34 ? (e.type === 'shield' ? 'flash' : e.type === 'heavy' ? 'frag' : HP.pick(['frag', 'flash', 'smoke'])) : null, med: Math.random() < (e.type === 'heavy' ? .5 : .16), coins: e.vip ? 120 : Math.random() < .7 ? HP.randi(4, 14) : 0 }; e.looted = false;
     if (e.nadeN > 0 && !e.loot.util && Math.random() < .5) e.loot.util = e.type === 'shield' ? 'flash' : 'frag';
     const r = e.vip || e.def.weapon !== 'pistol' ? 0 : Math.random() * 1.2;

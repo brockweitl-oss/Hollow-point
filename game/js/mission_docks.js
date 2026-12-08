@@ -68,7 +68,7 @@
     power: [{ level: 0, x: 30.5 * T, y: 7.14 * T, sx: 30.5 * T, sy: 8.3 * T, fix: 1 }, { level: 0, x: 10.5 * T, y: 3.14 * T, sx: 10.5 * T, sy: 4.3 * T }],
     emergency: [[0, 34.5, 25.3, 3], [0, 23.4, 12, 2.6], [0, 40, 7.4, 2.6], [0, 45, 14.4, 2.6], [0, 30, 16, 3]],
     generator: { level: 0, x: 24.5 * T, y: 5.4 * T },
-    cameras: [[0, 21.5, 16.5, 0, .7], [0, 47.4, 14.6, Math.PI, .55], [0, 33, 27.5, Math.PI / 2, .75], [0, 41.5, 7.5, .75, .4]],
+    cameras: [[0, 21.5, 16.5, Math.PI, .7], [0, 47.4, 14.6, Math.PI, .55], [0, 33, 27.5, Math.PI / 2, .75], [0, 41.5, 7.5, .75, .4]],
     lasers: [[0, 45.2, 7, 45.2, 13, 4.4], [0, 31, 25.5, 35, 25.5, 0]],
     alarms: [{ level: 0, ...c(41, 7.2) }, { level: 0, ...c(23.2, 17) }],
     reinforce: { level: 0, ...c(51.5, 30), squad: ['rifle', 'shield', 'striker', 'striker', 'officer'], banner: ['GATE', 'Kill squad has arrived'] },
