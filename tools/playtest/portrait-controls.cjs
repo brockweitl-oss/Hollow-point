@@ -164,6 +164,70 @@ module.exports = async function portraitControls(page) {
       HP.ui.tipT = 0; return false;
     });
 
+    // Check what was drawn on the canvas as well as the action it advertised.
+    await page.evaluate(() => {
+      const fill = CanvasRenderingContext2D.prototype.fillText;
+      window.thumbCues = {};
+      CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+        if (text === 'QUIET' || String(text).startsWith('STEPS ~')) window.thumbCues.steps = text;
+        if (String(text).startsWith('Release to ')) window.thumbCues.release = text;
+        return fill.call(this, text, ...args);
+      };
+      const g = HP.game, p = g.player;
+      const throwUtil = g.throwUtil;
+      window.thumbThrows = 0;
+      g.throwUtil = function(...args) { window.thumbThrows++; return throwUtil.apply(this, args); };
+      p.utilSel = 'coin'; p.stance = 'crouch'; p.sigT = 0; p.vanishT = 999;
+    });
+    for (const lefty of [false,true]) {
+      const {buttons,move} = await layout(lefty), tool = finger(2,buttons.util);
+      const aimed = {...tool, x:tool.x + (lefty ? 45 : -45)};
+      const start = finger(1,move), slow = {...start,y:start.y-22}, fast = {...start,y:start.y-64};
+      // Use an open strip of the current floor so the speed probe measures movement.
+      await page.evaluate(() => {
+        const g = HP.game, p = g.player, L = g.levels[p.level], T = HP.T;
+        for (let y = 7; y < L.h - 1; y++) for (let x = 1; x < L.w - 1; x++) {
+          if (![0,1,2,3,4,5,6].every(offset => L.walkable(x,y-offset) && !L.P(x,y-offset).door)) continue;
+          p.x = (x + .5) * T; p.y = (y + .5) * T; p.vx = p.vy = 0;
+          return;
+        }
+        throw Error('Gait probe needs an open strip');
+      });
+      const count = await page.evaluate(() => window.thumbThrows);
+      await send('touchStart',[start]); await send('touchMove',[slow]);
+      await until(() => HP.input.move.mag > .12 && HP.feel.stepReach(HP.game.player) === 0 && window.thumbCues.steps === 'QUIET');
+      await send('touchMove',[fast]);
+      await until(() => HP.feel.stepReach(HP.game.player) > 0 && window.thumbCues.steps?.startsWith('STEPS ~'));
+      await send('touchStart',[fast, tool]); await send('touchMove',[fast,aimed]);
+      await until(() => !!HP.game.player.aimUtil && window.thumbCues.release === 'Release to use');
+      await send('touchMove',[fast,tool]);
+      await until(() => !HP.game.player.aimUtil && window.thumbCues.release === 'Release to cancel');
+      await send('touchEnd',[tool]);
+      await until(() => !HP.input.held.util && HP.input.move.mag > 0);
+      assert.equal(await page.evaluate(() => window.thumbThrows),count);
+      await send('touchStart',[fast,tool]); await send('touchMove',[fast,aimed]); await send('touchMove',[fast,tool]);
+      await until(() => HP.input.drag.util.cancelled);
+      await send('touchMove',[fast,aimed]);
+      await until(() => !!HP.game.player.aimUtil && !HP.input.drag.util.cancelled);
+      await send('touchEnd',[aimed]);
+      await until(n => window.thumbThrows === n + 1 && HP.input.move.mag > 0,count);
+      await send('touchEnd',[]);
+    }
+    const beforeInterrupt = await page.evaluate(() => window.thumbThrows);
+    for (const interrupt of ['pause','rotate']) {
+      const {buttons,move} = await layout(false), tool = finger(2,buttons.util);
+      const moving = finger(1,{x:move.x, y:move.y-38});
+      await send('touchStart',[finger(1,move)]); await send('touchMove',[moving]);
+      await send('touchStart',[moving,tool]);
+      await until(() => HP.input.move.mag > .1 && !!HP.game.player.aimUtil);
+      if (interrupt === 'pause') {
+        await page.evaluate(() => HP.pause());
+        await page.click('#scr-pause [data-go="resume"]');
+      } else await resize(844,390);
+      await until(() => HP.input.sticks.length === 0 && HP.input.move.mag === 0 && !HP.input.held.util && !HP.game.player.aimUtil);
+      await send('touchEnd',[]);
+      assert.equal(await page.evaluate(() => window.thumbThrows),beforeInterrupt);
+    }
   } finally {
     await send('touchCancel',[]).catch(()=>{});
     await client.detach();

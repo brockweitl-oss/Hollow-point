@@ -53,7 +53,7 @@
     action: 'ACT uses the object named on the button. Step closer to change the target.',
     melee: 'Tap MELEE to strike. Behind an unaware guard, tap it for a quiet takedown.',
     roll: 'Move and tap ROLL to dodge. Hold it for a dive once unlocked.',
-    util: 'Tap THROW to cycle gadgets. Hold, drag to aim, then release to throw.',
+    util: 'Tap THROW to cycle. Hold and drag to aim. Release to use, or drag back to center to cancel.',
     focus: 'Tap enemies in order during Dead Eye. Tap SHOOT to execute.',
     fire: 'SHOOT executes the targets you marked in Dead Eye.',
     pause: 'Pause shows the map, building security and control settings.',
@@ -340,12 +340,32 @@
       c.fillStyle = 'rgba(220,232,238,.18)'; c.beginPath(); c.arc(x, y, r * .24, 0, HP.TAU); c.fill(); c.restore();
     }
     if (!I.desktop) for (const st of I.sticks) { if (st.pad) continue; c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; c.beginPath(); c.arc(st.ox, st.oy, 62 * s, 0, 7); c.stroke(); c.fillStyle = st.kind === 'aim' ? 'rgba(255,120,100,.35)' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(st.x, st.y, 26 * s, 0, 7); c.fill(); }
+    if (!I.desktop && I.move.mag > .12 && !p.dead && !HP.bag?.open) {
+      const st = I.sticks.find(st => st.kind === 'move');
+      if (st && p.state === 'normal') {
+        const reach = HP.feel.stepReach(p);
+        const tiles = Math.ceil(reach / HP.T);
+        const cue = tiles ? 'STEPS ~' + tiles + (tiles === 1 ? ' TILE' : ' TILES') : 'QUIET';
+        // Place the readout on the rim opposite the moving thumb, inside its own pad.
+        const x = HP.clamp(st.ox - 28 * s * I.move.x / I.move.mag, 43, W - 43);
+        const y = HP.clamp(st.oy + (I.move.y > .1 ? -36 : 36) * s, 16, H - 12);
+        c.font = `800 ${10 * s}px system-ui,sans-serif`;
+        const width = c.measureText(cue).width + 8 * s;
+        c.fillStyle = 'rgba(10,15,19,.84)'; c.fillRect(x - width / 2, y - 10 * s, width, 14 * s);
+        txt(c, cue, x, y, 10 * s, reach > 0 ? '#f2ca91' : '#d8e4e8', 'center', 800);
+      }
+    }
     if (!I.desktop) for (const b of I.buttons) {
       if (b.id === 'action') b.hidden = !p.ctx;
       if (b.hidden) continue; let label = b.label, on = !!I.held[b.id], col = '255,255,255', dim = false;
       if (b.id === 'action') { label = action ? action.label : '·'; dim = !p.ctx; if (p.ctx) col = p.ctx.kind === 'power' ? '143,208,255' : p.ctx.kind === 'loot' ? '255,217,138' : '160,220,255'; }
       if (b.id === 'melee') { const m = p.meleeCtx; label = m ? m.label : 'MELEE'; if (m && m.kind !== 'strike') col = '255,207,112'; else if (m) col = '255,150,120'; }
       if (b.id === 'util') { const n = p.util[p.utilSel]; label = HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + n); dim = n <= 0; col = HP.UTIL[p.utilSel].col; }
+      if (b.id === 'util' && on && (I.drag.util?.directed || I.holdTime.util >= .25)) {
+        const cancelled = !!I.drag.util?.cancelled;
+        const cue = cancelled ? 'Release to cancel' : 'Release to use';
+        txt(c, cue, HP.clamp(b.x, 52, W - 52), b.y - b.rr - 12 * s, 10 * s, cancelled ? '#d9e2e8' : '#ffda9d', 'center', 800);
+      }
       if (b.id === 'stance') label = p.stance === 'stand' ? 'CROUCH' : p.stance === 'crouch' ? 'STAND' : 'RISE';
       if (b.id === 'cover' && p.cover) {
         col = '127,208,160';
@@ -431,7 +451,7 @@
   function wrap(c, s, x, y, maxW, lh, col) { c.textAlign = 'center'; c.fillStyle = col; if (c.measureText(s).width <= maxW) { c.fillText(s, x, y); return; } const words = s.split(' '); let line = '', lines = []; for (const w of words) { if (c.measureText(line + w).width > maxW && line) { lines.push(line); line = ''; } line += w + ' '; } lines.push(line); lines.forEach((l, i) => c.fillText(l.trim(), x, y - (lines.length - 1) * lh + i * lh)); }
   // ---------- DOM menus ----------
   const $ = id => document.getElementById(id);
-  U.show = (name) => { if (U.screen === 'play' && name !== 'play') { I.clearDesktopControls(); I.cancelTouchAim(); } U.screen = name; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 'scr-' + name); };
+  U.show = (name) => { if (U.screen === 'play' && name !== 'play') { I.clearDesktopControls(); I.cancelTouchControls(); } U.screen = name; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === 'scr-' + name); };
   U.modeButtons = () => { for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('sel', b.dataset.mode === I.mode); for (const b of document.querySelectorAll('[data-snd]')) b.textContent = 'SOUND ' + (HP.audio.on ? 'ON' : 'OFF'); for (const b of document.querySelectorAll('[data-mus]')) b.textContent = 'MUSIC ' + (HP.audio.musicOn ? 'ON' : 'OFF'); for (const b of document.querySelectorAll('[data-tips]')) b.textContent = 'TIPS ' + (U.tipsOff ? 'OFF' : 'ON'); };
   U.bind = () => {
     document.body.addEventListener('click', e => {

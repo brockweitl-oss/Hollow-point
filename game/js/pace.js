@@ -162,7 +162,7 @@
   const ALIAS = { laser: 'm:rail', disguise: null, thermal: 'thermal', 'g:thermal': 'thermal' };
   const has = k => { if (!on || P.paceLegacy) return true; if (k in ALIAS) k = ALIAS[k]; if (!k || !GATED[k]) return true; if (GATED[k] === 2) return true; return !!owned()[k]; };
   let lesson = false;   // a tutorial or training contract is running: the course decides what the player holds
-  const can = k => has(k) || lesson || !!(G.mission && (G.mission.tutorial || G.mission.training));
+  const can = k => has(k) || lesson || !!(G.mission && !G.mission.roomPractice && (G.mission.tutorial || G.mission.training));
   const rarCap = () => { if (!on) return 5; let c = 0; for (let i = 1; i <= 5; i++) if (has('rar' + i)) c = i; return c; };
   const met = t => { if (!on) return true; const f = frontier(); for (const s of chain) if (s.intro && (TYPEOF[s.intro] === t || s.intro === t)) return s.i <= f; return true; };
   const whenText = k => { if (k in ALIAS) k = ALIAS[k]; const s = chain.find(q => q.pay === k); if (s) return 'Paid by contract ' + s.n + '.'; const l = STOCK.indexOf(k); return l > 0 ? 'Arrives at level ' + l + '.' : ''; };
@@ -216,7 +216,7 @@
   const stripKit = () => { const p = G.player; if (!on || !p || !p.util) return; for (const k of UTILS) if (p.util[k] > 0 && !can(k)) p.util[k] = 0; if (!(p.util[p.utilSel] > 0)) p.utilSel = UTILS.find(k => p.util[k] > 0) || 'coin'; if (!can('focus')) p.focus = 0; };
   if (!P.paceSeen) P.paceSeen = {};
   { const st0 = G.start; G.start = m => {
-      lesson = !!(m && (m.tutorial || m.training)); const pm = paced(m); st0(pm); const s = on && stepOf[pm.id];
+      lesson = !!(m && !m.roomPractice && (m.tutorial || m.training)); const pm = paced(m); st0(pm); const s = on && stepOf[pm.id];
       stripKit(); for (const pk of G.pickups || []) if (on && pk.kind === 'util' && !can(pk.data)) { pk.kind = 'ammo'; pk.data = undefined; }
       G.paceCp = { t: 0, calm: 0, x: G.player.x, y: G.player.y, level: G.player.level, n: 0 };
       if (s && s.intro && !P.paceSeen[s.intro] && INTRO[s.intro]) { const k = s.intro; setTimeout(() => { if (G.mission === pm && !G.done && U.screen === 'play') { U.banner('NEW: ' + INTRO[k][0], INTRO[k][1], '#ff9a6a', 5); P.paceSeen[k] = 1; HP.saveProfile(); } }, 2600); }

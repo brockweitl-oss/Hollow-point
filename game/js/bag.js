@@ -246,7 +246,7 @@
   const flash = (s, i) => { B.msg = { s, t: performance.now() + 900 }; B.bad = i == null ? -1 : i; HP.audio.play('ui', null, null, .6); HP.buzz && HP.buzz(30); paint(); setTimeout(() => { B.bad = -1; paint(); }, 950); };
   const ground = () => { const p = G.player, pile = (G.boxes || []).find(b => b.type === 'pile' && b.level === p.level && HP.dist(b.x, b.y, p.x, p.y) < 56); return pile ? { kind: 'pile', items: pile.items, title: 'DROPPED HERE', x: pile.x, y: pile.y, c: pile } : { kind: 'ground', items: [], title: 'AT YOUR FEET', x: p.x, y: p.y, level: p.level }; };
   const mkPile = (level, x, y, items) => { const near = (G.boxes || []).find(b => b.type === 'pile' && b.level === level && HP.dist(b.x, b.y, x, y) < 30); if (near) put(near.items, items); else G.boxes.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, prog: 0, seen: 1 }); };
-  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); I.clearDesktopControls(); I.cancelTouchAim(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
+  function openP(src) { const p = G.player; if (!p || p.dead || G.done || U.screen !== 'play' || !G.bag) return false; if (B.open) closeP(); I.clearDesktopControls(); I.cancelTouchControls(); B.src = src || ground(); if (!src) U.hintOnUse('bagOpen'); B.open = true; B.sel = null; B.t = 0; B.hp = p.hp; B.alert = G.alert; B.msg = null; B.bad = -1; endDrag(); hideBtns(true); el.style.display = 'block'; paint(); return true; }
   function closeP() {
     if (!B.open) return; B.open = false; el.style.display = 'none'; endDrag(); hideBtns(false); const s = B.src; B.src = null; B.sel = null; if (!s) return;
     if (s.kind === 'body') { const e = s.e; e.looted = true; if (s.items.length) { const p = G.player, d = HP.dist(e.x, e.y, p.x, p.y) || 1, k = Math.min(1, 26 / d); mkPile(e.level, e.x + (p.x - e.x) * k, e.y + (p.y - e.y) * k, s.items.splice(0)); } }
@@ -346,7 +346,16 @@
       else for (const b of G.boxes || []) if (b.prog > 0 && !b.opened) b.prog = Math.max(0, b.prog - (rdt || dt) * 2);
       up0.call(this, dt, rdt);
       if (this.state !== 'normal' || this.dead || this.hostage || this.hidden || this.drag || B.open) return; const c = this.ctx; if (c && c.kind !== 'vault' && c.kind !== 'drag') return;
-      let best = null, bd = 50; for (const b of G.boxes || []) { if (b.level !== this.level || !b.items.length && b.opened) continue; const d = HP.dist(this.x, this.y, b.ax, b.ay); if (d < bd) { bd = d; best = b; } }
+      let best = null, bd = Infinity, bestScore = Infinity;
+      for (const b of G.boxes || []) {
+        if (b.level !== this.level || (!b.items.length && b.opened)) continue;
+        const d = HP.dist(this.x, this.y, b.ax, b.ay);
+        if (d >= 50) continue;
+        // Keep the displayed box through small movements. A held safe stays selected while in reach.
+        if (b === bx && b.type === 'safe' && !b.opened && I.held.action) { best = b; bd = d; break; }
+        const score = d - (b === bx ? 8 : 0);
+        if (score < bestScore) { best = b; bd = d; bestScore = score; }
+      }
       if (!best || G.enemies.some(e => !e.dead && e.state === 'combat' && e.level === this.level && e.seen)) return;
       if (c && c.kind === 'drag' && HP.dist(this.x, this.y, c.e.x, c.e.y) < bd) return;
       this.ctx = { label: best.type === 'safe' && !best.opened ? 'CRACK' : 'SEARCH', kind: 'bagc', c: best };

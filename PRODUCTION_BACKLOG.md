@@ -2,6 +2,20 @@
 
 Design recommendations for prototype 0.29. Wraith is one person with different loadouts. The best contract gives the player time to understand a place, makes an interruption interesting to play, and lets the building settle into a believable state afterward.
 
+## Room decisions after Cold Row
+
+| Area | In this pass | Remaining playtest or design work |
+| --- | --- | --- |
+| Gameplay | The VIP rope and Records vestibule can be replayed from their briefings and debriefs. The campaign debrief identifies a recorded contact or alarm and suggests a replay choice. | Compare quiet entry, a controlled fight and a failed approach with fresh players. Select the next encounter from their results. |
+| Controls | A dragged gadget can be cancelled or rearmed, and the movement stick shows estimated footstep reach. Dead Eye shows when a marked opponent has moved out of sight. | Measure fine aim and grip changes on physical phones. PC remapping and controller transitions need separate passes. |
+| Systems | Rehearsals use the contract floor and equipped weapons, then return to the briefing. The input test checks the campaign checkpoint, XP and wallet. | Compare more classes and mid-campaign loadouts. Extend rehearsal to other contracts after their encounters are authored. |
+| Mechanics | The club offers a crowd and a screened staff door. Hospital shelving breaks sight beside the carpeted returns lane. | Audit peeking, muzzle clearance and gadget effects at the next room's corners. |
+| Enemy behavior | Two named patrols provide observable openings. Their departure cue follows the actual patrol timer. | Observe recovery after a shout or interrupted report, especially with multiple guards searching. |
+| Maps | A lounge screen and separate staff entrance distinguish the club approaches. A marked returns door and the central file aisle lead to the same hospital objective. | Review dock circulation and travel between the clinic and basement landings. |
+| Graphics | Floor markings, shelving, a lit crossing and a file cabinet serve as landmarks in portrait. | Check material contrast during blackouts on a physical display. |
+| Animation | A weight shift precedes the floor captain and records orderly leaving their posts. | Continue the eight-facing silhouette and cover-peek audit with long guns and carried bodies. |
+| Effects | Footstep reach, gadget release state and blocked marks give feedback with the audio muted. | Check recorded audio on headphones and measure effects budgets during crowded firefights on a phone. |
+
 ## Where I would start
 
 | Order | Work | How to judge it |

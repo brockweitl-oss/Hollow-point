@@ -109,6 +109,19 @@
       I.coverGesture = { x: 0, y: 0, mag: 0 };
     }
   }
+  function aimGadget(touch, contact) {
+    const drag = I.drag.util;
+    drag.x = touch.clientX - contact.x0;
+    drag.y = touch.clientY - contact.y0;
+    const radius = Math.hypot(drag.x, drag.y);
+    if (radius >= 15) { drag.directed = true; drag.cancelled = false; }
+    else if (drag.directed && radius <= 10) drag.cancelled = true;
+  }
+  function cancelGadget() {
+    cancelAction('util');
+    const p = HP.game?.player;
+    if (p) { p.aimUtil = null; p.utilDragged = false; }
+  }
   I.onTouchStart = e => {
     surfaceTap = null;
     I.clearDesktopControls();
@@ -148,6 +161,7 @@
           HP.ui?.hintOnUse?.('twinAim');
           continue;
         }
+        if (b.id === 'util' && I.held.util) continue;
         touches.set(t.identifier, contact); I.drag[b.id] = { x: 0, y: 0 }; press(b.id); continue;
       }
       I.hudContact = t.identifier;
@@ -180,8 +194,7 @@
         if (others.length) { const q = others[0], d0 = Math.hypot(o.x - q.x, o.y - q.y), d1 = Math.hypot(t.clientX - q.x, t.clientY - q.y); if (d0 > 10) I.zoom = HP.clamp(I.zoom * d1 / d0, .5, 1.7); }
         else { I.pan.x -= t.clientX - o.x; I.pan.y -= t.clientY - o.y; }
         o.x = t.clientX; o.y = t.clientY; I.pan.idle = 0;
-      } else if (o.btn === 'util') { I.drag.util = { x: t.clientX - o.x0, y: t.clientY - o.y0 };   // hold THROW and drag: the button is the aiming stick
-      } // Buttons keep their finger until release; crossing a neighbour cannot trigger it.
+      } else if (o.btn === 'util') aimGadget(t, o); // Buttons keep their finger until release; crossing a neighbour cannot trigger it.
     }
     e.preventDefault();
   };
@@ -208,6 +221,12 @@
         touches.delete(t.identifier);
         continue;
       }
+      if (o.btn === 'util') {
+        aimGadget(t, o);
+        if (I.drag.util.cancelled || e.type === 'touchcancel') {
+          cancelGadget(); touches.delete(t.identifier); continue;
+        }
+      }
       if (o.st) {
         const tgt = o.st.kind === 'move' ? I.move : I.aim; tgt.x = tgt.y = tgt.mag = 0;
         if (o.st.kind === 'aim') I.aim.active = false;
@@ -217,7 +236,6 @@
       if (o.kind === 'pan') { I.pan.n = Math.max(0, I.pan.n - 1); I.pan.idle = 0; HP.save('zoom', I.zoom); } else if (e.type === 'touchcancel') {
         I.held[o.btn] = Math.max(0, (I.held[o.btn] || 1) - 1);
         if (!I.held[o.btn]) { delete I.pressed[o.btn]; delete I.released[o.btn]; }
-        if (o.btn === 'util' && HP.game?.player) HP.game.player.aimUtil = null;
       } else release(o.btn);
       touches.delete(t.identifier);
     }
@@ -237,23 +255,25 @@
   const inField = () => HP.ui?.screen === 'play' && !HP.story?.cs?.open && !HP.game?.done;
   I.desktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
   I.touchAimMode = !I.desktop;
-  I.cancelTouchAim = () => {
+  I.cancelTouchControls = () => {
     surfaceTap = null;
-    if (coverFinger !== null) {
-      touches.delete(coverFinger);
-      coverFinger = null;
-      I.coverGesture = null;
+    coverFinger = null;
+    I.coverGesture = null;
+    for (const contact of touches.values()) {
+      if (contact.kind === 'btn') {
+        if (contact.btn === 'util') cancelGadget();
+        else cancelAction(contact.btn);
+      }
+      if (contact.st?.kind === 'move') Object.assign(I.move, {x:0, y:0, mag:0});
+      if (contact.st?.kind === 'aim') Object.assign(I.aim, {x:0, y:0, mag:0, active:false});
     }
-    for (const [finger, contact] of touches) {
-      if (contact.st?.kind !== 'aim') continue;
-      touches.delete(finger);
-      const index = I.sticks.indexOf(contact.st);
-      if (index >= 0) I.sticks.splice(index, 1);
-      Object.assign(I.aim, {x: 0, y: 0, mag: 0, active: false});
-    }
+    I.sticks.length = 0;
+    I.pan.n = 0;
+    touches.clear();
   };
+  matchMedia('(orientation: portrait)').addEventListener('change', I.cancelTouchControls);
   I.useManualFire = () => {
-    if (I.touchAimMode) I.cancelTouchAim();
+    if (I.touchAimMode) I.cancelTouchControls();
     I.touchAimMode = false;
   };
   function mousePosition(e) {
@@ -277,8 +297,8 @@
     I.mouse.down = I.mouse.rdown = false;
     panButtons.clear();
   };
-  addEventListener('blur', () => { I.clearDesktopControls(); I.cancelTouchAim(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { I.clearDesktopControls(); I.cancelTouchAim(); } });
+  addEventListener('blur', () => { I.clearDesktopControls(); I.cancelTouchControls(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { I.clearDesktopControls(); I.cancelTouchControls(); } });
   addEventListener('keydown', e => {
     if (e.isComposing || e.ctrlKey || e.metaKey || (e.altKey && e.code === 'Tab') ||
         e.target.closest?.('input,textarea,select,[contenteditable="true"]') || HP.story?.cs?.open) return;

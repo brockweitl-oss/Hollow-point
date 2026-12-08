@@ -602,10 +602,30 @@
           v.observation?.identified && !v.reported && onS(v.x, v.y, 40))
         HP.contactFeedback.draw(c, v, 'WITNESS');
     }
-    // dead eye: every painted shot is a red cross on the man it is meant for, numbered in firing order
-    { const tl = p.execSeq ? p.execSeq.list.slice(p.execSeq.i) : p.tags, base = p.execSeq ? p.execSeq.i : 0; if (tl && tl.length) { let px = p.x, py = p.y; c.lineCap = 'round';
-      tl.forEach((q, i) => { const x = q.e.x + q.ox, y = q.e.y + q.oy; c.strokeStyle = 'rgba(255,60,40,.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke(); px = x; py = y; });
-      tl.forEach((q, i) => { const x = q.e.x + q.ox, y = q.e.y + q.oy, r = 6.5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); c.strokeStyle = '#ff3a28'; c.lineWidth = 2.4; c.stroke(); c.fillStyle = '#fff'; c.font = '800 9px system-ui'; c.textAlign = 'left'; c.fillText(base + i + 1, x + 9, y - 7); }); c.lineCap = 'butt'; } }
+    // Preserve the last visible position when a marked opponent moves behind cover.
+    const marks = p.execSeq ? p.execSeq.list : p.tags;
+    if (marks?.length) {
+      c.save(); c.lineCap = 'round'; c.font = '800 10px system-ui'; c.textAlign = 'left';
+      for (let i = p.execSeq?.i || 0; i < marks.length; i++) {
+        const q = marks[i];
+        if (q.e.dead || q.e.level !== p.level) continue;
+        const clear = p.clearMark(q.e);
+        if (clear) { q.lastX = q.e.x; q.lastY = q.e.y; }
+        const x = (q.lastX ?? q.e.x) + q.ox, y = (q.lastY ?? q.e.y) + q.oy;
+        c.beginPath();
+        if (clear) {
+          c.moveTo(x-6,y-6); c.lineTo(x+6,y+6); c.moveTo(x+6,y-6); c.lineTo(x-6,y+6);
+        } else {
+          c.arc(x,y,6,0,Math.PI*2); c.moveTo(x-4,y+4); c.lineTo(x+4,y-4);
+        }
+        c.strokeStyle = '#17171b'; c.lineWidth = 4.5; c.stroke();
+        c.strokeStyle = clear ? '#ff5845' : '#f6ce87'; c.lineWidth = 2; c.stroke();
+        const label = (i+1) + (clear ? '' : ' BLOCKED');
+        c.lineWidth = 3; c.strokeStyle = '#10151a'; c.strokeText(label,x+9,y-6);
+        c.fillStyle = '#fff'; c.fillText(label,x+9,y-6);
+      }
+      c.restore();
+    }
     // The brackets mark both angular extremes of the next round at the aimed distance.
     const touchSight = I.touchAimMode && I.aim.active;
     const mouseSight = !I.touchAimMode && I.mouse.used;

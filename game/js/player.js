@@ -231,12 +231,13 @@
       if (hints[O[i]] && !seen[O[i]]) { seen[O[i]] = true; HP.ui.addFeed(hints[O[i]], '#bcd5e0'); }
       HP.audio.play('ui', null, null, .5); }
     utilInput() {
+      if (I.held.util && !I.mouse.used && I.drag.util?.cancelled) { this.aimUtil = null; return; }
       if (I.held.util && this.util[this.utilSel] <= 0) { if (I.pressed.util) { this.cycleUtil(); if (this.util[this.utilSel] <= 0) F.text(this.x, this.y - 30, 'NO UTILITY', '#889', this.level); } return; }
       if (I.held.util || (I.mouse.used && I.pressed.util && this.util[this.utilSel] > 0)) {
         let tx, ty; const tg = this.target;
         if (I.mouse.used) { const w = HP.screenToWorld(I.mouse.x, I.mouse.y); tx = w.x; ty = w.y; }
-        else if ((I.touchAimMode || I.mode === 'twin') && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
         else if (I.drag.util && Math.hypot(I.drag.util.x, I.drag.util.y) > 14) { const k = 4.4 / (HP.render.cam.zoom || 1); tx = this.x + I.drag.util.x * k; ty = this.y + I.drag.util.y * k; this.utilDragged = true; }
+        else if ((I.touchAimMode || I.mode === 'twin') && I.aim.active) { tx = this.x + I.aim.x * 330; ty = this.y + I.aim.y * 330; }
         else if (tg) { tx = tg.x; ty = tg.y; }
         else if (I.move.mag > .25) { tx = this.x + I.move.x / I.move.mag * 250; ty = this.y + I.move.y / I.move.mag * 250; }
         else { tx = this.x + Math.cos(this.ang) * 250; ty = this.y + Math.sin(this.ang) * 250; }
@@ -759,21 +760,24 @@
       else F.text(this.x, this.y - 30, 'NO FOCUS', '#889', this.level);
     }
     // tap an enemy while time is slow: one more round with his name on it
+    clearMark(e) {
+      return !e.dead && e.level === this.level && G.levels[this.level].los(this.x, this.y, e.x, e.y);
+    }
     tagEnemy(e) {
       if (!this.focusOn || this.execSeq || e.dead || e.type === 'dog') return false;
+      if (!this.clearMark(e)) { F.text(this.x, this.y - 30, 'NO SIGHTLINE', '#ffcf70', this.level); return true; }
       if (this.tags.length >= this.tagCap()) { F.text(e.x, e.y - 44, this.w.ammo <= this.tags.length ? 'MAG EMPTY' : 'MAX TAGS', '#889', this.level); return true; }
       if (this.focus < 5) { F.text(e.x, e.y - 44, 'NO FOCUS', '#889', this.level); return true; }
-      this.tags.push({ e, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 5); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
+      this.tags.push({ e, lastX:e.x, lastY:e.y, ox: HP.rand(-5, 5), oy: HP.rand(-6, 4) }); this.focus = Math.max(1, this.focus - 5); HP.audio.play('ui', null, null, .7, 1.4 + this.tags.length * .08); F.ring(e.x, e.y, 26, '255,70,50', this.level, .25); return true;
     }
     endFocus(fire) {
       if (!this.focusOn) return; this.focusOn = false; const t = (this.tags || []).filter(q => !q.e.dead); this.tags = [];
       if (fire && t.length) { this.execSeq = { list: t, i: 0, t: .1 }; this.leaveCover(); HP.audio.play('focus', null, null, .6, 1.5); }
     }
     updateExecute(rdt) {
-      const q = this.execSeq; if (!q) return; F.slowmo(.22, .15); q.t -= rdt; const L = G.levels[this.level];
+      const q = this.execSeq; if (!q) return; F.slowmo(.22, .15); q.t -= rdt;
       const tg = q.list[q.i]; if (!tg || this.dead || this.state === 'dead') { this.execSeq = null; return; } const e = tg.e;
-      if (e.level !== this.level || this.w.ammo <= 0 || (!e.dead && !L.los(this.x, this.y, e.x, e.y))) { q.i++; return; }
-      if (e.dead) { q.i++; return; }
+      if (this.w.ammo <= 0 || !this.clearMark(e)) { q.i++; return; }
       this.ang = HP.turnTo(this.ang, Math.atan2(e.y - this.y, e.x - this.x), rdt * 46);
       if (q.t <= 0) {
         const w = this.w, m = this.muzzlePos(); this.ang = Math.atan2(e.y - this.y, e.x - this.x); w.ammo--; G.stats.shots++; G.stats.hits++; this.an.fireAt = G.time;

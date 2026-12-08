@@ -17,7 +17,7 @@
   class Enemy {
     constructor(type, level, x, y, patrol, o) {
       const d = this.def = DEF[type]; this.type = type; this.level = level; this.x = x; this.y = y; this.r = d.r || 13; this.hitR = this.r + 3; this.team = 1;
-      this.maxHp = this.hp = d.hp * (o.hp || 1); this.vip = !!o.vip; this.name = o.name || d.name; this.tag = o.tag || null; this.spr = this.vip ? 'vip' : (d.spr || type);
+      this.maxHp = this.hp = d.hp * (o.hp || 1); this.fixedDuty = !!o.fixedDuty; this.vip = !!o.vip; this.name = o.name || d.name; this.tag = o.tag || null; this.spr = this.vip ? 'vip' : (d.spr || type);
       this.ang = this.aim = o.face != null ? o.face : HP.rand(0, 6); this.vx = this.vy = 0; this.moveAng = this.ang;
       this.patrol = patrol ? patrol.map(p => ({ x: (p[0] + .5) * T, y: (p[1] + .5) * T })) : null; this.pi = 0; this.home = { x, y, ang: this.ang };
       this.state = this.patrol ? 'patrol' : 'idle'; this.st = 0; this.sus = 0; this.hostileT = 0; this.lostT = 0; this.path = null; this.pathT = 0; this.dest = null;

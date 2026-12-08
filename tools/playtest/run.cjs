@@ -10,6 +10,7 @@ const fixtures = {
   nodogs: require('./nodogs.cjs'),
   jobs: require('./jobs.cjs'),
   feel: require('./feel.cjs'),
+  'decision-rooms': require('./decision-rooms.cjs'),
   'grid-aisle': require('./grid-aisle.cjs'),
   dispersion: require('./dispersion.cjs'),
   'touch-aim': require('./touch-aim.cjs'),

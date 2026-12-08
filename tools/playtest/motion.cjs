@@ -109,6 +109,45 @@ module.exports = async page => {
   if(!held[0] || held[1])throw Error('finger slipped from ACT onto MELEE ' + JSON.stringify(held));
   await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
   if(await page.evaluate(()=>HP.input.held.action))throw Error('cancelled contact still held');
+  // Bring two real containers into overlapping reach on clear ground.
+  const actionButton = await page.evaluate(() => {
+    const g=HP.game,p=g.player,T=HP.T;
+    const available=g.boxes.filter(b=>b.type!=='safe' && b.items.length);
+    if(available.length<2) throw Error('Missing fixture containers');
+    const [a,b]=available;
+    const L=g.levels[0];
+    p.level=0; p.vx=p.vy=0; p.vanishT=999;
+    let spot=null;
+    for(let ty=2;ty<L.h-2&&!spot;ty++) for(let tx=2;tx<L.w-2;tx++){
+      if(L.walkable(tx,ty)&&L.walkable(tx-1,ty)&&L.walkable(tx+1,ty)&&!L.P(tx,ty).door){
+        spot={x:(tx+.5)*T,y:(ty+.5)*T};break;
+      }
+    }
+    if(!spot)throw Error('No open ground for loot fixture');
+    Object.assign(p,spot);
+    g.panels=[];g.cams=[];g.roomSwitches=[];g.power.gen=null;g.power.boxes=[];g.bodies=[];g.enemies=[];g.pickups=[];
+    const x=p.x,y=p.y; Object.assign(a,{level:0,ax:x-18,ay:y,x:x-18,y});
+    Object.assign(b,{level:0,ax:x+18,ay:y,x:x+18,y});g.boxes=[a,b];
+    const update=()=>p.update(.016,.016), is=box=>p.ctx?.kind==='bagc' && p.ctx.c===box;
+    p.x=x-3; update(); if(!is(a))throw Error('First container not selected');
+    p.x=x+2; update(); if(!is(a))throw Error('ACT flickered across loot midpoint');
+    p.x=x+8; update(); if(!is(b))throw Error('ACT would not switch to nearer container');
+    const get=g.objective;
+    g.objective=()=>({id:'read',kind:'pickup',level:0,x:p.x,y:p.y,verb:'READ'});
+    try{update(); if(p.ctx?.kind!=='grab')throw Error('Container won over objective');}
+    finally{g.objective=get;}
+    update(); if(!is(b))throw Error('Displayed object lost');
+    const button=HP.input.buttons.find(btn=>btn.id==='action');
+    return {x:button.x,y:button.y};
+  });
+  await page.waitForFunction(()=>!HP.input.buttons.find(b=>b.id==='action').hidden);
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...actionButton,id:2}]});
+  // This fixture advances the simulation explicitly. Consume the real touch edge.
+  await page.evaluate(()=>{
+    if(!HP.bag.open) HP.game.player.update(.016,.016);
+    if(!HP.bag.open || HP.bag.src?.c!==HP.game.boxes[1]) throw Error('ACT opened the wrong loot container');
+  });
+  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await client.detach();
   console.log('72 paired sequences, eight facing boundaries, wall and door collision, ACT priority, dive landing, planted feet, thumb ownership and cancellation');
 };

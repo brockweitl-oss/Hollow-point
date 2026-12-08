@@ -495,7 +495,7 @@
       U.tipT = 4;
     }
     // hard to fail: he takes less than half of what lands
-    if (p.hp < Tut.hp) p.hp = Tut.hp - (Tut.hp - p.hp) * .4; Tut.hp = p.hp;
+    if (!G.mission.roomPractice && p.hp < Tut.hp) p.hp = Tut.hp - (Tut.hp - p.hp) * .4; Tut.hp = p.hp;
     if (Tut.over) return; const st = G.mission.tutorial.steps[Tut.i]; Tut.S.t += dt;
     const r = st.tick(Tut.S, api, dt); if (r === 'reset') { Tut.fail(st.fail); return; }
     if (r) { F.text(p.x, p.y - 48, 'GOOD', '#7fe0a0', p.level); AU.play('ui', null, null, .7, 1.4); next(); }

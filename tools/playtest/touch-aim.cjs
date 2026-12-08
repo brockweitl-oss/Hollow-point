@@ -102,6 +102,24 @@ module.exports = async function touchAim(page) {
       await tap(await target());
       await page.waitForFunction(()=>HP.game.player.tags.length===1,{timeout:4000});
       const tagged = await shots();
+      if (width < height) {
+        const previousX = await page.evaluate(() => {
+          const g=HP.game,p=g.player,q=p.tags[0];
+          g.levels[p.level].set(14,12,'#');
+          q.e.x += 16;
+          return q.lastX;
+        });
+        await waitFrames();
+        assert.ok(await page.evaluate(x => {
+          const p=HP.game.player,q=p.tags[0];
+          return !p.clearMark(q.e) && q.lastX===x && q.lastX!==q.e.x;
+        }, previousX), 'Blocked marks must stay at the last visible location');
+        await tap(pad);
+        await page.waitForFunction(()=>!HP.game.player.execSeq && !HP.game.player.focusOn);
+        await quiet('Dead Eye shot passed through a wall',tagged);
+        continue;
+      }
+
       await tap(pad);
       await page.waitForFunction(n=>!HP.game.player.focusOn && HP.game.stats.shots>n,{timeout:5000},tagged);
     }

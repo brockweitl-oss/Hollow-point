@@ -11,8 +11,14 @@ module.exports = async function debrief(page) {
   await page.tap('.brief-controls summary');
   assert.ok(await page.$eval('.brief-controls', el => el.open));
   await page.tap('#scr-brief [data-go="play"]');
-  await page.evaluate(() => HP.endMission(true));
+  await page.evaluate(() => {
+    const g=HP.game;
+    g.time=12;
+    HP.witnessEvent('camera','A camera recognized Wraith',g.player);
+    HP.endMission(true);
+  });
   await page.waitForSelector('#scr-result.on #res-route strong');
+  assert.match(await page.$eval('#room-turning-point', el=>el.innerText),/0:12.*camera recognized Wraith.*sweep/i);
   assert.equal(await page.$eval('#res-title', el => el.textContent), 'Contract complete');
   assert.match(await page.$eval('#res-stats', el => el.innerText), /No shots/);
   await page.evaluate(() => Promise.all(document.getElementById('scr-result').getAnimations()

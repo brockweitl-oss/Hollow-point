@@ -717,7 +717,7 @@
   };
   { const st0 = G.start; G.start = m => { st0(m); if (m.training && Tut()) { const p = G.player;
       if (m.id === 'killhouse') setup();
-      else if (m.id !== 'range') { p.weapons = ['pistol', 'smg'].map(id => p.tune(HP.makeWeapon(id, 0))); p.wi = 0; }
+      else if (m.id !== 'range' && !m.roomPractice) { p.weapons = ['pistol', 'smg'].map(id => p.tune(HP.makeWeapon(id, 0))); p.wi = 0; }
       m.objectives[0].kind = 'mark'; m.objectives[0].level = m.start.level; Tut().begin(); Tut().said.p11 = 1; } }; }
   { const us0 = G.updateSecurity; G.updateSecurity = dt => { us0(dt); const t = Tut(); if (!(G.mission && G.mission.training && t && t.on) || G.done) return;
       if (kh()) sweep(); if (!t.over) return; G.player.coins = 0; HP.endMission(true);

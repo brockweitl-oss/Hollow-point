@@ -52,6 +52,8 @@
   s.fill(24, 14, 31, 19, '.').s(27, 13, 'D');                                                     // supply store
   s.fill(33, 14, 38, 19, '.').s(34, 13, 'D').s(36, 14, 'S').s(37, 14, 'S');                       // service stairs
   s.h(7, 8, 6, '=').h(11, 12, 6, '=').h(7, 8, 8, '=').h(11, 12, 8, '=').h(14, 15, 5, '=').s(15, 9, '=');                 // record stacks, desk
+  // Returns uses a separate swing door and a rubber runner behind full-height archive shelving.
+  s.s(5, 4, '=').v(7, 5, 8, '#').s(5, 8, '#').s(6, 8, 'D').v(6, 4, 7, 'r').h(6, 9, 9, 'r');
   s.v(19, 6, 7, '=').v(22, 6, 7, '=').v(25, 6, 7, '=').h(27, 28, 4, '=').s(17, 4, '=').s(28, 9, '=');                  // slabs, drawers
   s.fill(32, 5, 33, 6, '=').s(37, 4, '=').s(36, 8, '=').s(30, 9, '=');                                                 // boiler, tanks
   s.h(6, 7, 16, '=').h(11, 12, 18, '=').s(14, 14, '=').s(5, 19, '=');                                                  // laundry bins
@@ -80,8 +82,8 @@
       [1, 22, 7, 4, '#cfe3ff', .6, 1, 1], [1, 12.5, 10.5, 5, '#9fc4ff', .6, 1], [1, 12.5, 6.6, 3, '#9fc4ff', .4, 1], [1, 11.5, 21.5, 4.5, '#ffcf8a', .75, 1], [1, 37.5, 21, 3.5, '#7fb0ff', .45, 1],
       [1, 44.5, 9, 3.5, '#ffb35c', .5, 1], [1, 44.5, 20, 3.5, '#ffb35c', .55, 1, 1],
       [1, 24.5, 27.5, 5, '#ffe6c0', .8, 1], [1, 49.5, 20, 5.5, '#ff5a40', .6, 1], [1, 50, 8, 4, '#ffa040', .45, 1], [1, 4.5, 21, 3.5, '#ffa040', .45, 1], [1, 10, 30.5, 5, '#ffa040', .6, 1], [1, 40, 30.5, 5, '#ffa040', .6, 1], [1, 22, 3.5, 3.5, '#ffa040', .35, 1, 1],
-      // basement: almost nothing
-      [0, 10, 6.5, 4.5, '#ffcf8a', .75, 1], [0, 22.5, 6.5, 5, '#9fd0ff', .7, 1], [0, 34, 7, 4, '#ff8a3a', .55, 1, 1], [0, 21, 11.5, 4, '#d8f0e8', .6, 1, 1], [0, 8, 11.5, 3, '#d8f0e8', .45, 1],
+      // Direct file aisle beneath the task lamp; the returns runner is screened by the partition.
+      [0, 10.6, 6.1, 3.2, '#ffe0aa', .85, 1], [0, 22.5, 6.5, 5, '#9fd0ff', .7, 1], [0, 34, 7, 4, '#ff8a3a', .55, 1, 1], [0, 21, 11.5, 4, '#d8f0e8', .6, 1, 1], [0, 8, 11.5, 3, '#d8f0e8', .45, 1],
       [0, 19, 16.5, 3.5, '#ffb35c', .6, 1], [0, 36, 16.5, 3, '#ff5a40', .45, 1], [0, 9.5, 16.5, 3.5, '#cfe3ff', .5, 1, 1],
     ],
     props: [
@@ -93,7 +95,7 @@
       [1, 'hbed', 34, 20, 1, 2, 0], [1, 'hbed', 40, 20, 1, 2, 0], [1, 'cart', 37, 22, 1, 1, 0], [1, 'cart', 37, 23, 1, 1, 0], [1, 'cabinet', 33, 24, 1, 1, 0],
       [1, 'cart', 44, 12, 1, 1, 0], [1, 'boxes', 45, 17, 1, 1, 0], [1, 'cart', 43, 23, 1, 1, 0], [1, 'cart', 10, 17, 1, 1, 0], [1, 'cart', 31, 17, 1, 1, 0], [1, 'cart', 20, 17, 1, 1, 0],
       [1, 'container_c', 49, 12, 2, 4, 0], [1, 'crates', 48, 24, 2, 1, 0], [1, 'boxes', 52, 19, 1, 1, 0], [1, 'crates', 4, 14, 1, 2, 0], [1, 'crates', 12, 3, 2, 1, 0], [1, 'crates', 30, 3, 2, 1, 0], [1, 'bonsai', 36, 31, 2, 1, 0], [1, 'bonsai', 12, 31, 2, 1, 0], [1, 'boxes', 4, 6, 1, 1, 0], [1, 'boxes', 48, 4, 1, 1, 0], [1, 'boxes', 51, 29, 1, 1, 0],
-      [0, 'shelf', 7, 6, 2, 1, 0], [0, 'shelf', 11, 6, 2, 1, 0], [0, 'shelf', 7, 8, 2, 1, 0], [0, 'shelf', 11, 8, 2, 1, 0], [0, 'desk', 14, 5, 2, 1, 0], [0, 'cabinet', 15, 9, 1, 1, 0],
+      [0, 'cabinet', 5, 4, 1, 1, 0], [0, 'shelf', 8, 6, 1, 1, 0], [0, 'shelf', 11, 6, 2, 1, 0], [0, 'shelf', 8, 8, 1, 1, 0], [0, 'shelf', 11, 8, 2, 1, 0], [0, 'desk', 14, 5, 2, 1, 0], [0, 'cabinet', 15, 9, 1, 1, 0],
       [0, 'slab', 19, 6, 1, 2, 0], [0, 'slab', 22, 6, 1, 2, 0], [0, 'slab', 25, 6, 1, 2, 0], [0, 'cabinet', 27, 4, 1, 1, 0], [0, 'cabinet', 28, 4, 1, 1, 0], [0, 'cabinet', 17, 4, 1, 1, 0], [0, 'cart', 28, 9, 1, 1, 0],
       [0, 'generator', 32, 5, 2, 2, 0], [0, 'tank', 37, 4, 1, 1, 0], [0, 'toolbox', 36, 8, 1, 1, 0], [0, 'tank', 30, 9, 1, 1, 0],
       [0, 'crates', 6, 16, 2, 1, 0], [0, 'crates', 11, 18, 2, 1, 0], [0, 'cart', 14, 14, 1, 1, 0], [0, 'boxes', 5, 19, 1, 1, 0],
@@ -115,6 +117,17 @@
         d.fillStyle = 'rgba(235,225,190,.5)'; d.font = '800 30px sans-serif'; d.textAlign = 'center'; d.save(); d.translate(50 * T, 22 * T); d.rotate(-PI / 2); d.fillText('AMBULANCE', 0, 0); d.restore();
         d.fillStyle = 'rgba(235,225,190,.35)'; for (let x = 4; x < 46; x += 3) { if (x >= 22 && x <= 27) continue; d.fillRect(x * T, 30.4 * T, 1.4 * T, 5); }
       } else {
+        // Records floor markings follow the working routes even during a blackout.
+        d.save();
+        d.strokeStyle = 'rgba(161,207,192,.62)'; d.lineWidth = 3;
+        d.beginPath(); d.moveTo(9.6*T,9.46*T); d.lineTo(6.5*T,9.46*T); d.lineTo(6.5*T,8.95*T); d.stroke();
+        d.beginPath(); d.moveTo(6.36*T,9.1*T); d.lineTo(6.5*T,8.95*T); d.lineTo(6.64*T,9.1*T); d.stroke();
+        d.fillStyle = '#c2e1d2'; d.font = 'bold 14px sans-serif'; d.textAlign = 'center'; d.fillText('RETURNS',7.95*T,9.38*T);
+        // The cabinet's file-tab floor emblem marks the patient list from the end of the runner.
+        d.fillStyle = '#28241d'; d.fillRect(5.94*T,4.5*T,21,16);
+        d.fillStyle = '#e1ba71'; d.fillRect(5.94*T-1,4.5*T-2,20,15); d.fillRect(5.94*T+2,4.5*T-5,8,5);
+        d.fillStyle = '#714438'; d.fillRect(5.94*T+12,4.5*T+1,3,8); d.fillRect(5.94*T+9.5,4.5*T+3.5,8,3);
+        d.restore();
         // morgue: drain, tide marks. plant room: oil
         d.fillStyle = '#0b0d10'; d.beginPath(); d.arc(22.5 * T, 8.7 * T, 9, 0, 7); d.fill(); d.strokeStyle = 'rgba(160,170,180,.5)'; d.lineWidth = 1.5; d.stroke();
         d.fillStyle = 'rgba(70,10,14,.3)'; d.beginPath(); d.ellipse(21.6 * T, 8.5 * T, 60, 16, .2, 0, 7); d.fill();
@@ -127,6 +140,12 @@
       { id: 'surgeon', text: 'Finish the Surgeon in the operating theatre', level: 1, x: 36.5 * T, y: 12.5 * T, kind: 'kill', after: 'list' },
       { id: 'exfil', text: 'Leave through the ambulance bay', level: 1, ...c(50, 30), kind: 'zone', r: 2 * T, after: 'surgeon' },
     ],
+    options: [
+      ['WAY IN', ['Use the ward window to get behind the curtains.', 'Take the lobby stairs or the service stairs to opposite ends of the basement.']],
+      ['RECORDS', ['Wait for the orderly to turn and the beam to go dark, then cross the short file aisle.', 'Follow the green RETURNS stripe through the swing door. The shelves screen the carpeted lane to the patient list.']],
+      ['OPERATING THEATRE', ['Reach the corridor through the ward window.', 'Page the orderly before travelling from recovery to the theatre.']],
+      ['AMBULANCE BAY', ['Return to the service strip.', 'Cross the main corridor behind the ward curtains.']],
+    ],
     bonus: [{ id: 'drawer', text: 'Photograph the body in mortuary drawer nine', level: 0, x: 27.6 * T, y: 5.5 * T, label: 'EVIDENCE', verb: 'PHOTOGRAPH', reward: { gold: 300 } }],
     events: [
       { on: 'obj:list', banner: ['RECORDS PULLED', 'The Surgeon has been told. He is in the theatre and he is not alone.'], spawn: ['rifle', 'striker'], at: { level: 1, ...c(24.5, 28) }, to: { level: 1, ...c(36, 16.5) }, hostile: false },
@@ -134,8 +153,8 @@
     power: [{ level: 0, x: 35.5 * T, y: 4.14 * T, sx: 35.5 * T, sy: 5.3 * T, fix: 1 }, { level: 1, x: 44.5 * T, y: 24.86 * T, sx: 44.5 * T, sy: 23.7 * T }],
     emergency: [[1, 24.5, 18.6, 3], [1, 12, 15.6, 2.6], [1, 36.5, 14.4, 3], [1, 44, 16, 2.6], [1, 24.5, 24.3, 2.6], [0, 10, 10.4, 2.6], [0, 22, 10.4, 2.6], [0, 34, 10.4, 2.6], [0, 19, 15, 2.4]],
     generator: { level: 0, x: 31 * T, y: 7.6 * T },
-    cameras: [[1, 18.5, 19.5, .9, .5], [1, 7.5, 16.3, .25, .45], [1, 41.4, 17.6, PI + .25, .45], [1, 31.5, 6.6, .9, .5], [0, 5.6, 11.3, .2, .4], [0, 38.4, 12.6, PI + .2, .4]],
-    lasers: [[1, 19, 13.5, 26, 13.5, 4.2], [0, 16, 11, 16, 13, 3.6], [0, 5, 9.5, 16, 9.5, 5]],
+    cameras: [[1, 18.5, 19.5, .9, .5], [1, 7.5, 16.3, .25, .45], [1, 41.4, 17.6, PI + .25, .45], [1, 31.3, 7.25, .9, .5], [0, 5.6, 11.3, .2, .4], [0, 38.4, 12.6, PI + .2, .4]],
+    lasers: [[1, 19, 13.5, 26, 13.5, 4.2], [0, 16, 11, 16, 13, 3.6], [0, 9, 6.5, 11, 6.5, 5]],
     alarms: [{ level: 1, ...c(26.4, 19.2) }, { level: 1, ...c(41, 16.2) }, { level: 0, ...c(24, 11.2) }],
     reinforce: { level: 1, ...c(24.5, 28), squad: ['rifle', 'striker', 'shield', 'striker', 'officer'], banner: ['FRONT DOORS', 'Kill squad has arrived'] },
     civs: [civ(1, 24.5, 20.5, PI / 2), civ(1, 20, 22.4, -PI / 2), civ(1, 29, 22.4, -PI / 2), civ(1, 13.5, 11.2, PI), civ(1, 10.5, 9.5, PI), civ(1, 14.5, 13.5, 0), civ(1, 11, 21, PI / 2), civ(1, 22.5, 13.4, -PI / 2)],
@@ -160,8 +179,8 @@
       [1, 'guard', 38, 20, null, { face: PI }],
       // basement
       [0, 'rifle', 12, 11.4, [[12, 11.4], [36, 11.4], [36, 12], [6, 12]], { light: 1 }],
-      [0, 'guard', 9.6, 7, null, { face: PI }],
-      [0, 'striker', 13.6, 7.4, null, { face: PI }],
+      [0, 'guard', 10, 7, [[13, 7], [13, 5], [10, 5], [10, 7]], { name: 'RECORDS ORDERLY', fixedDuty: true, face: 0 }],
+      [0, 'striker', 14, 7, null, { name: 'ARCHIVE WATCH', fixedDuty: true, face: -PI / 2 }],
       [0, 'guard', 20.6, 8.6, null, { face: -PI / 2, smoke: 1 }],
       [0, 'guard', 35, 6, [[35, 6], [31, 8], [37, 8.6]], {}],
       [0, 'rifle', 28, 15, null, { face: PI }],

@@ -53,13 +53,15 @@ async function controls(page) {
       await touch(2, null);
     }
   }
-  const stick = await page.evaluate(() => ({
-    x: innerWidth * 0.2,
-    y: innerHeight * 0.71,
-    r: 62 * HP.input.uiScale,
-  }));
+  let stick;
   async function steer(x, y) {
-    if (!fingers.has(1)) await touch(1, stick);
+    if (!fingers.has(1)) {
+      stick = await page.evaluate(() => {
+        const pad = HP.input.portraitMove;
+        return { x: pad?.x ?? innerWidth * .2, y: pad?.y ?? innerHeight * .71, r: 62 * (HP.input.uiScale || 1) };
+      });
+      await touch(1, stick);
+    }
     await touch(1, { x: stick.x + x * stick.r, y: stick.y + y * stick.r });
   }
   async function release() {

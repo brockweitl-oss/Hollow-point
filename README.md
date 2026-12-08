@@ -29,6 +29,12 @@ Pause to check building lights, active camera feeds and the alarm. A paused came
 
 Move with WASD or the arrow keys while aiming with the mouse. Hold Shift to sprint or Alt to walk quietly. Left-click to fire. Scroll to swap weapons and hold Ctrl while scrolling to zoom. Press F to enter Dead Eye, click to mark targets, then press F to execute or Backspace to cancel. E uses the current interaction, V uses melee, and M opens the tactical map. The briefing's controls reference lists the remaining keys.
 
+## Room rehearsals
+
+Choose **Rehearse VIP rope** in Last Call or **Rehearse Hospital Records** in Do No Harm from the briefing or debrief. The rooms use the contract geometry, patrols, civilians and equipped weapons. The pause screen lets you replay the room or leave with your campaign checkpoint intact.
+
+During the contract, a guard who identifies Wraith, a camera sighting, a report or an alarm can appear in the debrief with a time, location and suggestion for the next attempt.
+
 ## Rehearsing Cold Row
 
 Choose **Rehearse server aisle** on the Cold Row briefing or debrief to start beside the racks with the access token. Plant the tap on C-14. **Replay aisle** in Pause returns you to the entrance with fresh guards and ammunition. Practice uses a separate inventory and preserves your campaign checkpoint.
