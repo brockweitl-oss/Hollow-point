@@ -641,6 +641,7 @@
     for (const b of G.power.boxes) { if (b.level !== p.level || !onS(b.x, b.y) || !L.seen[Math.floor(b.sy / T) * L.w + Math.floor(b.sx / T)]) continue; const on = G.power.on, pl = .5 + Math.sin(R.t * 4) * .5;
       c.fillStyle = '#1c2026'; c.fillRect(b.x - 9, b.y - 7, 18, 14); c.strokeStyle = '#59626e'; c.lineWidth = 1; c.strokeRect(b.x - 9, b.y - 7, 18, 14); c.fillStyle = '#f2c230'; c.fillRect(b.x - 6, b.y - 4, 5, 8); c.fillStyle = on ? '#58ff86' : '#ff4a3a'; c.fillRect(b.x + 2, b.y - 4, 4, 3);
       if (on) { c.strokeStyle = `rgba(143,208,255,${.25 + pl * .4})`; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, 15 + pl * 5, 0, 7); c.stroke(); } else if (G.power.fixer) { c.strokeStyle = '#8fd0ff'; c.lineWidth = 3; c.beginPath(); c.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + G.power.prog * HP.TAU); c.stroke(); } }
+    HP.drawFacilityMarkers?.(c, p, L, onS);
     for (const b of G.bodies) { const e = b.e; if (!e || e.looted || !e.loot || e.level !== p.level || e.shownA < .5 || !onS(e.x, e.y)) continue; const pl = .5 + Math.sin(R.t * 4 + e.x) * .5, y = e.y - 20 - pl * 3; c.fillStyle = `rgba(255,217,138,${.55 + pl * .4})`; c.beginPath(); c.moveTo(e.x, y - 5); c.lineTo(e.x + 4, y); c.lineTo(e.x, y + 5); c.lineTo(e.x - 4, y); c.closePath(); c.fill(); }
     if (p.state === 'normal' && !p.hidden && !p.cover?.go) {
       const spot = p.coverChoice(L);

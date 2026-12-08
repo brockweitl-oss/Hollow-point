@@ -110,12 +110,12 @@
 
   // ===== 4 SECURITY: panels, cameras, tripwires, the shout and the radio =====
   { const b = room(30, 14).v(11, 0, 13, '#').s(11, 6, 'D').v(19, 0, 13, '#').s(19, 6, 'D').h(14, 15, 9, '=');
-    M.tr4 = mission('tr4', 'SECURITY', 'Alarm panels (all must be cut), cameras, tripwires, and the guard who shouts first and radios after.', {
+    M.tr4 = mission('tr4', 'SECURITY', 'Silencing and disabling alarms, cameras, tripwires, and the guard who shouts first and radios after.', {
       levels: [b.rows()], start: { level: 0, x: 2.5 * T, y: 6.5 * T, ang: 0 },
       lights: [[0, 5, 6, 5, '#ffe6c0', .7, 1], [0, 15, 3, 4, '#cfe3ff', .6, 1], [0, 25, 6, 5, '#ffb35c', .6, 1]],
       alarms: [{ level: 0, x: 3.5 * T, y: 1.4 * T }, { level: 0, x: 8.5 * T, y: 12.6 * T }], cameras: [[0, 15.5, 1.2, PI / 2, .8]], lasers: [[0, 22.5, 1, 22.5, 13, 4.4]],
     }, [
-      st({ obj: 'Cut both alarm panels', tip: 'Stand at a red PANEL and press ACT (E). One live panel is enough to ring the whole building: cut them ALL.', at: [3, 1], cp: [2, 6, 0],
+      st({ obj: 'Cut both alarm panels', tip: 'ACT at any intact panel silences the siren. Cut both panels to prevent another alarm.', at: [3, 1], cp: [2, 6, 0],
         tick(S) { const n = G.panels.filter(p => !p.dead).length; if (S.n != null && n < S.n && n) feed('1 PANEL LEFT  the alarm still works while any panel lives', '#ff9a80'); S.n = n; if (n === 1) { const pn = G.panels.find(p => !p.dead); Object.assign(G.mission.objectives[0], {x:pn.x,y:pn.y}); } return n === 0; } }),
       st({ obj: 'Cross under the camera', tip: 'The CAMERA sweeps. Move while its cone looks away. Shooting it out works but is loud.', at: [15, 11], cp: [10, 6, 0], fail: 'THE CAMERA HAS YOU',
         tick() { if (G.cams.some(c => !c.dead && c.det > .9)) return 'reset'; return near(15, 11, 70); } }),
@@ -124,7 +124,7 @@
       st({ obj: 'Drop him before he radios', tip: 'He has seen you. He SHOUTS first, then the ring over his head closes on his RADIO. Drop, flash or stagger him before it does.', at: [26, 11], cp: [24, 4, PI / 2], fail: 'HE GOT ON THE RADIO',
         enter(S) { S.g = spawn('guard', 26, 11, { face: -PI / 2 }); S.began = G.time; G.gd.rattled = true; G.gd.radioAt = -100; S.g.spot(); },
         tick(S) { if (G.gd.radioAt >= S.began) return 'reset'; if (S.g.dead) return true; latch(S, 'c', S.g.gdCall0 > 0); return S.c && !(S.g.gdCall0 > 0) ? 'reset' : false; } }),
-      st({ obj: 'Open the sealed exit', tip: 'During an alarm, exfil is sealed for 45 seconds. Cut the reset panel beside this exit and step onto the marker.', at: [27, 3], cp: [25, 8, 0],
+      st({ obj: 'Open the sealed exit', tip: 'During an alarm, exfil is sealed for 45 seconds. Use ACT at the panel beside this exit to silence the alarm and leave immediately.', at: [27, 3], cp: [25, 8, 0],
         enter() { const pn = G.panels[0]; pn.x = 27.5*T; pn.y = 2.4*T; pn.dead = false; spawn('guard', 3, 6, {face: PI}); G.raiseAlarm(); },
         tick: () => (!G.alarm.on || G.alarm.t >= 45) && near(27, 3, 66) }),
     ]);
@@ -139,10 +139,10 @@
     }, [
       st({ obj: 'Shoot out the lamp', pcTip: 'Click the bright lamp to shoot it out. Darkness is your cover.', tip: 'Tap the bright LAMP to shoot it out (click it). Darkness is your cover.', at: [8, 4], cp: [3, 7, 0],
         tick() { const l = G.levels[0].lights.find(l => Math.abs(l.x - 8 * T) < 2 && Math.abs(l.y - 4 * T) < 2); return !l || !l.on; } }),
-      st({ obj: 'Pull the breaker', tip: 'At the BREAKER press ACT (E). The building goes dark: without a torch they cannot see you. Someone will come to fix it.', at: [12, 1], cp: [9, 6, 0], tick: () => !G.power.on }),
+      st({ obj: 'Pull the breaker', tip: 'Use ACT at the main breaker. Main lights and security lose power. Guards can still use torches.', at: [12, 1], cp: [9, 6, 0], tick: () => !G.power.on }),
       st({ obj: 'Slip past the torch', tip: 'He carries a TORCH: in the dark, only its beam finds you. Stay out of it and reach the far corner.', at: [27, 11], cp: [14, 7, 0], fail: 'THE TORCH FOUND YOU',
         enter(S) { if (G.power.on) try { G.cutPower(null); } catch (e) { } S.g = spawn('guard', 22, 9, { patrol: [[18, 9], [26, 9], [26, 5]] }); S.g.flash = S.g.torch = true; }, tick: S => seen(S) ? 'reset' : near(27, 11, 70) }),
-      st({ obj: 'Sabotage the backup generator', tip: 'The BACKUP GENERATOR keeps cameras, tripwires and the alarm alive in a blackout. ACT (E) on it to SABOTAGE.', at: [27, 2], cp: [26, 9, -PI / 2], tick: () => G.power.gen && G.power.gen.dead }),
+      st({ obj: 'Sabotage the backup generator', tip: 'A guard can start this generator to restore security during a blackout. Main lights stay off. Use ACT to disable backup.', at: [27, 2], cp: [26, 9, -PI / 2], tick: () => G.power.gen && G.power.gen.dead }),
     ]);
   }
 

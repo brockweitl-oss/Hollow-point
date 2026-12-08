@@ -65,7 +65,7 @@
     if (!h) { h = document.createElement('p'); h.id = 'res-hint'; h.style.cssText = 'margin:2px auto 10px;max-width:560px;font-size:12.5px;line-height:1.45;color:#ffcf70;text-align:center'; const a = document.getElementById('res-sub'); if (a && a.parentNode) a.parentNode.insertBefore(h, a.nextSibling); }
     const O = G.ob, S = G.stats; let s = '';
     if (!win && O && !G.raid) { const by = O.by ? 'Last hit from ' + O.by + '. ' : '';
-      if (O.alarmAt) s = by + 'The alarm went up at ' + fmt(O.alarmAt) + ' and a kill squad followed. Next time: tap a camera to shoot it out, or cut an alarm panel with ACT before it gets loud.';
+      if (O.alarmAt) s = by + 'The alarm went up at ' + fmt(O.alarmAt) + '. Use ACT at an intact panel to silence it. Cut every panel to prevent another alarm.';
       else if (S.spotted && !S.takedowns) s = by + 'You were seen ' + S.spotted + (S.spotted === 1 ? ' time' : ' times') + ' and never got behind anyone. Next time: CROUCH in the dark, come from behind and tap MELEE.';
       else s = by + 'Next time: tap COVER to slide behind a wall or a desk, aim at a guard to peek and fire, then release to duck back.'; }
     h.textContent = s; h.style.display = s ? 'block' : 'none'; return r; };

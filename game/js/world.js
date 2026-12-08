@@ -219,7 +219,7 @@
   };
   // ---------- alarm ----------
   G.raiseAlarm = () => {
-    if (G.alarm.on || !G.alarmLive()) return; G.alarm.on = true; G.alarm.t = 0; G.alarm.entryRetry = 0; G.stats.alarms++; G.alarm.count++; if (G.alarm.count <= 3) G.alarm.reinforced = false; HP.audio.play('alarm'); HP.ui.banner('ALARM RAISED', G.raid ? 'Reinforcements inbound' : 'Exfil sealed for 45 seconds. Kill squad inbound.', '#ff4040');
+    if (G.alarm.on || !G.alarmLive()) return; G.alarm.on = true; G.alarm.t = 0; G.alarm.entryRetry = 0; G.stats.alarms++; G.alarm.count++; if (G.alarm.count <= 3) G.alarm.reinforced = false; HP.audio.play('alarm'); HP.ui.banner('ALARM RAISED', G.raid || G.mission.noSeal ? 'Use an intact panel to silence the siren.' : 'Exit sealed. Use an intact panel or wait 45 seconds.', '#ff4040');
     for (const e of G.enemies) if (!e.dead) e.alertTo(G.lkp || G.player, true);
   };
   // Place arrivals near their declared entrance, on open floor away from stairs and the player.

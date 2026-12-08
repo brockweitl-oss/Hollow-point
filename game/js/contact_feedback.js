@@ -56,7 +56,7 @@
   function recoveryStep() {
     const rt = G.rt;
     if (!rt?.on || !rt.tier || G.mission.raid) return '';
-    if (G.alarm.on) return 'Get clear and disable the alarm.';
+    if (G.alarm.on) return G.panels.some(p => !p.dead) ? 'Silence the alarm at any intact panel.' : 'Stay out of sight while the alarm is active.';
     if (G.enemies.some(e => !e.dead && !e.gdSurr && e.weapon && e.gknow))
       return 'Deal with the guards who can identify you.';
     if (HP.pendingWitnesses()) return 'A civilian is carrying a sighting. Track who hears it.';

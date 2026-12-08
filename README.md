@@ -13,6 +13,14 @@ Move with one thumb and drag **AIM** with the other. Wraith fires while your aim
 
 The sight brackets show where the next round can land. The pistol stays accurate on the move, the SMG opens up during a burst, and the Veil Scout settles as you stop. In cover, drag COVER to preview a landing and its firing angles. Release to move or drag back to center to stay.
 
+## Building security
+
+Use a wall switch to darken one room. Cut the main breaker to turn off normal lights, cameras, tripwires and powered alarm panels across the building. A guard can start the backup generator to restore security while the lights stay off.
+
+Use **ACT** at any intact alarm panel to stop a sounding alarm. Another intact panel can raise it again. Cut every panel to disable the alarm line. Guards already searching continue their search.
+
+Pause to check building lights, active camera feeds and the alarm. A paused camera shows its remaining loop time near the housing.
+
 ## Playing on PC
 
 Move with WASD or the arrow keys while aiming with the mouse. Hold Shift to sprint or Alt to walk quietly. Left-click to fire. Press F to enter Dead Eye, click to mark targets, then press F to execute or Backspace to cancel. E uses the current interaction, V uses melee, and M opens the tactical map. The briefing's controls reference lists the remaining keys.

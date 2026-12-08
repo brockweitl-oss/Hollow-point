@@ -142,7 +142,8 @@ module.exports = async function galaLoud(page) {
     place(12, 20); G.raiseAlarm(); tick(2.2);
     check(S.down && !L.walkable(29, 30), 'Second run: shutters did not come down');
     G.cutPanel(G.panels[0], G.player); tick(.2);
-    check(G.alarm.on && tiles.every(([x, y]) => L.walkable(x, y)), 'Cutting a panel by hand did not lift the shutters');
+    check(!G.alarm.on, 'Cutting an intact panel did not silence the siren');
+    check(tiles.every(([x, y]) => L.walkable(x, y)), 'Cutting a panel by hand did not lift the shutters');
     const e = G.enemies.find(q => !q.dead && q.level === 0 && q.type === 'guard' && !q.glEscort && !q.galaT);
     e.setState('search'); e.dest = { x: e.x, y: e.y }; e.x = c(20, 31).x; e.y = c(20, 31).y; G.updateSecurity(dt); e.x = c(20, 29).x; e.y = c(20, 29).y; G.updateSecurity(dt);
     check(e.glSil > 0 && e.shownA === 1, 'A man coming through the flank door was not silhouetted');

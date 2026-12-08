@@ -39,7 +39,7 @@
     ['drag', () => G.bodies.length > 0, 'ACT beside a body drags it into the dark. Gold and ammunition you just walk over.'],
     ['bagc', () => !!G.player.ctx && (G.player.ctx.kind === 'bagc' || G.player.ctx.kind === 'loot'), 'A gold marker means something worth carrying: search it and take what fits in your bag.'],
     ['bag', () => !!(G.bag && G.bag.items.length), 'What is in your bag is yours only if you reach the exfil. Tap your health bar to open the bag.'],
-    ['backup', () => !G.power.on && G.power.gen && !G.power.gen.dead, 'A backup generator restores cameras and the alarm in seconds. Sabotage it first.'],
+    ['backup', () => !G.power.on && G.power.gen && !G.power.gen.dead, 'A guard can start the backup generator. It powers security while the lights stay off.'],
     ['swap', () => !!G.player.weapons[1], 'Tap your weapon readout to swap guns. Tap NV for night vision.'],
     ['sniper', () => G.enemies.some(e => e.def.beh === 'sniper' && !e.dead), 'A red beam is a marksman. Cross his lane in the dark.'],
     ['boss', () => G.enemies.some(e => e.def.boss && !e.dead && e.state === 'combat'), 'Red lane: the boss is charging. Sidestep so he hits a wall.'],
@@ -83,7 +83,7 @@
     bag: 'Press B to check your field bag. Extract to keep the contents.',
     bagOpen: 'Click a bag item to use, drop or split it. A consumable can go in your quick slot.',
     cam: 'Avoid the camera cone. Click the camera to shoot it or press E beside it to loop the feed.',
-    lamp: 'Click a lamp to shoot it out. A breaker cuts power to the room.',
+    lamp: 'Click a lamp to shoot it out. A wall switch controls nearby lights. The main breaker cuts building power.',
     dark: 'Press T for the flashlight or N for night vision. Guards can see the flashlight beam.',
     roll: 'Tap Space to roll. Hold it to dive. Press Q near a wall to take cover.'
   };
@@ -201,6 +201,7 @@
   }
   U.draw = (c, W, H, rdt) => {
     if (U.screen !== 'play' && U.screen !== 'pause' && U.screen !== 'result') return; const p = G.player, s = I.uiScale || 1, t = HP.render.t;
+    const action = HP.facilityAction(p.ctx);
     const portrait = W < H, inset = portrait && I.safeArea;
     const X0 = 14 + (inset?.left || 0), Y0 = 12 + (inset?.top || 0), right = W - (inset?.right || 0);
     const roomWidth = right - X0, pauseWidth = 54;
@@ -263,10 +264,15 @@
     if (p.overkillT > 0 && !(G.dir && G.dir.timer)) txt(c, 'OVERKILL', W / 2, statusY + yBig * s, 14 * s, '#ffcf70', 'center', 800);
     if (p.keycard) txt(c, 'KEYCARD', X0, Y0 + 62 * s, 8 * s, '#8fd0ff', 'left', 800);
     const o = G.objective(); if (o) { txt(c, o.text.toUpperCase() + (o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + ((G.mission.levelNames || ['PENTHOUSE', 'ROOF'])[o.level] || '') : ''), W / 2, statusY + 30 * s, 10 * s, '#d9dee5', 'center', 600); }
-    if (!G.power.on) { txt(c, (G.power.fixer ? 'POWER OFF · REPAIR ' + Math.round(G.power.prog * 100) + '%' : 'POWER OFF') + (G.power.backup ? ' · BACKUP RUNNING' : G.power.gen && !G.power.gen.dead ? ' · BACKUP IN ' + Math.max(0, Math.ceil(22 - G.power.bt)) : ''), W / 2, statusY + yPower * s, 9 * s, '#8fd0ff', 'center', 800); }
+    if (!G.power.on) {
+      const message = G.power.backup ? 'LIGHTS OFF · SECURITY ON BACKUP' :
+        G.power.genFixer ? 'BLACKOUT · GUARD STARTING BACKUP' :
+        G.power.fixer ? 'BLACKOUT · GUARD REPAIRING MAINS' : 'BLACKOUT · SECURITY POWER OFF';
+      txt(c, message, W / 2, statusY + yPower * s, 9 * s, '#a7d9f2', 'center', 800);
+    }
     const activeBoss = G.enemies.find(e => e.def.boss && !e.dead && e.level === p.level && (e.state === 'combat' || e.hp < e.maxHp)); { const bs = activeBoss; if (bs) { const bw2 = Math.min(340, W * .36) * s, by = statusY + yBoss * s; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(W / 2 - bw2 / 2 - 2, by - 2, bw2 + 4, 7 * s + 4); c.fillStyle = '#c8322a'; c.fillRect(W / 2 - bw2 / 2, by, bw2 * HP.clamp(bs.hp / bs.maxHp, 0, 1), 7 * s); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(W / 2 - bw2 / 6, by, 2, 7 * s); c.fillRect(W / 2 + bw2 / 6, by, 2, 7 * s); txt(c, bs.name + (bs.stag > .5 ? '  ·  STUNNED' : ''), W / 2, by + 19 * s, 9.5 * s, bs.stag > .5 ? '#ffd070' : '#ff8a7a', 'center', 800); } }
     if (G.alarm.on) { const k = .1 + .09 * Math.sin(t * 5); for (const sx of [0, 1]) { const g = c.createLinearGradient(sx ? W : 0, 0, sx ? W - W * .16 : W * .16, 0); g.addColorStop(0, `rgba(255,30,20,${k})`); g.addColorStop(1, 'rgba(255,30,20,0)'); c.fillStyle = g; c.fillRect(sx ? W - W * .16 : 0, 0, W * .16, H); } }
-    if (G.alarm.on) txt(c, G.raid || G.mission.noSeal || G.alarm.t >= 45 ? 'ALARM' : 'ALARM · EXFIL OPENS IN ' + Math.ceil(45 - G.alarm.t), W / 2, statusY + yAlarm * s, 10 * s, t % 1 < .5 ? '#ff4a3a' : '#7a2018', 'center', 900);
+    if (G.alarm.on) txt(c, G.raid || G.mission.noSeal || G.alarm.t >= 45 ? 'ALARM SOUNDING' : 'ALARM · EXIT OPENS IN ' + Math.ceil(45 - G.alarm.t) + 's', W / 2, statusY + yAlarm * s, 10 * s, '#ff9582', 'center', 900);
     if (activeBoss) hy += 32; U.hudNext = statusY + hy * s;
     // objective direction chevron
     { const ot = o && (o.level === p.level ? o : (HP.wayTo && HP.wayTo(p, o.level))); if (ot) { const sp = HP.worldToScreen(ot.x, ot.y); if (sp.x < 30 || sp.x > W - 30 || sp.y < 30 || sp.y > H - 30) { const a = Math.atan2(sp.y - H / 2, sp.x - W / 2); const x = W / 2 + Math.cos(a) * W * .46, y = H / 2 + Math.sin(a) * H * .42; c.save(); c.translate(HP.clamp(x, 30, W - 30), HP.clamp(y, 60, H - 30)); c.rotate(a); c.fillStyle = '#ffcf70'; c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-2, 0); c.lineTo(-6, 7); c.fill(); c.restore(); } } }
@@ -332,7 +338,7 @@
     if (!I.desktop) for (const b of I.buttons) {
       if (b.id === 'action') b.hidden = !p.ctx;
       if (b.hidden) continue; let label = b.label, on = !!I.held[b.id], col = '255,255,255', dim = false;
-      if (b.id === 'action') { label = p.ctx ? p.ctx.label : '·'; dim = !p.ctx; if (p.ctx) col = p.ctx.kind === 'power' ? '143,208,255' : p.ctx.kind === 'loot' ? '255,217,138' : '160,220,255'; }
+      if (b.id === 'action') { label = action ? action.label : '·'; dim = !p.ctx; if (p.ctx) col = p.ctx.kind === 'power' ? '143,208,255' : p.ctx.kind === 'loot' ? '255,217,138' : '160,220,255'; }
       if (b.id === 'melee') { const m = p.meleeCtx; label = m ? m.label : 'MELEE'; if (m && m.kind !== 'strike') col = '255,207,112'; else if (m) col = '255,150,120'; }
       if (b.id === 'util') { const n = p.util[p.utilSel]; label = HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + n); dim = n <= 0; col = HP.UTIL[p.utilSel].col; }
       if (b.id === 'stance') label = p.stance === 'stand' ? 'CROUCH' : p.stance === 'crouch' ? 'STAND' : 'RISE';
@@ -383,11 +389,11 @@
         c.fillText(label.slice(split + 1), b.x, labelY + fontSize * .55, labelWidth * .9);
       } else c.fillText(label, b.x, labelY, labelWidth);
       c.globalAlpha = 1;
-      if (b.id === 'action' && p.ctx && p.ctx.sub) txt(c, p.ctx.sub, portrait ? ps.x : b.x, portrait ? ps.y + 41 * s : b.y - b.rr - 9 * s, 9 * s, '#ffcf70', 'center', 800);
+      if (b.id === 'action' && action?.sub) txt(c, action.sub, portrait ? ps.x : b.x, portrait ? ps.y + 41 * s : b.y - b.rr - 9 * s, 9 * s, '#ffcf70', 'center', 800);
     }
     if (I.desktop && U.screen === 'play' && !p.dead && !p.focusOn && !p.execSeq) {
       const y = HP.clamp(ps.y + 50 * s, 16 * s, H - 54 * s);
-      if (p.ctx) keyPrompt(c, 'E', p.ctx.label + (p.ctx.sub ? ' · ' + p.ctx.sub : ''), ps.x, y, W, s);
+      if (action) keyPrompt(c, 'E', action.label + (action.sub ? ' · ' + action.sub : ''), ps.x, y, W, s);
       if (p.meleeCtx) keyPrompt(c, 'V', p.meleeCtx.label, ps.x, y + (p.ctx ? 22 * s : 0), W, s);
     }
     // ---- banner (anticipation: slams in with overshoot, eases out) ----

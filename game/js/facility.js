@@ -1,0 +1,93 @@
+'use strict';
+(() => {
+  const G = HP.game;
+
+  function status() {
+    const power = G.power, panels = G.panels.filter(p => !p.dead).length;
+    const cameras = G.cams.filter(c => !c.dead);
+    const live = G.secPower() && !HP.secroom?.down?.() ? cameras.filter(c => !(c.loop > 0)).length : 0;
+    let feeds = 'Live';
+    if (!G.cams.length) feeds = 'None';
+    else if (!cameras.length) feeds = 'Destroyed';
+    else if (!G.secPower()) feeds = 'No power';
+    else if (HP.secroom?.down?.()) feeds = 'Desk offline';
+    else if (!live) feeds = cameras.every(c => c.loop > 1000) ? 'Disabled' : 'Looped';
+    const alarm = G.alarm.on ? 'Sounding' : !G.panels.length ? 'None' : !panels ? 'Disabled' : G.secPower() ? 'Armed' : 'No power';
+    const lights = power.on ? 'Powered' : 'Blackout';
+    let detail;
+    if (G.alarm.on && panels) detail = 'Use ACT at any intact alarm panel to silence the siren. Cut all panels to keep it disabled.';
+    else if (!power.on && power.backup) detail = 'The generator powers security. Sabotage it to cut backup power.';
+    else if (!power.on && power.genFixer) detail = 'A guard is starting the backup generator. Main lights will stay off.';
+    else if (!power.on && power.fixer) detail = 'A guard is repairing the main breaker.';
+    else if (!power.on && power.gen && !power.gen.dead) detail = 'Security has no power. A guard can start the generator.';
+    else if (!power.on) detail = 'Main power is off. Guards can still see with torches.';
+    else if (feeds === 'Desk offline' && panels) detail = 'The security desk is offline. Guards can still use an intact alarm panel.';
+    else if (feeds === 'Disabled') detail = 'The camera network is disabled for this contract.';
+    else if (feeds === 'Looped') detail = 'Camera feeds resume when their loop timers expire.';
+    else if (G.sec.strikes && feeds === 'Live' && alarm === 'Armed') detail = 'Security has seen you on camera. Another detection can sound the alarm.';
+    else detail = 'A wall switch controls nearby lights. The main breaker cuts building power.';
+    return { lights, feeds, alarm, detail, live, panels };
+  }
+
+  function stopSiren() {
+    const alarm = G.alarm;
+    const resetter = alarm.resetter;
+    if (resetter?.fixBox?.panel && resetter.state === 'fixpower') {
+      resetter.fixBox = null;
+      resetter.setState('return');
+    }
+    alarm.on = false;
+    alarm.resetter = alarm.runner = null;
+    G.sec.calm = G.sec.sirT = 0;
+  }
+  const cutPanel = G.cutPanel;
+  G.cutPanel = function (panel, by) {
+    if (!panel || panel.dead) return;
+    const sounding = G.alarm.on;
+    const result = cutPanel.call(this, panel, by);
+    if (sounding && panel.dead) {
+      stopSiren();
+      const armed = G.alarmLive();
+      HP.ui.banner('ALARM SILENCED', armed ? 'Other panels can still raise the alarm.' : 'All panels are disabled.', '#8fd0ff', 2.4);
+    }
+    return result;
+  };
+  const killGen = G.killGen;
+  G.killGen = function (by) {
+    const hadBackup = G.power.backup;
+    const result = killGen.call(this, by);
+    if (hadBackup && G.alarm.on && !G.secPower()) {
+      stopSiren();
+      HP.ui.banner('BACKUP OFF', 'The alarm has lost power.', '#8fd0ff', 2.4);
+    }
+    return result;
+  };
+  HP.facility = { status, stopSiren };
+
+  // The contract briefing is assembled by the routes module before this hook runs.
+  const go = HP.go;
+  HP.go = function (screen) {
+    const result = go.apply(this, arguments);
+    if (screen === 'brief') {
+      const rule = document.querySelector('#br-plan .rt-key + .rt-rule');
+      if (rule) {
+        rule.textContent = rule.textContent.replace('all must be cut to silence the alarm',
+          'cut one to silence the siren, cut all to prevent another alarm');
+      }
+    }
+    return result;
+  };
+
+  const pause = HP.pause;
+  HP.pause = function () {
+    const result = pause.apply(this, arguments);
+    if (HP.ui.screen !== 'pause' || !G.mission) return result;
+    const s = status();
+    const el = document.getElementById('facility-status');
+    el.querySelector('[data-lights]').textContent = s.lights;
+    el.querySelector('[data-cameras]').textContent = s.feeds === 'Live' ? s.live + '/' + G.cams.length + ' live' : s.feeds;
+    el.querySelector('[data-alarm]').textContent = s.alarm;
+    el.querySelector('[data-detail]').textContent = s.detail;
+    return result;
+  };
+})();
