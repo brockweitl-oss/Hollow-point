@@ -44,14 +44,14 @@
       }
       // The route report already shows the paid grade and its reason.
       const title = document.getElementById('res-title');
-      title.textContent = 'Contract complete';
+      title.textContent = 'Mission complete';
       title.style.color = '';
     }
     forward.dataset.go = next ? 'brief' : 'title';
-    forward.textContent = next ? 'Next briefing' : 'Main menu';
+    forward.textContent = next ? 'Next mission' : 'Main menu';
     forward.title = next ? HP.missions[next].name : '';
     forward.classList.toggle('primary', !!next);
-    replay.textContent = win ? 'Replay contract' : 'Restart contract';
+    replay.textContent = win ? 'Replay mission' : 'Restart mission';
     replay.classList.toggle('primary', win ? !next : !HP.game.cp);
     const actions = document.getElementById('res-actions');
     const primary = !win && HP.game.cp ? document.getElementById('res-cp') : next ? forward : replay;

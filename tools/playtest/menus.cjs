@@ -19,7 +19,7 @@ module.exports = async function menus(page) {
   };
   for (const {width, height} of [{width: 844, height: 390}, {width: 390, height: 844}]) {
     await page.setViewport({width, height, deviceScaleFactor: 1, hasTouch: true});
-    await checkScreen('#scr-title', ['[data-go="brief"]', '[data-go="safe"]', '[data-go="training"]', '[data-go="story"]', '[data-go="opts"]']);
+    await checkScreen('#scr-title', ['[data-go="brief"]', '[data-go="safe"]', '[data-go="training"]', '[data-go="missions"]', '[data-go="opts"]']);
     await page.tap('#scr-title [data-go="opts"]');
     await checkScreen('#scr-opts', ['[data-go="back"]']);
     assert.equal(await page.$eval('#opt-mode', el => el.selectedOptions.length), 1, 'active fire control');
@@ -27,9 +27,11 @@ module.exports = async function menus(page) {
     await page.tap('#opt-lefty');
     assert.equal(await page.$eval('#opt-lefty', el => el.getAttribute('aria-pressed')), String(handed !== 'true'));
     await page.tap('#opt-lefty');
+    await page.tap('[data-setting=Display]');
     await page.select('#opt-fps', '30');
     assert.equal(await page.evaluate(() => HP.opt.fps), 30);
     await page.select('#opt-fps', '60');
+    await page.tap('[data-setting=Saves]');
     await page.tap('#scr-opts [data-go="career"]');
     await visible('#scr-career.on');
     await page.tap('#scr-career [data-go="back"]');

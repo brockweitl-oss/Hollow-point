@@ -25,8 +25,12 @@ async function exercise(browser, base, route) {
       await page.$eval(selector, e => e.scrollIntoView({block:'center'}));
       await page.tap(selector);
     };
-    const title = '#scr-title.on [data-go="night-shift"]';
-    await tap(title);
+    const open = async () => {
+      await tap('#scr-title.on [data-go=missions]');
+      await tap('[data-list=side]');
+      await tap('#side-stories [data-go=night-shift]');
+    };
+    await open();
     await page.waitForSelector('.ns-route');
     for (const [width,height] of [[844,390],[390,844],[1280,720]]) {
       await page.setViewport({width,height,hasTouch:true});
@@ -87,7 +91,7 @@ async function exercise(browser, base, route) {
       assert.deepEqual(await page.evaluate(() => HP.nightShift.history().filter(Boolean)), route.slice(0,stage+1));
       if (stage === 0) {
         await page.reload({waitUntil:'load'});
-        await tap(title);
+        await open();
         await page.waitForSelector('[data-night="' + route[1] + '"]');
       }
       assert.equal(await page.evaluate(k => HP.profile.kitWins[k],kit), id);

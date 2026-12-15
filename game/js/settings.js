@@ -35,7 +35,7 @@
   mk('opts', `<header class="ox-top"><h2>Settings</h2><button class="primary" data-go="back">Done</button></header><div id="ox-body"></div>`);
   mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button><span id="lay-note"></span></div><div id="lay-stage"></div>`).style.background = 'rgba(3,5,8,.6)';
   mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><span id="map-notes"></span> <canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span> <span id="map-intel"></span></div>`);
-  mk('career', `<div class="ox-top"><div><div class="kicker">CAREER</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
+  mk('career', `<div class="ox-top"><div><div class="kicker">PLAYER STATS</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
   document.body.appendChild(el('div', { id: 'hp-sub' }));
   // entry points on the existing screens
   { const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); } }
@@ -77,10 +77,23 @@
   // ---------- settings screen ----------
   const ROWS = [
     ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
-    ['h', 'CONTROLS'], ['t','guidedHUD','Contextual touch buttons'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'CONTROLS'], ['t','guidedHUD','Hide unused buttons'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'On-screen controls size', .7, 1.3], ['s', 'btnAlpha', 'Button visibility', .25, 1], ['t', 'haptics', 'Vibration'],
     ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];
+  const categories = document.createElement('nav');
+  categories.id='settings-pages';categories.setAttribute('aria-label','Settings categories');
+  categories.innerHTML=['Controls','Sound','Display','Saves'].map(name=>'<button data-setting="'+name+'">'+name+'</button>').join('');
+  $('ox-body').before(categories);
+  let category='Controls';
+  function showCategory(key) {
+    category=key;
+    for(const button of categories.children)button.setAttribute('aria-pressed',String(button.dataset.setting===key));
+    const body=$('ox-body');
+    for(const group of body.children)group.hidden=(group.dataset.category||'Saves')!==key;
+    body.scrollTop=0;
+  }
+  categories.onclick=e=>{if(e.target.dataset.setting)showCategory(e.target.dataset.setting);};
   function drawOpts() {
     const body = $('ox-body');
     body.replaceChildren();
@@ -93,6 +106,7 @@
     for (const [kind, key, name, limits, max] of ROWS) {
       if (kind === 'h') {
         group = el('section', {class: 'opt-group'}, `<h3>${key}</h3>`);
+        group.dataset.category=({CONTROLS:'Controls',AUDIO:'Sound',DISPLAY:'Display',PERFORMANCE:'Display'})[key];
         body.appendChild(group);
         if (shortcuts[key]) group.insertAdjacentHTML('beforeend', `<div class="opt-shortcuts">${shortcuts[key]}</div>`);
         continue;
@@ -137,8 +151,9 @@
       }
       group.appendChild(row);
     }
-    body.insertAdjacentHTML('beforeend', '<div class="opt-career"><button data-go="career">Career &amp; save code</button></div>');
+    body.insertAdjacentHTML('beforeend', '<div class="opt-career"><button data-go="career">Stats &amp; transfer saves</button></div>');
     HP.offlinePanel?.(body);
+    showCategory(category);
     U.modeButtons();
   }
   // ---------- control layout editor ----------
@@ -299,7 +314,7 @@
     if(b.dataset.code==='import'){
       try {
         const entry=HP.careers.importCode($('code-ta').value.trim());
-        $('code-msg').textContent=entry.name+' saved separately. Select it under Careers on the title screen.';
+        $('code-msg').textContent=entry.name+' saved separately. Select it under Saved games on the title screen.';
         $('code-ta').value='';
       }catch(e){$('code-msg').textContent='Import failed. Verify the code and available storage. Your active career is unchanged.';}
     }
@@ -314,7 +329,7 @@
   // ---------- navigation ----------
   const stack = [];
   { const go0 = HP.go; HP.go = (w) => {
-      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); if (w === 'map' && U.screen === 'play') HP.pause(); U.hintOnUse(w); U.show(w); if (w === 'opts') { drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
+      if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); if (w === 'map' && U.screen === 'play') HP.pause(); U.hintOnUse(w); U.show(w); if (w === 'opts') { category='Controls';drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
       if (w === 'back') { const s = stack.pop() || 'title'; if (s === 'play') { go0('resume'); return; } U.show(s); if (s === 'opts') drawOpts(); return; }
       if (w === 'continue') { const sv = HP.load('resume', null); if (!sv || !HP.missions[sv.mission]) return; HP.profile.mission = sv.mission; G.cp = sv.cp; go0('checkpoint'); return; }
       if (w === 'full') { go0(w); return; }
@@ -326,7 +341,7 @@
     const resume = $('tt-cont');
     resume.hidden = !mission;
     resume.querySelector('small').textContent = mission ? mission.name : '';
-    document.querySelector('#scr-title [data-go="brief"]').classList.toggle('primary', !mission);
+    document.querySelector('#scr-title [data-go="brief"]').hidden=!!mission;
   };
   { const sh0 = U.show; U.show = (n) => { sh0(n); if (n === 'title') refreshTitle(); if (n === 'pause') { const b = $('ps-cp'); if (b) b.style.display = G.cp ? '' : 'none'; } }; }
   // the last checkpoint is written to storage, so a closed tab is not a lost contract

@@ -334,7 +334,7 @@
   const safe = $('scr-safe'), body = $('sf-body');
   const hero = el('div', { id: 'pz-hero' }, '<canvas id="pz-hero-cv"></canvas><div class="pz-hid" id="pz-hid"></div>'); safe.insertBefore(hero, qs('.sf-top', safe));
   // the two exits sit under the hero, outside the scrolling tab strip, so they never scroll away
-  { const top = qs('.sf-top', safe), cta = el('div', { class: 'pz-cta' }), b1 = qs('[data-go="brief"]', top), b2 = qs('[data-go="title"]', top); if (b1) { b1.textContent = 'Briefing'; cta.appendChild(b1); } if (b2) cta.appendChild(b2); hero.appendChild(cta); }
+  { const top = qs('.sf-top', safe), cta = el('div', { class: 'pz-cta' }), b1 = qs('[data-go="brief"]', top), b2 = qs('[data-go="title"]', top); if (b1) { b1.textContent = 'View mission'; cta.appendChild(b1); } if (b2) cta.appendChild(b2); hero.appendChild(cta); }
   const esc = s => String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
   let heroSig = '';
   const sigOf = () => { const p = HP.profile; return [p.cls, p.level, p.xp, p.gold, HP.points(), JSON.stringify(p.equip), JSON.stringify(p.gear), JSON.stringify(p.cos), p.stash.length, p.stash.map(s => s.rar).join('')].join('|'); };
@@ -368,7 +368,7 @@
     g = c.createRadialGradient(cx, cy, R * .5, cx, cy, Math.max(w, h) * .75); g.addColorStop(0, 'rgba(4,6,9,0)'); g.addColorStop(1, 'rgba(4,6,9,.86)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     // it is a ceiling camera's picture: scan lines, a label, a clock
     c.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 0; y < h; y += 3) c.fillRect(0, y, w, 1);
-    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CAM 02 · SAFEHOUSE', 9, 8);
+    c.font = '700 11px ui-monospace,Consolas,Menlo,monospace'; c.textBaseline = 'top'; c.fillStyle = 'rgba(232,236,241,.62)'; c.textAlign = 'left'; c.fillText('CHARACTER', 9, 8);
     { const d = new Date(), z = n => String(n).padStart(2, '0'); c.textAlign = 'right'; c.fillText(z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()), w - 9, 8); }
     if (still() || (heroT % 1.6) < 1.1) { c.fillStyle = 'rgba(255,74,74,.85)'; c.beginPath(); c.arc(w - 13, h - 12, 3, 0, 6.2832); c.fill(); }
     HP.heroPanel.frames++; HP.heroPanel.drawn = !!ok; HP.heroPanel.suit = cos().suit; HP.heroPanel.up = heroUp;
@@ -440,8 +440,13 @@
       // rarity / class colour of a card's title becomes its accent
       for (const c of qa('.sf-card', body)) { const b = qs('b', c); if (b && b.style.color) c.style.setProperty('--rc', b.style.color); }
       if (tab === 'skills') {
-        for (const col of qa('.sf-col', body)) { const h = qs('.sf-h', col); if (h && h.style.color) col.style.setProperty('--tc', h.style.color); const tiers = {};
-          for (const c of qa('.sf-card', col)) { const em = qs('em', c), m = em && /Tier (\d)/i.exec(em.textContent), t = m ? +m[1] : 1; if (!tiers[t]) { tiers[t] = el('div', { class: 'pz-tier open', 'data-tier': t }, `<span class="pz-tn">${ROMAN[t] || t}</span>`); col.appendChild(tiers[t]); } if (em && /needs/i.test(em.textContent)) tiers[t].classList.remove('open'); tiers[t].appendChild(c); } }
+        for (const col of qa('.sf-col', body)) { const h = qs('.sf-h', col); if (h && h.style.color) col.style.setProperty('--tc', h.style.color);
+          const later=el('details',{class:'future-skills'},'<summary>Locked skills</summary>');
+          for (const card of qa('.sf-card',col)) {
+            if(card.dataset.locked==='true')later.append(card);
+          }
+          if(later.childElementCount>1)col.append(later);
+        }
       } else if (tab === 'armory') {
         const arm = qs('.sf-arm', body); if (arm) {
           const sel = HP.sfSel(), s = P.stash[sel], list = el('div', { class: 'pz-list' }), det = el('div', { class: 'pz-det' }), bars = [];
@@ -451,7 +456,7 @@
           let card = null;
           if (s) { card = previewCard(s, sel); det.insertBefore(card, det.firstChild); if (bars[0]) bars[0].classList.add('pz-acts');
             const mb = bars[1]; if (mb) { mb.classList.add('pz-mods'); let slot = null; for (const k of Array.from(mb.children)) { if (k.tagName === 'SPAN') { slot = el('div', { class: 'pz-slot' }); mb.insertBefore(slot, k); } if (slot) slot.appendChild(k); } }
-          } else { det.innerHTML = '<div class="pz-empty"><b>SELECT A WEAPON</b>Tap one on the left to see it on the bench: equip it, upgrade it, fit attachments or sell it. Weapons you carry out of a contract are added to the list.</div>'; }
+          } else { det.innerHTML = '<div class="pz-empty"><b>SELECT A WEAPON</b>Select an item to see its details. New items appear here when you finish a mission.</div>'; }
           if (overflow) det.prepend(overflow);
           body.appendChild(list); body.appendChild(det); if (card) card.pzDraw();
           if (keep.tab === 'armory') { list.scrollTop = keep.list; det.scrollTop = keep.det; }

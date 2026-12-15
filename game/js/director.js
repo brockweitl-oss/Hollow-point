@@ -7,7 +7,7 @@
   if (!P.cleared) P.cleared = {}; if (!P.chal) P.chal = {}; for (const id in (P.best || {})) P.cleared[id] = 1;
   // ---------------- contracts ----------------
   const MT = HP.missions.tower, MD = HP.missions.docks;
-  MT.objectives[0].lock = 1; MT.objectives[0].text = 'Crack the safe: steal the Ledger drive'; MD.objectives[0].lock = 1; MD.objectives[0].text = 'Open the office safe: take the manifest';
+  MT.objectives[0].lock = 1; MT.objectives[0].text = 'Take the drive from the office safe'; MD.objectives[0].lock = 1; MD.objectives[0].text = 'Open the office safe: take the manifest';
   MT.type = 'INFILTRATION'; MT.par = 420; MD.type = 'ASSASSINATION'; MD.par = 540; HP.missions.raid.type = 'SIEGE'; HP.missions.raid.par = 480;
   MT.events = [{ on: 'obj:drive', banner: ['ASSET GONE', 'The helipad is the only way out. They know it too.'], spawn: ['striker', 'rifle'], at: { level: 1, ...c(5, 7) }, hostile: false, to: { level: 1, ...c(19, 19) } }];
   MD.events = [{ on: 'obj:manifest', banner: ['KESSLER KNOWS', 'He is pulling his men in around him'], rally: 'kessler' }];

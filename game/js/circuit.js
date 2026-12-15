@@ -123,7 +123,7 @@
       `<div><b>0${i+1}</b> ${route(row)} <span>${clock(+row.ticks)}s</span><strong>${+row.score} pts</strong></div>`).join('');
     panel.style.setProperty('--track', 'url("../assets/img/c_'+a.art+'.jpg")');
     panel.innerHTML = `<div class="ct-layout">
-      <header><div><small>Local time trials</small><h2>Circuit</h2></div>
+      <header><div><small>Personal bests</small><h2>Time trials</h2></div>
         <button data-go="title">Main menu</button></header>
       <nav aria-label="Choose a course">${coursesHTML}</nav>
       <div class="ct-columns">

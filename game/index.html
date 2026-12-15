@@ -84,30 +84,47 @@ button:active{transform:scale(.97)}
 <link rel="stylesheet" href="css/circuit.css">
 <link rel="stylesheet" href="css/identity.css">
 <link rel="stylesheet" href="css/chapter.css">
+<link rel="stylesheet" href="css/simple.css">
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="scr-boot" class="screen on"><div class="kicker">HOLLOW POINT</div><div class="barw"><div id="load-bar"></div></div></div>
 <div id="scr-title" class="screen">
   <div class="bg"><canvas id="rain" aria-hidden="true"></canvas></div>
-  <div class="kicker">Build 0.47</div>
+  <div class="kicker">Build 0.48</div>
   <h1 aria-label="Hollow Point"><img src="assets/img/wordmark.svg" alt="Hollow Point"></h1>
   <nav class="title-nav" aria-label="Main menu">
-    <button id="tt-cont" class="primary title-lead" data-go="continue" hidden><strong>Resume contract</strong><small></small></button>
-    <button class="primary title-lead" data-go="brief"><strong>Campaign</strong><small id="current-op"></small></button>
-    <button class="title-lead" data-go="night-shift"><strong>Night Shift</strong><small>Branching story</small></button>
-    <button class="title-lead" data-go="circuit"><strong>Circuit</strong><small>Time trials</small></button>
+    <button id="tt-cont" class="primary title-lead" data-go="continue" hidden><strong>Resume mission</strong><small></small></button>
+    <button class="primary title-lead" data-go="brief"><strong>Start story</strong><small id="current-op"></small></button>
     <div class="title-links">
-      <button data-go="safe">Safehouse</button><button data-go="training">Training</button>
-      <button data-go="story">Story archive</button><button data-go="opts">Settings</button>
+      <button data-go="missions">Missions</button><button data-go="safe">Character</button>
+      <button data-go="training">Training</button><button data-go="opts">Settings</button>
     </div>
   </nav>
+</div>
+<div id="scr-missions" class="screen" aria-labelledby="missions-name">
+  <header><h2 id="missions-name">Missions</h2><button data-go="title">Back</button></header>
+  <nav aria-label="Mission type">
+    <button data-list="main">Main story</button>
+    <button data-list="side">Side missions</button>
+    <button data-list="extra">Extras</button>
+  </nav>
+  <div id="mission-list" tabindex="0"></div>
+  <div id="side-stories" hidden>
+    <button data-go="night-shift"><b>Side story · Night Shift</b><span>Make choices that change the next mission.</span></button>
+    <button data-go="after-hours"><b>Side story · After Hours</b><span>Investigate two connected cases.</span></button>
+  </div>
+  <div id="mission-more" hidden>
+    <button data-go="circuit"><b>Time trials</b><span>Race the clock and beat your best time.</span></button>
+    <button data-go="story"><b>Story so far</b><span>Replay story scenes or the full tutorial.</span></button>
+    <button data-go="all-records"><b>Mission records</b><span>All missions, best times and rewards.</span></button>
+  </div>
 </div>
 <div id="scr-brief" class="screen"><div class="bg"></div>
   <header class="brief-heading"><div class="kicker" id="br-act"></div><h2 id="br-name"></h2></header>
   <div class="brief-copy"><p id="br-text"></p><div class="small" id="br-load" style="margin:0 0 8px"></div>
-  <details class="brief-controls"><summary>Controls reference</summary>
-    <p><b>Wraith State</b> &nbsp; Travel unseen, recover from danger and complete objectives to charge W. At 100%, tap WRAITH or press Y. Six seconds of slow motion and your field kit power.</p>
+  <details class="brief-controls"><summary>Controls</summary>
+    <p><b>Slow motion</b> &nbsp; Move unseen or complete a goal to fill the Wraith meter. At 100%, tap WRAITH or press Y to slow time and use your bonus for six seconds.</p>
     <p><b>Touch</b> &nbsp; Tap your weapon to swap. Tap THROW to select a gadget, then hold to aim. Drag AIM toward a hostile to fire. Center or release to stop. Tap Dead Eye to mark enemies, then tap the aim pad to execute. Tap a lamp, camera or glass pane for a single shot. With a shotgun, tap a nearby closed door to breach it.</p>
     <p><b>Move</b> &nbsp; WASD or arrows &middot; Shift sprint &middot; Alt walk quietly &middot; C crouch &middot; X prone &middot; Space roll &middot; Q cover &middot; E interact</p>
     <p><b>Fight</b> &nbsp; Aim with the mouse and left-click to fire. Press F for Dead Eye, click enemies to mark them, then press F to execute or Backspace to cancel. V melee &middot; R reload &middot; Tab swap &middot; Z signature</p>
@@ -117,7 +134,7 @@ button:active{transform:scale(.97)}
   </details>
   </div>
   <ul id="br-obj"></ul>
-  <div class="row"><button class="primary" data-go="play">Deploy</button><button data-sf="mis">Contracts</button><button data-go="safe">Safehouse</button><button data-go="title">Back</button></div>
+  <div class="row"><button class="primary" data-go="play">Start mission</button><button data-go="missions">Missions</button><button data-go="safe">Character</button><button data-go="title">Back</button></div>
 </div>
 <div id="scr-play" class="screen" style="display:none"></div>
 <div id="scr-pause" class="screen"><div class="kicker" id="pause-location">PAUSED</div><h2 id="pause-contract">HOLLOW POINT</h2>
@@ -129,15 +146,15 @@ button:active{transform:scale(.97)}
 </div>
 <div id="scr-result" class="screen">
   <section id="res-report" aria-labelledby="res-title" tabindex="0">
-    <div class="kicker">FIELD DEBRIEF</div><h2 id="res-title"></h2><p id="res-sub"></p>
+    <div class="kicker">MISSION REPORT</div><h2 id="res-title"></h2><p id="res-sub"></p>
     <div id="res-stats"></div><p class="small" id="res-loot"></p>
     <div class="xpw"><div id="res-xpbar"></div></div><div class="small" id="res-xp"></div>
   </section>
-  <nav id="res-actions" class="row" aria-label="After the contract"><button class="primary" data-go="checkpoint" id="res-cp">Retry checkpoint</button><button data-go="title" id="res-forward">Main menu</button><button data-go="replay-contract" id="res-replay">Replay contract</button><button data-go="safe">Safehouse</button></nav>
+  <nav id="res-actions" class="row" aria-label="After the contract"><button class="primary" data-go="checkpoint" id="res-cp">Retry from checkpoint</button><button data-go="title" id="res-forward">Main menu</button><button data-go="replay-contract" id="res-replay">Replay mission</button><button data-go="safe">Character</button></nav>
 </div>
 <div id="scr-safe" class="screen"><div class="bg"></div>
-  <div class="sf-top"><div><div class="kicker">SAFEHOUSE</div><div id="sf-id"></div><div class="xpw" style="margin:4px 0 0;width:220px"><div id="sf-xp" style="height:100%;background:#4a9ae0"></div></div></div>
-    <div class="row" style="margin:0"><button data-sf="tab:class">Class</button><button data-sf="tab:skills">Skills</button><button data-sf="tab:armory">Armory</button><button data-sf="tab:gear">Gear</button><button data-sf="tab:ops">Contracts</button><button class="primary" data-go="brief">Contract</button><button data-go="title">Menu</button></div></div>
+  <div class="sf-top"><div><div class="kicker">CHARACTER</div><div id="sf-id"></div><div class="xpw" style="margin:4px 0 0;width:220px"><div id="sf-xp" style="height:100%;background:#4a9ae0"></div></div></div>
+    <div class="row" style="margin:0"><button data-sf="tab:class">Class</button><button data-sf="tab:skills">Skills</button><button data-sf="tab:armory">Weapons</button><button data-sf="tab:gear">Gear</button><button data-sf="tab:ops">Missions</button><button class="primary" data-go="brief">Contract</button><button data-go="title">Menu</button></div></div>
   <div id="sf-body"></div>
 </div>
 
@@ -158,5 +175,6 @@ button:active{transform:scale(.97)}
 <script src="js/wraith.js"></script>
 <script src="js/chapter.js"></script>
 <script src="js/offline.js"></script>
+<script src="js/simple.js"></script>
 </body>
 </html>

@@ -19,7 +19,7 @@ module.exports = async function debrief(page) {
   });
   await page.waitForSelector('#scr-result.on #res-route strong');
   assert.match(await page.$eval('#room-turning-point', el=>el.innerText),/0:12.*camera recognized Wraith.*sweep/i);
-  assert.equal(await page.$eval('#res-title', el => el.textContent), 'Contract complete');
+  assert.equal(await page.$eval('#res-title', el => el.textContent), 'Mission complete');
   assert.match(await page.$eval('#res-stats', el => el.innerText), /No shots/);
   await page.evaluate(() => Promise.all(document.getElementById('scr-result').getAnimations()
     .map(animation => animation.finished)));

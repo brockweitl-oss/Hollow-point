@@ -3,8 +3,15 @@ const assert = require('node:assert/strict');
 module.exports = async function storyReader(page) {
   const title = '#scr-title.on';
   const archive = '#scr-story.on';
-  const open = () => page.tap(title + ' [data-go="story"]');
-  const leave = () => page.tap(archive + ' [data-go="storyback"]');
+  const open = async () => {
+    await page.tap(title+' [data-go="missions"]');
+    await page.tap('[data-list="extra"]');
+    await page.tap('#mission-more [data-go="story"]');
+  };
+  const leave = async () => {
+    await page.tap(archive+' [data-go="storyback"]');
+    await page.tap('#scr-missions.on [data-go="title"]');
+  };
   await open();
   const locked = await page.$$eval('#st-body [data-story]', links => links.map(link => link.dataset.story));
   assert.deepEqual(locked, ['play:prologue'], 'new profiles should only have the playable tutorial');
@@ -62,7 +69,7 @@ module.exports = async function storyReader(page) {
   assert.deepEqual(await page.evaluate(() => HP.load('resume', null)), checkpoint);
   assert.equal(await page.evaluate(() => HP.load('profile', {}).mission), 'grid');
 
-  await page.evaluate(() => { HP.story.skipAll = false; });
+  await page.evaluate(() => { HP.save('resume',null); HP.story.skipAll = false; HP.go('title'); });
   await page.tap(title + ' [data-go="brief"]');
   await page.waitForSelector('#cs.on', { visible: true });
   assert.equal(await page.$eval('#cs-title', n => n.textContent), 'COLD ROW');

@@ -3,9 +3,9 @@
 (() => {
   const G = HP.game, U = HP.ui;
   const kits = {
-    standard: { name:'Balanced', speed:1, hp:0, detail:'Keep your class stats.' },
-    runner: { name:'Runner', speed:1.15, hp:-20, detail:'+15% speed, −20 max health' },
-    anchor: { name:'Anchor', speed:.87, hp:30, detail:'+30 max health, −13% speed' }
+    standard: { name:'Balanced', speed:1, hp:0, detail:'Normal speed and health.' },
+    runner: { name:'Fast', speed:1.15, hp:-20, detail:'15% faster, 20 less health.' },
+    anchor: { name:'Tough', speed:.87, hp:30, detail:'30 more health, 13% slower.' }
   };
   const valid = id => Object.hasOwn(kits,id) ? id : 'standard';
   const eligible = m => m && !m.roomPractice && !m.training && !m.tutorial &&
@@ -19,7 +19,7 @@
   const panel = document.createElement('section');
   panel.id = 'field-kits';
   panel.setAttribute('aria-label','Field kit');
-  panel.innerHTML = '<header>Field kit <span></span></header><div>' +
+  panel.innerHTML = '<header>Play style <span></span></header><div>' +
     Object.entries(kits).map(([id,k]) => '<button type="button" data-kit="' + id +
       '" aria-label="' + k.name + '. ' + k.detail + '">' + k.name + '</button>').join('') +
     '</div><p aria-live="polite"></p>' +
@@ -31,7 +31,7 @@
   modal.innerHTML = `
     <aside aria-hidden="true"><div><span>WRAITH</span><strong></strong></div></aside>
     <section>
-      <header><div><div class="kicker">Field kit</div><h2 id="sp-heading"></h2></div>
+      <header><div><div class="kicker">Play style</div><h2 id="sp-heading"></h2></div>
         <button id="sp-close" type="button" aria-label="Close specialties">×</button>
       </header>
       <div id="sp-rank"></div>
@@ -52,12 +52,12 @@
     const active = spec.current(id);
     modal.dataset.kit = id;
     modal.querySelector('aside strong').textContent = kits[id].name;
-    modal.querySelector('#sp-heading').textContent = kits[id].name + ' specialties';
+    modal.querySelector('#sp-heading').textContent = kits[id].name + ' bonuses';
     modal.querySelector('#sp-rank').innerHTML =
       '<div><b>RANK '+(rank+1)+'</b>' + [0,1,2].map(i=>'<i class="'+(rank>=i?'lit':'')+'"></i>').join('') + '</div>' +
-      '<p>' + (rank===2 ? 'Maximum rank · '+count+' contracts cleared' :
-      rank===0 ? 'Clear one contract with this kit to reach rank 2.' :
-      count+' / 3 distinct contracts cleared with this kit') + '</p>';
+      '<p>' + (rank===2 ? 'Maximum rank · '+count+' missions completed' :
+      rank===0 ? 'Finish a mission with this play style to reach rank 2.' :
+      count+' / 3 different missions completed with this play style') + '</p>';
     const list = modal.querySelector('#sp-list');
     list.replaceChildren();
     for (const option of spec.options[id]) {
@@ -106,13 +106,13 @@
       button.classList.toggle('earned',earned.includes(button.dataset.kit));
     }
     panel.querySelector('span').textContent = earned.length === 3 ? 'Aurora suit earned' :
-      'Aurora suit · ' + earned.length + '/3 mastered';
+      '';
     const power = HP.wraith?.powers[id];
-    panel.querySelector('p').textContent = kits[id].detail + (power ? '  ·  Wraith / '+power[0]+' — '+power[1] : '');
+    panel.querySelector('p').textContent = kits[id].detail + (power ? ' During slow motion, '+({standard:'you’re harder to see',runner:'you move 35% faster',anchor:'you recover up to 24 health'})[id]+'.' : '');
     const active = spec.current(id), rank = spec.rank(spec.wins(id).length);
-    openButton.querySelector('span').textContent = active ? active.name : 'Choose a specialty';
-    openButton.querySelector('b').textContent = 'Rank '+(rank+1)+'  ›';
-    openButton.title = active ? active.detail(active.values[rank]) : 'Pick a passive ability for this kit.';
+    openButton.querySelector('span').textContent = active ? active.name : 'Choose a bonus';
+    openButton.querySelector('b').textContent = active ? 'Change  ›' : 'Optional  ›';
+    openButton.title = active ? active.detail(active.values[rank]) : 'Choose a bonus that works automatically.';
   }
   panel.addEventListener('click', e => {
     const btn = e.target.closest('[data-kit]');

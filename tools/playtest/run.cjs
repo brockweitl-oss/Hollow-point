@@ -5,6 +5,7 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
+  simple:require('./simple.cjs'),
   premium:require('./premium.cjs'),
   offline:require('./offline.cjs'),
   settlement: require('./settlement.cjs'),

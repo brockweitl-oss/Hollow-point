@@ -34,7 +34,7 @@
   const KEYS = {
     focus: ['DEAD EYE', 'Slow the world, paint your shots, let go. The FOCUS button.'],
     fin: ['FINISHERS', 'A staggered, blinded or badly hurt man can be finished up close. It hands you his magazine.'],
-    fence: ['THE FENCE', 'A buyer for what you carry out. Safehouse, Equipment.'],
+    fence: ['TRADE', 'Sell what you bring back in Character → Equipment.'],
     second: ['SECOND WEAPON', 'Carry two guns into a contract.'],
     gear: ['THE QUARTERMASTER', 'Armor, blades and kit. New stock arrives as you level.'],
     flash: ['FLASHBANGS', 'Blind a room for a few seconds. They must be facing it.'],
@@ -329,7 +329,7 @@
   function brief() {
     const m = HP.mission(), s = stepOf[m.id], a = $('br-act'), o = $('br-obj'); if (!s || !a) return;
     a.textContent = (s.side ? 'OPTIONAL JOB ' : 'CONTRACT ') + s.number + ' OF ' + (s.side ? extras : story).length + ' · ' + (m.type || '') + ' · THREAT ' + s.threat + '/10';
-    if (o) o.insertAdjacentHTML('beforeend', (s.intro ? `<li class="bonus" style="color:#ff9a6a">NEW HERE: ${INTRO[s.intro][0]}. ${esc(INTRO[s.intro][1])}</li>` : '') + (cleared(s.id) ? '' : `<li class="bonus" style="color:#ffcf70">FIRST CLEAR PAYS: ${esc(payLine(s))}${earlyPay(s) ? '. ' + esc(descOf(s.pay)) : ''}</li>`));
+    if (o) o.insertAdjacentHTML('beforeend', (s.intro ? `<li class="bonus" style="color:#ff9a6a">NEW HERE: ${INTRO[s.intro][0]}. ${esc(INTRO[s.intro][1])}</li>` : '') + (cleared(s.id) ? '' : `<li class="bonus" style="color:#ffcf70">First win reward — ${esc(payLine(s))}${earlyPay(s) ? '. ' + esc(descOf(s.pay)) : ''}</li>`));
   }
   // ------------------------------------------------------------------ the debrief: what this run opened
   { const r0 = U.results; U.results = win => {

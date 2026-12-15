@@ -3,7 +3,7 @@
 (() => {
   const G = HP.game, U = HP.ui;
   const $ = id => document.getElementById(id);
-  const kitLabel = {standard:'Balanced',runner:'Runner',anchor:'Anchor'};
+  const kitLabel = {standard:'Balanced',runner:'Fast',anchor:'Tough'};
   const options = {
     standard:[
       {id:'relay', name:'Relay', values:[15,22,30], icon:'M3 12H7L10 3L14 21L17 12H21',
@@ -42,7 +42,7 @@
     if (tier !== rank(before.length)) {
       const row = document.createElement('div');
       row.className = 'bonus';
-      row.innerHTML = '<span>'+kitLabel[key]+' specialties</span><b>Rank '+(tier+1)+' unlocked</b>';
+      row.innerHTML = '<span>'+kitLabel[key]+' bonuses</span><b>Rank '+(tier+1)+' unlocked</b>';
       $('res-stats').prepend(row);
     }
     HP.saveProfile();

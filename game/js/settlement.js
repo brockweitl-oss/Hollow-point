@@ -186,10 +186,10 @@
     else if (r.field.secured) line('Lost after the last wave  ·  ' + r.field.gold + ' value  ·  ' + r.field.xp + ' XP');
     else line('Your original loadout stays in the safehouse.');
     if (r.overflow.count || r.overflow.held) {
-      if (r.overflow.held) line('Full stash  ·  ' + r.overflow.held + ' unique held in the Armory pending your decision');
+      if (r.overflow.held) line('Full stash  ·  ' + r.overflow.held + ' unique held in Equipment pending your decision');
       if (r.overflow.count) line('Full stash  ·  ' + r.overflow.count + ' sold for ' + r.overflow.gold + ' gold included above');
       const review = document.createElement('button');
-      review.textContent = r.overflow.held ? 'Review finds in Armory' : 'Review sales in Armory';
+      review.textContent = r.overflow.held ? 'Review finds in Equipment' : 'Review sales in Equipment';
       review.style.cssText = 'font-size:12px;padding:9px 12px;margin:5px 0';
       review.onclick = () => { HP.go('safe'); HP.sfTab('armory'); HP.sfRender(); $('sf-body').scrollTop = 0; };
       el.append(review);

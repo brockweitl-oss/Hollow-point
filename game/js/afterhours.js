@@ -226,7 +226,7 @@
   function board() {
     restore();
     HP.sfTab('ops');
-    HP.go('safe');
+    HP.go('safe','records');
     $('sf-body').scrollTop=0;
   }
   HP.go=function(where) {

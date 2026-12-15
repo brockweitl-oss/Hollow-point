@@ -8,6 +8,7 @@ module.exports=async function offline(page){
     await page.goto(server.url+'?offlineTest&pace');
     await page.waitForSelector('#scr-title.on');
     await page.tap('#scr-title [data-go=opts]');
+    await page.tap('[data-setting=Saves]');
     await page.waitForFunction(()=>document.querySelector('#offline-install')?.textContent.startsWith('Save game offline'));
     await page.tap('#offline-install');
     await page.waitForFunction(()=>document.querySelector('#offline-install')?.textContent==='Offline game ready',{timeout:90000});

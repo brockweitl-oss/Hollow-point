@@ -4,11 +4,9 @@
   const paths = {
     continue: 'M6 3L20 12L6 21Z',
     brief: 'M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21',
-    'night-shift': 'M20.8 14.5A9 9 0 0 1 9.5 3.2A9 9 0 1 0 20.8 14.5ZM17 3V9M14 6H20',
-    circuit: 'M20 14A8 8 0 1 1 4 14A8 8 0 0 1 20 14ZM12 6V3M9 2H15M18 8L20 6M12 14L15 11',
-    safe: 'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+    missions:'M4 5H6V7H4ZM10 6H21M4 11H6V13H4ZM10 12H21M4 17H6V19H4ZM10 18H21',
+    safe:'M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7ZM4 21V19A6 6 0 0 1 10 13H14A6 6 0 0 1 20 19V21Z',
     training: 'M4 7L12 3L20 7L12 11ZM4 12L12 16L20 12M4 17L12 21L20 17',
-    story: 'M2 5Q7 3 12 6Q17 3 22 5V20Q17 18 12 21Q7 18 2 20ZM12 6V21',
     opts: 'M3 5H7M11 5H21M3 12H13M17 12H21M3 19H6M10 19H21M7 3H11V7H7ZM13 10H17V14H13ZM6 17H10V21H6Z'
   };
   for (const [key, d] of Object.entries(paths)) {
@@ -47,7 +45,11 @@
   function updateTitle() {
     cancelAnimationFrame(frame);
     if (HP.ui.screen !== 'title') return;
-    $('current-op').textContent = HP.story.needsIntro() ? HP.missions.prologue.name : HP.mission().name;
+    const fresh=!HP.story.skipAll && HP.story.needsIntro(), id=HP.pace?.on ? HP.pace.next() : HP.mission().id;
+    const button=document.querySelector('#scr-title [data-go="brief"]');
+    button.querySelector('strong').textContent=fresh ? 'Start story' : id ? 'Continue story' : 'Replay story';
+    $('current-op').textContent=fresh ? 'Includes tutorial' : HP.missions[id||'tower'].name;
+    button.hidden=!$('tt-cont').hidden;
     if (!reduced.matches && !document.hidden) frame = requestAnimationFrame(paint);
     else ctx.clearRect(0,0,rain.width,rain.height);
   }

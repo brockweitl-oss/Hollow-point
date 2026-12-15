@@ -22,7 +22,7 @@
     cv.style.cursor = '';
     if (!enabled(m)) return;
     const notes = route(m,floor,live);
-    const label = notes.length ? 'Tap a number to remove it' : 'Tap to mark up to 3 waypoints per floor';
+    const label = notes.length ? 'Tap a number to remove it' : 'Tap the map to mark up to 3 places';
     const helper = document.getElementById(live ? 'map-notes' : 'brief-notes');
     if (helper) helper.textContent = label;
     cv.style.cursor = 'crosshair';

@@ -430,7 +430,7 @@
     if (HP.afterHours && cleared.tower) h += group('After Hours', HP.afterHours.ids);
     return h;
   }
-  { const d = el('div', { id: 'scr-story', class: 'screen scr-x' }, '<div class="ox-top"><div><h2>Story archive</h2></div><button class="primary" data-go="storyback">Done</button></div><div id="st-body"></div>'); document.body.insertBefore(d, $('rot'));
+  { const d = el('div', { id: 'scr-story', class: 'screen scr-x' }, '<div class="ox-top"><div><h2>Story so far</h2></div><button class="primary" data-go="storyback">Done</button></div><div id="st-body"></div>'); document.body.insertBefore(d, $('rot'));
     const ps = document.querySelector('#scr-pause .row'); if (ps) ps.appendChild(el('button', { 'data-go': 'skiptut', id: 'ps-skiptut', style: 'display:none' }, 'Skip tutorial'));
     if (HP.addSfTab) HP.addSfTab('story', 'Story', { html: listHTML }); }
   let listFrom = 'title';

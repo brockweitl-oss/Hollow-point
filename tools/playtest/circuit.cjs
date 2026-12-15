@@ -67,7 +67,9 @@ function run(goals, hz) {
       await page.click(selector);
     };
     const state = () => page.evaluate(() => [JSON.stringify(HP.profile), localStorage.hp_profile, localStorage.hp_resume, localStorage.hp_zoom]);
-    await click('#scr-title.on [data-go=circuit]');
+    await click('#scr-title.on [data-go=missions]');
+    await click('[data-list=extra]');
+    await click('#mission-more [data-go=circuit]');
     await page.evaluate(() => {
       HP.profile.fence.kit = 2;
       HP.saveProfile();
@@ -105,7 +107,9 @@ function run(goals, hz) {
     }
     await page.reload({waitUntil:'load'});
     await page.setViewport({width:390,height:844,hasTouch:true});
-    await click('#scr-title.on [data-go=circuit]');
+    await click('#scr-title.on [data-go=missions]');
+    await click('[data-list=extra]');
+    await click('#mission-more [data-go=circuit]');
     await click('[data-race=ghost]');
     await click('[data-race=ghost]');
     await start();

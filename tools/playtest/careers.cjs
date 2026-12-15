@@ -9,7 +9,7 @@ module.exports = async function careers(page) {
   // a career with some progress, and a device setting
   await page.evaluate(() => { const P = HP.profile; P.level = 5; P.gold = 777; P.cleared = Object.assign(P.cleared || {}, { tower: 1 }); HP.saveProfile(); HP.save('zoom', 1.3); HP.save('resume', { mission: 'tower', cp: null }); });
   let s = await page.evaluate(() => ({ n: HP.careers.list().length, title: document.querySelector('#scr-title .cr-title').textContent }));
-  assert.equal(s.n, 1); assert.match(s.title, /Careers · Career 1/);
+  assert.equal(s.n, 1); assert.match(s.title, /Saved games/);
 
   // start a new one from the screen
   await page.evaluate(() => HP.go('careers'));
@@ -23,7 +23,7 @@ module.exports = async function careers(page) {
   await page.evaluate(() => { HP.profile.gold = 55; HP.profile.level = 2; HP.saveProfile(); });
 
   // back to the first
-  const first = await page.evaluate(() => HP.careers.list().find(c => c.name === 'Career 1').id);
+  const first = await page.evaluate(() => HP.careers.list().find(c => c.name === 'Save 1').id);
   await reloaded(`HP.careers.switchTo(${JSON.stringify(first)})`);
   s = await page.evaluate(() => ({ lv: HP.profile.level, gold: HP.profile.gold, tower: !!(HP.profile.cleared || {}).tower, resume: HP.load('resume', null) }));
   assert.deepEqual(s, { lv: 5, gold: 777, tower: true, resume: { mission: 'tower', cp: null } }, 'first career did not come back intact');

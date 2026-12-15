@@ -1,5 +1,14 @@
 # Hollow Point production passes
 
+## 2026-12-15 · Build 0.48 · Menu simplification
+
+[Home](tools/playtest/evidence/build-048/home.png) · [Portrait](tools/playtest/evidence/build-048/mobile.png) · [Briefing](tools/playtest/evidence/build-048/brief.png) · [Side missions](tools/playtest/evidence/build-048/side.png) · [Character](tools/playtest/evidence/build-048/skills.png) · [Pause](tools/playtest/evidence/build-048/pause.png)
+
+- One primary button starts the tutorial, continues the main story or resumes a saved mission. Four destinations cover missions, character, training and settings. Existing saves and internal mission IDs are unchanged.
+- The mission list groups playable content and folds upcoming missions away. Browsing from the briefing leaves the current mission intact. Extras contains time trials, story replay and records. Night Shift and After Hours are under Side missions.
+- Goals, map and extra goals have separate tabs. Balanced, Fast and Tough show their actual effects. Character opens with available skills, with later upgrades folded away. Settings separates controls, sound, display and saves. Pausing surfaces the current goal, and a dialog explains progress loss before leaving, reloading a checkpoint or restarting a normal mission.
+- Run node tools/playtest/run.cjs simple menus premium offline story-reader careers field-kits waypoints debrief for menu coverage. The simple fixture checks touch targets, overflow, returning to a briefing, canceling an exit and resuming a checkpoint. Physical device usability still needs playtesting. Keep the free game and no-dogs constraints in the ongoing review.
+
 ## 2026-12-15 · Build 0.47 · The Second Slip
 
 Free local build. Keep all content accessible through play. No dogs, handlers, store, trial or paid advantages.

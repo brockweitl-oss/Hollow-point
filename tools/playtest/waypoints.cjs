@@ -7,6 +7,7 @@ module.exports = async function waypoints(page) {
     await page.touchscreen.tap(rect.x+x*rect.width,rect.y+y*rect.height);
   };
   await page.tap('#scr-title [data-go=brief]');
+  await page.tap('[data-info=map]');
   await page.waitForSelector('#br-plan #rt-map',{visible:true});
   await page.$eval('#scr-brief',el=>Promise.all(el.getAnimations().map(a=>a.finished)));
   const stored = () => page.evaluate(()=>HP.profile.mapNotes?.['tower/1']?.length||0);

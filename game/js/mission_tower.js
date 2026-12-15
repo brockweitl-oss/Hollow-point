@@ -68,7 +68,7 @@
   HP.missions = HP.missions || {};
   HP.missions.tower = {
     id: 'tower', name: 'GLASS CEILING', act: 'PROLOGUE',
-    brief: 'I found your funeral in the Table’s accounts. Same date, two payments. Marek Voss keeps the original ledger on a drive in his penthouse safe. Bring me that drive and I can tell you who paid twice.',
+    brief: 'Someone paid twice for your funeral. The records are on a drive in Voss’s penthouse safe. Bring it back and I’ll find out who paid.',
     rain: 1, ambient: [0.23, 0.25, 0.32],
     levels: [L0, L1],
     ventPairs: [[1, 13, 10, 27, 13]], // service duct between rooftop HVAC units
@@ -109,7 +109,7 @@
     decor: [[0, 'lampf', 12.2, 24.2], [0, 'sculpture', 22.4, 11.6], [0, 'bonsai', 29.6, 11.6]],
     objectives: [
       { id: 'drive', text: 'Steal the Ledger drive', level: 0, ...c(7, 14), kind: 'pickup', label: 'LEDGER DRIVE' },
-      { id: 'exfil', text: 'Exfil from the helipad', level: 1, ...c(19, 19), kind: 'zone', r: 2.5 * T, after: 'drive' },
+      { id: 'exfil', text: 'Escape from the rooftop helipad', level: 1, ...c(19, 19), kind: 'zone', r: 2.5 * T, after: 'drive' },
     ],
     bonus: [
       { id: 'ghost', text: 'Never be spotted' }, { id: 'nokill', text: 'No alarms raised' }, { id: 'voss', text: 'Eliminate Marek Voss' },
