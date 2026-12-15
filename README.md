@@ -5,6 +5,12 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 - `game/` is the playable game. Open `game/index.html` through any static web server.
 - `tools/` holds the asset pipeline: Blender character rendering (`tools/b3d`), sprite packing, and art and audio helpers.
 
+## Build 0.50 · The way home
+
+Glass Ceiling introduces Rosa and the lift. In each of the 13 following story missions, open **Extra goals** to find a local contact. Complete your main objectives and carry the optional document to unlock a last choice. Take the regular exit with everything, or exchange the original for a ride. The document can be collected on replay. If it is already on your wall, the contact remembers you and the ride is free.
+
+Visit **Character → Apartment → Evidence** to see who helped you.
+
 ## Build 0.49 · Letters from the Missing
 
 Open **Character → Apartment** to walk around the loft. Tap a room label or its furniture. On a keyboard use A and D to walk, E to use the nearest object and Escape to return. You can still start or resume directly from the main menu.

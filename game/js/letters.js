@@ -59,6 +59,8 @@
     heading.textContent='Chapter '+f.act+'  ·  '+chapter(m.id)+'  /  '+heading.textContent;
     const extra=text=>{const n=document.createElement('li');n.className='bonus';n.textContent=text;goals.append(n);};
     extra(P.letters?.[m.id]?f.name+' saved at home.':'Find the '+f.name.toLowerCase()+' '+f.place+'. Escape to keep it.');
+    const q=HP.passages.points[m.id];
+    if(q)extra('Finish your main goals with the document to meet '+q.name+' at '+q.place+' for another way out.');
     if(m.id==='tower')extra('Talk to Rosa in the pantry. She can open a second exit in the lift lobby.');
   }
   const rosa=()=>G.civs.find(v=>v.witnessId===0);
@@ -77,6 +79,7 @@
       if(G.stats.liftPass&&G.obj.drive.done&&near(lift))return 'Leave';
       if(!G.stats.liftPass&&v?.state==='calm'&&near(v))return 'Talk';
     }
+    if(near(HP.passages.ready()))return 'Ride';
     if(!G.stats.letter&&!P.letters?.[G.mission.id]&&near(getFile()))return 'Read';
   }
   const update=PP.update;
@@ -97,6 +100,7 @@
   };
   function interact(label){
     const s=G.stats,f=files[G.mission.id];
+    if(label==='Ride')return HP.passages.talk();
     if(label==='Listen'){
       s.reel=true;HP.audio.reel();
       ask('Hidden studio  /  Escape to keep it','The missing bar','The reel starts with Nell playing. She misses the same note twice. Then she reads a judge’s order sealing the staff records. Even if Rosa won’t help, this recording could protect the witnesses.');
@@ -129,6 +133,7 @@
     const settle=win&&eligible()&&!G.delivery?.closed&&!G.delivery?.settling;
     const newFile=settle&&G.stats.letter&&!P.letters?.[id];
     if(settle){
+      if(G.stats.ride)(P.passages||={})[id]=G.stats.ride;
       if(id==='tower'&&!P.cleared.tower){
         P.rosa=rosa()?.state==='dead'?'lost':G.stats.liftPass?'protected':'listed';P.lift=!!G.stats.byLift;
       }
@@ -141,6 +146,7 @@
     const r=results.apply(this,arguments);
     if(settle){
       const n=document.querySelector('#arrival p');
+      if(n&&G.stats.ride)n.textContent=G.stats.ride+' · '+HP.passages.points[id].name+' got you home.'+(G.stats.givenAway?' Document handed over. Replay to collect it again.':'');
       if(n&&newFile)n.textContent+=' '+files[id].name+' saved. '+(count()===3?'Harbor Blue outfit unlocked.':'');
       if(n&&id==='tower'&&!P.contact)n.textContent+=' Take the call in Character → Apartment.';
       if(n&&newFile&&id==='hospital'&&!P.refuge)n.textContent='Ellis needs a home for the witnesses. Visit the evidence wall in your apartment.';
@@ -150,6 +156,7 @@
   };
   function draw(c,p,L,onS){
     if(!eligible()||G.done)return;
+    HP.passages.draw(c,p,L,onS);
     const t=reduced.matches?0:G.time;
     function mark(q,text,color){
       if(q.level!==p.level||!onS(q.x,q.y)||Math.hypot(p.x-q.x,p.y-q.y)>T*8||!L.los(p.x,p.y,q.x,q.y))return;
@@ -200,6 +207,7 @@
   const tick=G.updateSecurity;
   G.updateSecurity=function(dt){
     const out=tick.apply(this,arguments);
+    if(!G.done&&eligible())HP.passages.tick();
     if(!G.done&&eligible()&&G.mission.id==='tower'){
       const s=G.stats;
       if(s.liftPass)s.liftT=(s.liftT||0)+dt;

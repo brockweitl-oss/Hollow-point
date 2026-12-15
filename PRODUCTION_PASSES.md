@@ -1,5 +1,11 @@
 # Hollow Point production passes
 
+## Build 0.50 · The way home
+
+- Thirteen contacts offer a second departure after the main objectives, including the last wave of Lockdown. The apartment records the people who helped. Exchanging a first copy of a letter leaves it available on replay. A previously archived letter is never removed.
+- Three Blender character variants use 192 new upper-body poses. Rebuild via Blender with tools/b3d/contacts.py followed by python tools/b3d/pack_contacts.py and node tools/offline.cjs. Idle civilians still use the original movement rig.
+- Run node tools/playtest/run.cjs passages apartment offline device. The routes test checks walkable paths and eligibility with scripted objective state on 13 maps. The Pier 9 check uses touch input to decline and then take the ride. Hardware performance and human playtesting remain open.
+
 ## 2026-12-15 · Build 0.49 · Letters from the Missing
 
 [Apartment](tools/playtest/evidence/build-049/apartment.png) · [Phone](tools/playtest/evidence/build-049/phone.png) · [Evidence](tools/playtest/evidence/build-049/evidence.png) · [Piano score](tools/playtest/evidence/build-049/piano2.png) · [Studio](tools/playtest/evidence/build-049/studio-final.png)

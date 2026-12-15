@@ -233,7 +233,7 @@
       m.id==='docks' && G.stats.pierEvidence?'MANIFEST FILED':
       m.id==='tenement' && G.te?.inCustody?'KELL IN CUSTODY':m.name;
     out.querySelector('small').textContent=G.stats.byLift?'Service lift   /   Ground floor':cue[1]+'   /   Extracted';
-    out.querySelector('strong').textContent=line;
+    out.querySelector('strong').textContent=G.stats.ride||line;
     out.classList.add('leaving');
     HP.buzz?.(25);
   }

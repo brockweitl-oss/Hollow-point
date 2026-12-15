@@ -13,6 +13,11 @@
       .map(([lv,x,y]) => [lv,(x+.5)*HP.T,(y+.5)*HP.T,'stand']);
     for (const q of (m.civs || []).concat(locals)) G.civs.push({ x: q[1], y: q[2], hx: q[1], hy: q[2], level: q[0], mode: q[3] || 'dance', state: 'calm', ch: ['civa', 'civb', 'civc'][i++ % 3], ang: q[4] != null ? q[4] : HP.rand(0, 6.28), ph: HP.rand(0, 9), sp: HP.rand(.85, 1.15), t: 0, r: 12, vx: 0, vy: 0, a: 0, path: null, pk: 0, delay: 0 });
     G.civs.forEach((v,i) => { v.witnessId = i; });
+    if(m.id==='tower'&&G.civs.length){
+      G.civs[0].host='rosa';
+      if(G.civs[1])G.civs[1].host='clerk';
+      A.get('rosa','u_greet');A.get('clerk','u_greet');
+    }
     for (const ch of ['civa', 'civb', 'civc']) if (G.civs.length) A.preload(ch);
   };
   // Authored appointments share the normal civilian movement, collision and panic handling.
@@ -119,6 +124,14 @@
       if (v.level !== level || v.a < .03 || (v.state === 'dead') !== !!dead) continue; const o = { shadow: [3, 4, .3 * v.a], alpha: v.a }, tm = v.t * v.sp + v.ph;
       if (v.state === 'dead') { A.draw(c, v.ch, 'f_death', Math.min(4, Math.floor(v.t * 9)), v.ang, v.x, v.y, { alpha: v.a }); continue; }
       if (v.state === 'cower') { A.draw(c, v.ch, 'f_cower', Math.floor(tm * 3) % 2, v.ang, v.x, v.y, o); continue; }
+      if(v.host&&v.state==='calm'&&A.get(v.host,'u_greet')){
+        const near=G.player.level===level&&Math.hypot(G.player.x-v.x,G.player.y-v.y)<110;
+        const moving=v.groundSpeed>2,phase=(v.walk||0)/72;
+        const facing=moving?v.travelAngle??v.ang:near?Math.atan2(G.player.y-v.y,G.player.x-v.x):v.ang;
+        A.draw(c,v.ch,moving?'l_walk':'l_stand',moving?Math.floor(phase*8)%8:0,facing,v.x,v.y,{...o,sc:1.12});
+        A.draw(c,v.host,'u_greet',near?Math.floor(tm*4)%8:0,facing,v.x,v.y,{alpha:v.a,sc:1.12});
+        continue;
+      }
       if (v.state === 'flee' || (v.appointment && v.state === 'calm')) {
         const fleeing = v.state === 'flee', speed = v.groundSpeed || 0;
         const phase = (v.walk || 0) / (fleeing ? 86 : 72);

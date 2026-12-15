@@ -73,6 +73,13 @@
     const items=C.ids.filter(k=>P.letters?.[k]).map(k=>[C.files[k].name+'  /  '+HP.missions[k].name,()=>{
       C.ask(C.chapter(k),C.files[k].name,C.files[k].story,[['Evidence wall',wall]]);
     }]);
+    const favors=C.ids.filter(id=>P.passages?.[id]&&HP.passages.points[id]);
+    if(favors.length)items.push(['People who helped · '+favors.length+' of 13',()=>{
+      C.ask('Evidence wall','The way home',favors.map(id=>{
+        const q=HP.passages.points[id];
+        return HP.missions[id].name+' · '+q.name+' · '+q.ride;
+      }).join('\n\n'),[['Evidence wall',wall]]);
+    }]);
     if(P.reel)items.unshift(['Play recording  /  Glass Ceiling',()=>{
       HP.audio.reel();C.ask('Hidden studio','The missing bar','Nell reads the court order. The families can give evidence without revealing their home addresses.',[['Evidence wall',wall]]);
     }]);
