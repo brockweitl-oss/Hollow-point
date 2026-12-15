@@ -5,7 +5,31 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 - `game/` is the playable game. Open `game/index.html` through any static web server.
 - `tools/` holds the asset pipeline: Blender character rendering (`tools/b3d`), sprite packing, and art and audio helpers.
 
-## Prototype build 0.40
+## Build 0.42
+
+On Windows, double-click **Play Hollow Point.cmd** with Node.js installed. The launcher serves only the game folder on [this computer](http://127.0.0.1:8137/). Use the same browser and address to return to a career. Progress stored at other addresses stays there.
+
+**After Hours** opens after Glass Ceiling. Use the debrief invitation, the Contracts board or the After Hours button in a main campaign briefing. Paper Orchids and Late Edition follow Juno and Wraith from Orchid Court to the Calder Post. Optional objectives change where the second contract begins and how the story ends. Each first clear saves that decision for the career.
+
+**Specialties** are optional abilities that you choose in a contract briefing. Select a field kit, open Choose a specialty, then equip your choice. You can switch or unequip it before another contract. Both choices improve when the kit clears one and then three different contracts. A previous kit mastery counts toward that total.
+
+| Kit | First choice | Second choice |
+| --- | --- | --- |
+| Balanced | Relay restores focus and reduces your signature cooldown after objectives. | Patchwork recovers health after objectives. |
+| Runner | Tailwind grants a short burst of speed after a roll. | Flow restores focus as you travel on foot. |
+| Anchor | Shelter recovers health when you stand still while injured. | Rebound restores focus after taking damage. |
+
+**Night Shift** follows Ida Bell and twelve missing pay packets. Choose one of two contracts in each of three chapters. A successful extraction commits that choice for this career. The three choices lead to eight endings. Use a second career to explore another path.
+
+**Circuit** has three timed courses. Tag two relays and return home, or risk the clock for a third. Space or Burst gives a short dash. Split times, a personal-best ghost and the top three scores stay local to the career.
+
+**Field kits** change how Wraith moves and how much health he has. Balanced preserves class stats. Runner adds 15% movement speed at a cost of 20 maximum health. Anchor adds 30 maximum health and reduces movement speed by 13%. Win with all three to unlock the Aurora suit. A checkpoint retains the kit you used when you reached it.
+
+**Waypoints** let you tap up to three places per floor in the briefing or on the map. Tap a numbered pin to remove it. The blue marker points to the next pin. Pins are notes, so a line between them may cross walls. Reaching a pin advances the live route and keeps your plan for a replay.
+
+See [production passes](PRODUCTION_PASSES.md) for test commands and [screenshots](tools/playtest/evidence/build-042/) for the current build.
+
+## Main campaign
 
 New operatives progress through 46 contracts, including 32 side jobs. Chapter cards show the next objective, opposition and reward. Returning operatives keep their existing equipment, wallet, contract access and checkpoint.
 

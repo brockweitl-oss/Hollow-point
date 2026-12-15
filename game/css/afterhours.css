@@ -1,0 +1,42 @@
+.ah-case {
+  display:grid;
+  grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+  margin:12px 0;
+  padding:14px 18px;
+  color:#f5efe1;
+  border:1px solid #577377;
+  border-left:3px solid #89d3cb;
+  background:linear-gradient(95deg,#071419f7,#0d161dd9 62%,#0e1c2370), url('../assets/img/c_gala.jpg') center 48%/cover;
+}
+#sf-body .ah-case h3 {
+  font:850 24px/1.1 var(--pz-cond,system-ui);
+  margin:2px 0;
+  text-transform:uppercase;
+  color:#f5efe1;
+  letter-spacing:.035em;
+}
+.ah-case small, .ah-case button span {display:block;font:700 11px/1.35 ui-monospace,monospace;letter-spacing:.075em;color:#89d3cb;text-transform:uppercase}
+#sf-body .ah-case p {color:#d4e0e1; font:500 13px/1.4 system-ui; text-transform:none; margin:4px 0 0;letter-spacing:normal}
+.ah-parts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#sf-body .ah-parts button,#res-stats #ah-invite {
+  padding:9px 10px;
+  min-height:46px;
+  border:1px solid #68868c;
+  background:#0b1920ee;
+  color:#f5efe1;
+  letter-spacing:.02em;
+  font:750 15px/1.35 var(--pz-cond,system-ui);
+  text-align:left;
+  white-space:normal
+}
+#sf-body .ah-parts button:disabled {opacity:1;background:#080d11c9;border-color:#374c54;color:#99afb4;cursor:default}
+#sf-body .ah-parts button:disabled span {color:#90a3aa}
+#res-stats #ah-invite {grid-column:1/-1;color:#ffba58;text-align:center}
+#sf-body .ah-parts button:enabled:is(:focus-visible,:hover),#res-stats #ah-invite:is(:focus-visible,:hover) {background:#183037;border-color:#ffba58}
+@media (max-width:690px){
+  .ah-case {grid-template-columns:1fr;padding:10px; gap:9px}
+  #sf-body .ah-parts button {font-size:14px;padding:7px}
+  .ah-case button span {font-size:10px;letter-spacing:0}
+}

@@ -178,7 +178,7 @@
           if (this.target && this.firing) sp = Math.min(sp, SPEED.run);
         }
       }
-      sp *= HP.M.speed * (this.focusOn ? 3.2 : 1);
+      sp *= HP.M.speed * (this.kitSpeed || 1) * (this.focusOn ? 3.2 : 1);
       if (this.drag) sp = Math.min(sp, 118 - Math.max(0, this.drag.r - 13) * 4);
       if (this.hostage) sp = Math.min(sp, 92);
       const l = Math.hypot(mx, my) || 1; const tvx = mx / l * sp, tvy = my / l * sp;
@@ -1064,7 +1064,14 @@
       if (this.hostage) { const d1 = put(lk, lf, la, x, y), d2 = put('u_hold', fired < .125 ? 1 : 0, a, x, y); d1(); d2(); return; }
       const shift = moving ? A.shoulderShift(an.gait || 0, sp) * (crouch || uk === 'aim' || uk === 'fire' ? .45 : 1) : 0;
       const rc = an.recoil.x * .05, bx = x + Math.cos(a) * rc - Math.sin(la) * shift, by = y + Math.sin(a) * rc + Math.cos(la) * shift;
-      const d1 = put(lk, lf, la, x, y), d2 = put(pre + uk, uf, a, bx, by); d1(); d2();
+      const motion = an.balance;
+      const loose = uk === 'low' || uk === 'run';
+      const k = motion && motion.t === tm ? (crouch ? .52 : 1)*(loose ? 1 : .26) : 0;
+      if (k && !moving) la = motion.feet;
+      const d1 = put(lk, lf, la, x, y);
+      const d2 = put(pre + uk, uf, a + (k && loose ? motion.yaw*k : 0),
+        bx + (k ? motion.dx*k : 0), by + (k ? motion.dy*k : 0));
+      d1(); d2();
     }
     drawMuzzleGlow(c) { }
   }

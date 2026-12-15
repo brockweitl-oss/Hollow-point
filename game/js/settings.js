@@ -34,7 +34,7 @@
   const mk = (id, html) => { const d = el('div', { id: 'scr-' + id, class: 'screen scr-x' }, html); document.body.insertBefore(d, $('rot')); return d; };
   mk('opts', `<header class="ox-top"><h2>Settings</h2><button class="primary" data-go="back">Done</button></header><div id="ox-body"></div>`);
   mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button><span id="lay-note"></span></div><div id="lay-stage"></div>`).style.background = 'rgba(3,5,8,.6)';
-  mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span> <span id="map-intel"></span></div>`);
+  mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><span id="map-notes"></span> <canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span> <span id="map-intel"></span></div>`);
   mk('career', `<div class="ox-top"><div><div class="kicker">CAREER</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
   document.body.appendChild(el('div', { id: 'hp-sub' }));
   // entry points on the existing screens
@@ -236,6 +236,7 @@
       .filter(group => group.sites.length) : [];
     $('map-intel').innerHTML = devices.map(({kind, label}) =>
       '<canvas data-map-symbol="' + kind + '"></canvas>' + label).join(' ');
+    $('map-notes').textContent = G.notes ? 'Tap to mark up to 3 waypoints per floor' : '';
     plan.legend($('map-key'));
     const maxW = screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
     const maxH = Math.max(100, innerHeight - top.getBoundingClientRect().bottom - $('map-key').offsetHeight - parseFloat(style.paddingBottom) - 14);
@@ -278,6 +279,7 @@
     }
     HP.secroom?.mapMark?.(c, mapLv, k, width, L);
     if (p.level === mapLv) mark('player', p, 18, p.ang);
+    HP.waypoints.editor(cv,m,mapLv,L.w,L.h,true,drawMap);
     if (lv.scrollWidth > lv.clientWidth) lv.querySelector('.sel')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   window.addEventListener('resize', () => { if (U.screen === 'map') drawMap(); });

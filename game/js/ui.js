@@ -253,9 +253,27 @@
     const roomWidth = right - X0, pauseWidth = 54;
     U.pauseR = [right - pauseWidth, Y0 - 12, right, Y0 + 42];
     // ---- top-left: vitals ----
-    const bw = portrait ? Math.min(150 * s, roomWidth * .44) : 150 * s; c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, Y0, bw, 9 * s);
-    for (let i = 0; i < 3; i++) { const sg = p.maxHp / 3, k = HP.clamp((p.hp - i * sg) / sg, 0, 1); c.fillStyle = p.hp < 35 ? '#e04838' : '#e9edf2'; c.fillRect(X0 + i * (bw / 3) + 1, Y0 + 1, (bw / 3 - 2) * k, 9 * s - 2); }
-    bar(c, X0, Y0 + 12 * s, bw, 4 * s, p.focus / 100, p.focusOn ? '#8fd0ff' : '#4a9ae0');
+    const bw = portrait ? Math.min(150 * s, roomWidth * .44) : Math.min(150 * s,W * .21);
+    // An opaque backing keeps the meters legible over bright floors. The amber
+    // segment shows recent damage only, never the current health value.
+    const shade = c.createLinearGradient(0, 0, 0, Y0 + 85 * s);
+    shade.addColorStop(0, 'rgba(2,8,14,.78)'); shade.addColorStop(1, 'rgba(2,8,14,0)');
+    c.fillStyle = shade; c.fillRect(0,0,W,Y0 + 85 * s);
+    c.fillStyle = 'rgba(5,14,21,.65)';
+    c.fillRect(X0 - 6, Y0 - 6, bw + 12, 56 * s);
+    const hp = HP.clamp(p.hp / p.maxHp,0,1);
+    if (U.vitalPlayer !== p) { U.vitalPlayer = p; U.hpTrail = hp; }
+    U.hpTrail = Math.max(hp, U.hpTrail - rdt * .32);
+    const healthWidth = bw - 28 * s;
+    for (let i = 0; i < 3; i++) {
+      const x = X0 + i * healthWidth / 3, width = healthWidth / 3 - 2;
+      c.fillStyle = '#323e45'; c.fillRect(x,Y0,width,8*s);
+      c.fillStyle = '#f6ae4a'; c.fillRect(x,Y0,width * HP.clamp(3*U.hpTrail-i,0,1),8*s);
+      c.fillStyle = hp < .35 ? '#ff6855' : '#f7f4e9';
+      c.fillRect(x,Y0,width * HP.clamp(3*hp-i,0,1),8*s);
+    }
+    txt(c,String(Math.max(0,Math.ceil(p.hp))),X0+bw,Y0+8*s,11*s,hp < .35 ? '#ff7664' : '#f7f4e9','right',800);
+    bar(c, X0, Y0 + 12 * s, bw, 4 * s, p.focus / 100, p.focusOn ? '#dafffe' : '#70cdc9');
     if (p.painkillers > 0) { c.fillStyle = '#e9edf2'; c.fillRect(X0 + bw + 8, Y0, 7 * s, 9 * s); c.fillStyle = '#d33'; c.fillRect(X0 + bw + 8, Y0 + 3 * s, 7 * s, 3 * s); }
     // light meter (how visible you are)
     U.lightS = HP.lerp(U.lightS, p.vis, Math.min(1, rdt * 8)); const ly = Y0 + 22 * s; const lw = bw;
@@ -291,11 +309,17 @@
       for (const q of list) { const nw = chipWidth(q);
         U.chips.push({ id: q.id, r: portrait ? [nx, ny - (hitH - nh) / 2, nx + nw, ny + (hitH + nh) / 2] : [nx - 4, ny - 8, nx + nw + 4, ny + nh + 10] }); c.fillStyle = q.on ? `rgba(${q.col},.2)` : 'rgba(0,0,0,.4)'; c.fillRect(nx, ny, nw, nh); c.strokeStyle = q.on ? `rgb(${q.col})` : 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.strokeRect(nx, ny, nw, nh); txt(c, q.t, nx + nw / 2, ny + nh / 2 + 3.5 * s, 9.5 * s, q.on ? `rgb(${q.col})` : '#b9c2cd', 'center', 800); nx += nw + 7 * s; } }
     if (p.maxArmor > 0) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, Y0 - 5 * s, bw, 3 * s); c.fillStyle = '#8fd0ff'; c.fillRect(X0, Y0 - 5 * s, bw * HP.clamp(p.armor / p.maxArmor, 0, 1), 3 * s); }
-    const statusY = portrait ? headerBottom + 4 : Y0;
+    // Keep the alert badge clear of the last equipment chip at wide UI scales.
+    const statusY = portrait ? headerBottom + 4 : U.chips.at(-1).r[2] > W/2 - 62*s ? Y0 + 25*s : Y0;
     // ---- top-centre: alert state + objective ----
     const al = G.alert, an = ['UNDETECTED', 'SUSPICIOUS', 'SEARCHING', 'COMBAT'][al], ac = ['#7fd0a0', '#ffd060', '#ff9040', '#ff4a3a'][al];
-    c.fillStyle = 'rgba(0,0,0,.5)'; const aw = 118 * s; c.fillRect(W / 2 - aw / 2, statusY, aw, 16 * s); c.fillStyle = ac; c.fillRect(W / 2 - aw / 2, statusY + 16 * s - 2, aw, 2); txt(c, an, W / 2, statusY + 11.5 * s, 10 * s, ac, 'center', 800);
-    if (al === 2 && G.cautionT > 0) { c.fillStyle = 'rgba(255,144,64,.8)'; c.fillRect(W / 2 - aw / 2, statusY + 16 * s, aw * HP.clamp(G.cautionT / 40, 0, 1), 2); }
+    const aw = 112 * s, ax = (W - aw) / 2;
+    c.fillStyle = '#061117dc'; c.fillRect(ax, statusY, aw, 16*s);
+    c.fillStyle = ac; c.fillRect(ax, statusY, 2*s, 16*s); c.fillRect(ax+aw-2*s,statusY,2*s,16*s);
+    txt(c, an, W/2, statusY+11.5*s,10*s,ac,'center',800);
+    if (al === 2 && G.cautionT > 0) {
+      c.fillStyle = ac; c.fillRect(ax,statusY + 16*s,aw * HP.clamp(G.cautionT / 25,0,1),2);
+    }
     if (p.focusOn || p.execSeq) { const g = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,150,60,0)'); g.addColorStop(1, 'rgba(190,60,20,.34)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(0, 0, W, H); if (p.focusOn) {
         const tags = p.tags.length + ' / ' + p.tagCap();
         const instruction = I.desktop
@@ -308,8 +332,21 @@
     let hy = 44; const yAlarm = hy; if (G.alarm.on) hy += 13; const yPower = hy; if (!G.power.on) hy += 13; const yBig = hy + 7; if ((G.dir && G.dir.timer) || p.overkillT > 0) hy += 21; const yBoss = hy - 2;
     if (G.dir && G.dir.timer) { const tt = Math.max(0, G.dir.timer.t); txt(c, G.dir.timer.text + ' ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0'), W / 2, statusY + yBig * s, 15 * s, tt < 15 && tt % 1 > .5 ? '#fff' : '#ff5a40', 'center', 800); }
     if (p.overkillT > 0 && !(G.dir && G.dir.timer)) txt(c, 'OVERKILL', W / 2, statusY + yBig * s, 14 * s, '#ffcf70', 'center', 800);
+    HP.specialties.hud(c, X0, Y0 + 57*s, s);
     if (p.keycard) txt(c, 'KEYCARD', X0, Y0 + 62 * s, 8 * s, '#8fd0ff', 'left', 800);
-    const o = G.objective(); if (o) { txt(c, o.text.toUpperCase() + (o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + ((G.mission.levelNames || ['PENTHOUSE', 'ROOF'])[o.level] || '') : ''), W / 2, statusY + 30 * s, 10 * s, '#d9dee5', 'center', 600); }
+    const o = G.objective();
+    if (o) {
+      const floor = (G.mission.levelNames || ['PENTHOUSE','ROOF'])[o.level];
+      const label = o.text.toUpperCase() + (floor && o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + floor : '');
+      c.save();
+      c.font = '650 ' + (10*s) + 'px system-ui';
+      const width = Math.min(c.measureText(label).width, portrait ? roomWidth-24 : W-2*(X0+bw+18*s));
+      c.fillStyle = '#041019bb';
+      c.fillRect((W-width)/2-7*s,statusY+19*s,width+14*s,15*s);
+      c.textAlign = 'center'; c.fillStyle = '#f3f0e7';
+      c.fillText(label, W/2,statusY+30*s,width);
+      c.restore();
+    }
     if (!G.power.on) {
       const message = G.power.backup ? 'LIGHTS OFF · SECURITY ON BACKUP' :
         G.power.fixer ? 'BLACKOUT · GUARD REPAIRING BREAKER' :
@@ -323,7 +360,9 @@
     // objective direction chevron
     { const ot = o && (o.level === p.level ? o : (HP.wayTo && HP.wayTo(p, o.level))); if (ot) { const sp = HP.worldToScreen(ot.x, ot.y); if (sp.x < 30 || sp.x > W - 30 || sp.y < 30 || sp.y > H - 30) { const a = Math.atan2(sp.y - H / 2, sp.x - W / 2); const x = W / 2 + Math.cos(a) * W * .46, y = H / 2 + Math.sin(a) * H * .42; c.save(); c.translate(HP.clamp(x, 30, W - 30), HP.clamp(y, 60, H - 30)); c.rotate(a); c.fillStyle = '#ffcf70'; c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-2, 0); c.lineTo(-6, 7); c.fill(); c.restore(); } } }
     // ---- top-right: minimap + pause ----
-    if (L.mini) { const mw = L.mini.width * miniScale, mh = L.mini.height * miniScale; const mx = right - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4); c.drawImage(L.mini, mx, my, mw, mh); c.globalAlpha = 1; const k = mw / L.pw;
+    if (L.mini) { const mw = L.mini.width * miniScale, mh = L.mini.height * miniScale; const mx = right - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = '#061219'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+      c.strokeStyle = '#93b7bca6'; c.lineWidth = 1; c.strokeRect(mx - 2,my - 2,mw + 4,mh + 4);
+      c.drawImage(L.mini, mx, my, mw, mh); c.globalAlpha = 1; const k = mw / L.pw;
       for (const e of G.enemies) { if (e.dead || e.level !== p.level) continue; if (!(e.shownA > .3 || e.marked || G.intelT > 0 || (G.time - (e.heardT || -9) < 2))) continue; c.fillStyle = e.state === 'combat' ? '#ff4a3a' : e.sus > .38 ? '#ffd060' : '#e8eef5'; c.fillRect(mx + e.x * k - 1.5, my + e.y * k - 1.5, 3, 3); }
       const plan = HP.cartography, links = plan.links(G.mission, p.level);
       for (const q of links) {
@@ -331,7 +370,9 @@
         plan.glyph(c, q.kind, mx + q.x * k, my + q.y * k, 7 * s);
       }
       if (o && o.level === p.level) plan.glyph(c, o.kind === 'zone' ? 'exit' : 'objective', mx + o.x * k, my + o.y * k, 11 * s);
-      plan.glyph(c, 'player', mx + p.x * k, my + p.y * k, 11 * s, p.ang); txt(c, plan.floorName(G.mission, p.level), W < H ? mx + mw : mx - 6, W < H ? my + mh + 10 * s : my + 8 * s, 8 * s, '#8b97a5', 'right'); U.miniB = my + mh; }
+      plan.glyph(c, 'player', mx + p.x * k, my + p.y * k, 11 * s, p.ang); txt(c, plan.floorName(G.mission, p.level), W < H ? mx + mw : mx - 6, W < H ? my + mh + 10 * s : my + 8 * s, 8 * s, '#8b97a5', 'right'); U.miniB = my + mh;
+      HP.waypoints.draw(c,p,mx,my,k,W,H);
+    }
     c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(right - 34, Y0 + 6); c.lineTo(right - 34, Y0 + 24); c.moveTo(right - 24, Y0 + 6); c.lineTo(right - 24, Y0 + 24); c.stroke();
     // ---- detection arcs around the Wraith ----
     const ps = HP.worldToScreen(p.x, p.y);
@@ -366,6 +407,9 @@
     // ---- weapon panel ----
     const w = p.w; const wx = right - 16, wy = weaponY;
     U.wpR = [weaponLeft, wy - 26 * s, right, wy + (portrait && !w.affix ? 26 : 40) * s];
+    const margin = c.createLinearGradient(weaponLeft,0,right,0);
+    margin.addColorStop(0,'rgba(4,11,18,0)'); margin.addColorStop(1,'rgba(4,11,18,.8)');
+    c.fillStyle = margin; c.fillRect(weaponLeft,wy-22*s,right-weaponLeft,(I.desktop ? 75 : w.affix ? 61 : 49)*s);
     U.weaponX = wx; const rc = HP.RARITY[w.rar].c;
     txt(c, w.name.toUpperCase(), wx, wy, 10 * s, rc, 'right', 800); txt(c, w.ammo + '', wx - 34 * s, wy + 22 * s, 22 * s, w.ammo <= w.mag * .25 ? '#ff6a5a' : '#fff', 'right', 900); txt(c, '/ ' + w.reserve, wx, wy + 22 * s, 11 * s, '#9aa5b2', 'right'); if (w.affix) txt(c, w.affix, wx, wy + 34 * s, 8 * s, rc, 'right', 600);
     if (I.desktop) txt(c, '[G] ' + HP.UTIL[p.utilSel].name + (p.utilSel === 'coin' ? '' : ' ' + p.util[p.utilSel]) + '   [H] change', wx, wy + 48 * s, 8.5 * s, `rgb(${HP.UTIL[p.utilSel].col})`, 'right', 700);
@@ -462,8 +506,34 @@
       if (action) keyPrompt(c, 'E', action.label + (action.sub ? ' · ' + action.sub : ''), ps.x, y, W, s);
       if (p.meleeCtx) keyPrompt(c, 'V', p.meleeCtx.label, ps.x, y + (p.ctx ? 22 * s : 0), W, s);
     }
-    // ---- banner (anticipation: slams in with overshoot, eases out) ----
-    if (U.ban) { const b = U.ban; b.t += rdt; if (b.t > b.life) U.ban = null; else { const kin = HP.ease.outBack(Math.min(1, b.t * 5)), kout = Math.min(1, (b.life - b.t) * 3); c.globalAlpha = kout; const y = bannerY; c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(W / 2 - 200 * s, y - 26 * s, 400 * s, (b.sub ? 54 : 38) * s); c.fillStyle = b.color; c.fillRect(W / 2 - 90 * s * kin, y - 26 * s, 180 * s * kin, 2); c.save(); c.translate(W / 2, y); c.scale(kin, kin); txt(c, b.title, 0, 0, 20 * s, b.color, 'center', 900); if (b.sub) txt(c, b.sub, 0, 18 * s, 10.5 * s, '#d0d6dd', 'center', 500); c.restore(); c.globalAlpha = 1; } }
+    // The card fades at its edges so the playfield remains visible behind it.
+    if (U.ban) {
+      const b = U.ban;
+      b.t += rdt;
+      if (b.t > b.life) U.ban = null;
+      else {
+        const enter = 1 - Math.pow(1 - Math.min(1,b.t * 5),3);
+        const width = Math.min(roomWidth - 12,360*s), half = width/2, top = -24*s;
+        c.save(); c.translate(W/2,bannerY);
+        c.globalAlpha = enter * Math.min(1,(b.life-b.t)*3);
+        const bg = c.createLinearGradient(-half,0,half,0);
+        for (const [stop,alpha] of [[0,0],[.19,.77],[.5,.92],[.81,.77],[1,0]]) bg.addColorStop(stop,'rgba(3,10,16,'+alpha+')');
+        c.fillStyle = bg;
+        c.fillRect(-half,top,width,(b.sub ? 50 : 33)*s);
+        const accent = b.color === '#e9edf2' ? '#ffba58' : b.color;
+        c.fillStyle = accent;
+        for (const side of [-1,1]) c.fillRect(side*7*s,top,side*width*.29*enter,1.5*s);
+        c.save(); c.translate(0,top); c.rotate(Math.PI/4); c.fillRect(-2*s,-2*s,4*s,4*s); c.restore();
+        c.textAlign = 'center';
+        c.font = '800 ' + (19*s) + 'px Bahnschrift,system-ui';
+        c.fillStyle = b.color; c.fillText(b.title,0,0,width*.93);
+        if (b.sub) {
+          c.font = '550 ' + (10.5*s) + 'px system-ui';
+          c.fillStyle = '#d4e1e2'; c.fillText(b.sub,0,16*s,width*.97);
+        }
+        c.restore();
+      }
+    }
     // ---- tips ----
     // one quiet line, low and out of the way; each tip is shown once, ever, when it first matters
     if (U.screen === 'play') {
@@ -484,7 +554,7 @@
         const tw = Math.max(...lines.map(l => c.measureText(l).width)) + 14 * s, th = lines.length * fs * 1.25 + 7 * s, tx = portrait ? (X0 + right - tw) / 2 : W * .44 - tw / 2;
         const controlTop = portrait && !I.desktop ? Math.min(...I.buttons.filter(b => !b.hidden).map(b => b.y - b.rr)) : H;
         const ty = Math.min(H - 6 * s, controlTop - 8) - th;
-        c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(tx, ty, tw, th); c.fillStyle = '#58ff86'; c.fillRect(tx, ty, 2, th); c.textAlign = 'left'; c.fillStyle = '#dfe5ec'; lines.forEach((l, i) => c.fillText(l, tx + 8 * s, ty + fs * 1.05 + 2 * s + i * fs * 1.25)); c.globalAlpha = 1;
+        c.fillStyle = '#061017ed'; c.fillRect(tx, ty, tw, th); c.fillStyle = '#ffba58'; c.fillRect(tx, ty, 2, th); c.textAlign = 'left'; c.fillStyle = '#dfe5ec'; lines.forEach((l, i) => c.fillText(l, tx + 8 * s, ty + fs * 1.05 + 2 * s + i * fs * 1.25)); c.globalAlpha = 1;
       }
     }
     if (U.fade > 0) { c.fillStyle = `rgba(0,0,0,${U.fade})`; c.fillRect(0, 0, W, H); }

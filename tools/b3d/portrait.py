@@ -19,7 +19,7 @@ P = dict(
     boss=dict(az=24, up=-.16, head=(-.18, .0, .0), chest=(-.1, .02, 0), key=-1, rim=(1.0, .32, .12), rimE=1000, keyE=520, keyC=(.75, .85, 1), pose='port', dist=2.9, tz=-.06, scale=1.0),
     surgeon=dict(az=-20, up=.02, head=(.26, .12, .06), chest=(.1, .05, 0), key=1, rim=(.25, 1.0, .8), rimE=900, keyE=240, keyC=(1, .9, .8), pose='blade', dist=2.5, tz=-.05),
     vane=dict(az=30, up=-.06, head=(-.34, .34, -.04), chest=(-.12, .04, 0), key=-1, rim=(1.0, .2, .16), rimE=900, keyE=230, keyC=(1, .86, .74), pose='low', dist=2.5, tz=-.02),
-    guard=dict(az=-24, up=.04, head=(.2, .06, 0), chest=(.14, .05, 0), key=1, rim=(.4, .62, 1.0), rimE=800, keyE=250, keyC=(1, .84, .7), pose='low', dist=2.5, tz=-.05),
+    guard=dict(az=-34, up=.035, head=(.023, -.045, .018), chest=(.11, .054, 0), key=1, rim=(.25, .60, .90), rimE=516, keyE=210, keyC=(1, .64, .43), pose='low', dist=2.84, tz=.017),
     officer=dict(az=26, up=.0, head=(-.24, .1, .03), chest=(-.14, .05, 0), key=-1, rim=(.45, .62, 1.0), rimE=800, keyE=250, keyC=(1, .8, .62), pose='low', dist=2.5, tz=-.04),
 )[ID]
 
@@ -35,7 +35,20 @@ def face(ch):
         add(C.ball('eye%d' % sx, .011 * hk, .008 * hk, .008 * hk, eye, at=(sx * .034 * hk, .104 * hk, .127 * hk)))
         add(C.ball('cheek%d' % sx, .022 * hk, .022 * hk, .014 * hk, base, at=(sx * .054 * hk, .07 * hk, .1 * hk)))
     add(C.ball('nbridge', .011 * hk, .016 * hk, .034 * hk, base, at=(0, .104 * hk, .118 * hk)))
-    add(C.ball('chin', .034 * hk, .03 * hk, .026 * hk, base, at=(0, .082 * hk, .018 * hk)))
+    if ID == 'guard':
+        # A continuous jaw plane keeps the side-lit chin connected to the cheeks.
+        add(C.loft('jaw',[(0,.032,-.005,.036,.062),(0,.031,.019,.062,.069),
+                          (0,.026,.047,.079,.07),(0,.018,.088,.085,.079)],base,n=2.8))
+        shade = C.mat('shade',(.009,.018,.026),.1,metal=.62,coat=1)
+        rim = C.mat('shade_rim',(.27,.19,.11),.27,metal=.86)
+        for sx in (-1,1):
+            ch.add(C.ball('lens%d'%sx,.043,.013,.024,shade),'H','U',
+                   C.T(sx*.042,.11,.128) @ C.Rz(-sx*.48))
+            ch.add(C.box('temple%d'%sx,.005,.09,.005,rim),'H','U',
+                   C.T(sx*.087,.045,.134) @ C.Rz(sx*.12))
+        add(C.box('bridge',.025,.005,.005,rim,at=(0,.124,.135)))
+    else:
+        add(C.ball('chin', .034 * hk, .03 * hk, .026 * hk, base, at=(0, .082 * hk, .018 * hk)))
     if mask:   # eye slot of the balaclava shows a strip of skin
         add(C.ball('slot', .062 * hk, .018 * hk, .012 * hk, skin, at=(0, .09 * hk, .128 * hk)))
     else:
@@ -106,6 +119,9 @@ def main():
     light('rim', 'SPOT', (-ks * 1.35 * k, -1.45 * k, hz + .6 * k), P['rim'], P['rimE'] * 1.5 * k * k, size=.2, spot=36)
     light('rim2', 'SPOT', (ks * 1.3 * k, -1.8 * k, hz + .2 * k), P['rim'], P['rimE'] * .6 * k * k, size=.3, spot=40)
     light('fill', 'AREA', (-ks * 1.6 * k, 1.6 * k, hz - .5 * k), (.3, .42, .7), 1.2 * k * k, size=2.0)
+    if CH == 'guard':
+        # Bounce from the warm shopfront below the cap brim.
+        light('shopfront','AREA',(.82,1.5,hz-.09),(1,.59,.32),12,size=1.25)
     # backdrop: a dark wall a few metres back with a low pool of light behind the shoulders, plus haze
     wm = C.mat('wall', (.05, .055, .065), .85, bump=.6, bscale=7)
     fwd = (V((0, 0, hz)) - pos); fwd.z = 0; fwd.normalize(); wc = V((0, 0, hz)) + fwd * 2.4

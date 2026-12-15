@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 164" fill="#f4f0e5">
+  <title>Hollow Point</title>
+  <defs>
+    <path id="o" fill-rule="evenodd" d="M13 0H44L57 12V65L44 77H13L0 65V12ZM22 16L19 19V58L22 61H35L38 58V19L35 16Z"/>
+    <path id="l" d="M0 0H19V60H50V77H0Z"/>
+    <mask id="scratches">
+      <path fill="white" d="M0 0H396V164H0Z"/>
+      <path stroke="#333" opacity=".6" d="M38 39L114 32M52 40L76 37M190 52L256 47M315 14L369 9M127 124L181 117M34 153L107 145M306 139L240 146M349 61L389 56"/>
+      <path stroke="#111" stroke-width=".7" d="M6 56L89 50M108 20L164 15M60 106L200 94M260 71L314 64M220 153L305 145M186 72L249 65M150 137L223 130"/>
+    </mask>
+  </defs>
+  <g mask="url(#scratches)">
+    <path d="M0 0H19V29H37V0H56V77H37V46H19V77H0Z"/>
+    <use href="#o" x="65"/><use href="#l" x="131"/><use href="#l" x="188"/><use href="#o" x="245"/>
+    <path d="M309 0H328L333 48L342 0H361L370 48L376 0H396L382 77H360L351 35L343 77H321Z"/>
+    <g transform="translate(0 87)">
+      <path fill-rule="evenodd" d="M0 0H45L57 12V41L45 53H19V77H0ZM19 16V37H34L38 33V20L34 16Z"/>
+      <use href="#o" x="65"/>
+      <path d="M132 0H151V77H132ZM162 0H181L201 40V0H219V77H201L180 36V77H162ZM227 0H287V17H267V77H247V17H227Z"/>
+    </g>
+  </g>
+  <g stroke="#ffb54c" fill="none" transform="translate(349 125)">
+    <circle r="30" stroke-width="3.5" stroke-dasharray="38 9.124" stroke-dashoffset="-4.6"/>
+    <path stroke-width="3.5" d="M-46 0H-15M15 0H46M0 -38V-15M0 15V38"/>
+    <path fill="#ffb54c" d="M0 -6L6 0L0 6L-6 0Z"/>
+  </g>
+</svg>

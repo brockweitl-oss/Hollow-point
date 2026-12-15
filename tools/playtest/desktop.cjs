@@ -79,8 +79,10 @@ module.exports = async function desktop(page) {
   }
   await loadTitle(false);
   await page.focus('#scr-title [data-go="brief"]');
-  await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.go), 'safe', 'Native Tab on title');
+  for (const key of ['night-shift', 'circuit', 'safe']) {
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.go), key, 'Native Tab on title');
+  }
   await deploy();
 
   await page.keyboard.press('m');

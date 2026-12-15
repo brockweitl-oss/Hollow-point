@@ -505,9 +505,18 @@
         if (clip.full) { put(clip.key, clip.frame, a, x, y)(); return; }
         uk = clip.key; uf = clip.frame;
       }
+      if (CH === 'guard' && moving && !limp && uk === 'u_low') {
+        const stride = run ? 'u_sprint' : 'u_stride';
+        if (has(stride) && A.get(CH,stride)) { uk = stride; uf = lf; }
+      }
       const shift = moving ? A.shoulderShift(an.gait, sp) * (this.state === 'combat' ? .45 : 1) : 0;
       const rc = an.rec.x * .05, bx = x + Math.cos(a) * rc - Math.sin(la) * shift, by = y + Math.sin(a) * rc + Math.cos(la) * shift;
-      const d1 = put(lk, lf, la, x, y), d2 = put(uk, uf, a, bx, by); d1(); d2();
+      const b = an.balance;
+      const loose = b && b.t === tm && (uk==='u_low' || uk==='u_stride' || uk==='u_sprint');
+      if (loose && !moving) la = b.feet;
+      const d1 = put(lk, lf, la, x, y);
+      const d2 = put(uk, uf, a + (loose ? b.yaw : 0), bx + (loose ? b.dx : 0), by + (loose ? b.dy : 0));
+      d1(); d2();
     }
   }
   HP.Enemy = Enemy;

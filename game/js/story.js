@@ -79,8 +79,8 @@
         n('k_ledge', 'ink', 'The ledger holds every name the Table ever paid. One of them signed for me.')], 0),
       post: sc('GLASS CEILING · AFTER', [
         n('t_guard', 'ink', 'Forty floors below Voss’s office, a red light blinks on the drive in my hand.'),
-        j('e_hood', 'amber', 'Drive\'s open. Your order was routed through Pier 9. Kessler\'s shop.'),
-        n('d_ship', 'cold', 'The Table\'s guns come in by water. So will I.')], 2),
+        j('e_hood', 'amber', 'Kessler signed both cheques at Pier 9. One went to the undertaker. The other went to a man still on his payroll.'),
+        n('d_ship', 'cold', 'I know what a funeral costs. The second cheque is exactly one month of my old salary.')], 2),
       radio: { start: 'Roof\'s clear for now. Find your way down.', 'obj:drive': 'Drive\'s yours. Helipad. They know it\'s the only way out.' },
     },
     docks: {
@@ -90,8 +90,8 @@
         n('d_door', 'ink', 'Kessler loaded the van for the men who came to Harrow Street. I looked it up.')], 1),
       post: sc('DEAD FREIGHT · AFTER', [
         n('d_door', 'amber', 'Kessler ran his pier like a barracks. He died like a clerk.'),
-        j('e_hood', 'amber', 'Manifest has a new line. A retainer, paid monthly. Name of Cassius Vane.'),
-        n('e_suit', 'red', 'They did not leave my chair empty a week.')], 0),
+        j('e_hood', 'amber', 'Found the second cheque on the manifest. Cassius Vane cashed it the morning of your funeral.'),
+        n('e_suit', 'red', 'He was on the clock before they lowered the coffin.')], 0),
       radio: { start: 'Marksmen first. Their beams give them away.', 'obj:manifest': 'Manifest\'s in hand. Kessler is pulling men in.', 'obj:kessler': 'Kessler\'s down. The water is your way out.' },
     },
     audit: {
@@ -381,9 +381,10 @@
   // ------------------------------------------------------------------ what has been seen, what is owed
   const seen = k => !!ST().seen[k], mark = k => { ST().seen[k] = 1; };
   function pendingPre(m) { const q = [], a = ACT_OF[m.id]; if (a && !seen('act:' + a)) { q.push(ACTS[a]); mark('act:' + a); } if (!seen('pre:' + m.id)) { const s = S.scene('pre', m.id); if (s) { q.push(s); mark('pre:' + m.id); } } if (q.length) HP.saveProfile(); return q; }
-  const fresh = () => { const P = HP.profile; return !Object.keys(P.cleared || {}).length && !Object.keys(P.best || {}).length; };
+  const fresh = () => ![...Object.keys(HP.profile.cleared || {}), ...Object.keys(HP.profile.best || {})].some(id => !id.startsWith('ns_'));
   { const P = HP.profile, st = ST(); if (!st.pro && !fresh()) st.pro = 1; if (P.mission === 'prologue') P.mission = 'tower'; }
   const needPrologue = () => !ST().pro && !!HP.missions.prologue && fresh();
+  S.needsIntro = needPrologue;
 
   // ------------------------------------------------------------------ Story list: a title button and a safehouse tab
   const nameOf = id => (HP.missions[id] && HP.missions[id].name) || NAMES[id] || id.toUpperCase();
@@ -422,6 +423,9 @@
     for (const [act, start, end] of acts) h += group(ACTS[act].title, ORDER.slice(start, end), act);
     const sides = HP.CAMPAIGN.filter(id => !ORDER.includes(id) && (S.scene('pre', id) || S.scene('post', id)));
     if (sides.length) h += group('Side contracts', sides);
+    const night = HP.nightShift?.chapters.flat().filter(id => cleared[id] || seen('pre:' + id));
+    if (night?.length) h += group('Night Shift', night);
+    if (HP.afterHours && cleared.tower) h += group('After Hours', HP.afterHours.ids);
     return h;
   }
   { const d = el('div', { id: 'scr-story', class: 'screen scr-x' }, '<div class="ox-top"><div><h2>Story archive</h2></div><button class="primary" data-go="storyback">Done</button></div><div id="st-body"></div>'); document.body.insertBefore(d, $('rot'));
@@ -534,7 +538,7 @@
     if (CS.open) { CS.done = null; CS.close(); }
     if (w === 'brief' && !S.skipAll) {
       if (HP.profile.mission === 'prologue' && ST().pro) HP.profile.mission = Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower';
-      if (needPrologue()) { if (U.screen !== 'title' && U.screen !== 'safe') go0('title'); startPrologue(false); return; }
+      if (!HP.mission().night && needPrologue()) { if (U.screen !== 'title' && U.screen !== 'safe') go0('title'); startPrologue(false); return; }
       const q = pendingPre(HP.mission()); go0('brief'); if (q.length) CS.play(q, null); return;
     }
     if (w === 'title' && Tut.on) { Tut.on = false; U.tip = null; HP.profile.mission = Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower'; if (!Tut.replay) HP.save('resume', null); Tut.replay = false; HP.saveProfile(); }

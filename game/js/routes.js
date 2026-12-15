@@ -262,6 +262,7 @@
         c.fillStyle = '#e1e7e8'; c.fillText(r.name, x, y); break;
       }
     }
+    HP.waypoints.editor(cv,m,lv,w,h,false,()=>drawIntel(cv,m,lv));
   }
   const faces = {
     gala: [['Ansel Corvin',0],['Viktor Hale',1]], club: [['Anton Rusk',2]],
@@ -279,8 +280,13 @@
   function intelHTML(m) {
     const nl = m.levels.length, names = m.levelNames || [], cnt = k => (m[k] || []).length, g = (m.enemies || []).filter(e => !(e[5] && (e[5].tag || e[5].vip || e[5].boss))).length;
     let h = '<div class="rt-h">INTEL</div>' + portraits(m); if (nl > 1) h += '<div class="rt-lv">' + m.levels.map((_, i) => `<button aria-pressed="${i === intelLv}" data-lv="${i}" class="${i === intelLv ? 'on' : ''}">${names[i] || 'LEVEL ' + (i + 1)}</button>`).join('') + '</div>';
-    h += '<canvas id="rt-map" aria-label="Floor plan and contract intel"></canvas><div class="rt-key"><canvas data-map-symbol="player"></canvas>insertion <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <canvas data-map-symbol="up"></canvas>stairs up <canvas data-map-symbol="down"></canvas>stairs down' + ((m.links || []).some(link => link.passage) ? ' <canvas data-map-symbol="passage"></canvas>passage' : '') + (m.secroom ? ' <i style="background:#0d1a24;border:2px solid #8fd0ff"></i>security room' : '') + ' <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
-    h += '<div class="rt-rule">' + g + ' guards on site, ' + cnt('cameras') + ' cameras, ' + cnt('lasers') + ' tripwires, ' + cnt('alarms') + ' alarm panels (all must be cut to silence the alarm), ' + (m.generator ? 'breaker with a backup generator' : 'breaker, no backup') + (m.reinforce && m.reserve !== 0 ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
+    h += '<span id="brief-notes"></span><canvas id="rt-map" aria-label="Floor plan and contract intel"></canvas><div class="rt-key"><canvas data-map-symbol="player"></canvas>insertion <i style="background:#ff5a4a;border-radius:50%"></i>guard post, dashes = patrol <i style="background:#ffd060;transform:rotate(45deg)"></i>objective <i style="background:#ffb030"></i>alarm panel <i style="background:#58a6ff"></i>breaker <i style="background:#8fd0ff"></i>camera <canvas data-map-symbol="up"></canvas>stairs up <canvas data-map-symbol="down"></canvas>stairs down' + ((m.links || []).some(link => link.passage) ? ' <canvas data-map-symbol="passage"></canvas>passage' : '') + (m.secroom ? ' <i style="background:#0d1a24;border:2px solid #8fd0ff"></i>security room' : '') + ' <i style="background:#7fe0a0;transform:rotate(45deg)"></i>exit' + (cnt('anchors') ? ' <i style="border:2px solid #7fd0a0;border-radius:50%;background:none"></i>rope point' : '') + '</div>';
+    const features = [g + ' guards on site'];
+    if (cnt('cameras')) features.push(cnt('cameras') + (cnt('cameras') === 1 ? ' camera' : ' cameras'));
+    if (cnt('lasers')) features.push(cnt('lasers') + (cnt('lasers') === 1 ? ' tripwire' : ' tripwires'));
+    if (cnt('alarms')) features.push(cnt('alarms') === 1 ? '1 alarm panel' : cnt('alarms') + ' alarm panels (all must be cut to silence the alarm)');
+    if (cnt('power')) features.push(m.generator ? 'breaker with a backup generator' : 'breaker, no backup');
+    h += '<div class="rt-rule">' + features.join(', ') + (cnt('alarms') && m.reinforce && m.reserve !== 0 ? '. Kill squad of ' + m.reinforce.squad.length + ' on any alarm.' : '.') + ((m.intel && m.intel.notes) || []).map(t => ' ' + t).join('') + '</div>' + (HP.vary ? '<div class="rt-rule" style="color:#d9a441">' + HP.vary.line() + '</div>' : '');
     return h;
   }
   function paint() {

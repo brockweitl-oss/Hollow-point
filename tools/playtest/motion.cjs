@@ -141,10 +141,17 @@ module.exports = async page => {
     return {x:button.x,y:button.y};
   });
   await page.waitForFunction(()=>!HP.input.buttons.find(b=>b.id==='action').hidden);
-  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...actionButton,id:2}]});
-  // This fixture advances the simulation explicitly. Consume the real touch edge.
+  // G.start() leaves the boot loop parked. Consume the genuine touch edge in
+  // this task, after the game's canvas handler and before the next endFrame().
+  // A second CDP round trip can arrive after the edge has already been cleared.
   await page.evaluate(()=>{
-    if(!HP.bag.open) HP.game.player.update(.016,.016);
+    document.querySelector('#game').addEventListener('touchstart',()=>{
+      if(!HP.input.pressed.action)throw Error('ACT touch edge missing');
+      HP.game.player.update(.016,.016);
+    },{once:true});
+  });
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...actionButton,id:2}]});
+  await page.evaluate(()=>{
     if(!HP.bag.open || HP.bag.src?.c!==HP.game.boxes[1]) throw Error('ACT opened the wrong loot container');
   });
   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

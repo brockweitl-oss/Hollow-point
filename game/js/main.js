@@ -31,6 +31,8 @@
     if (F.hitstop > 0) { F.hitstop -= rdt; F.update(0, rdt); return; }
     const dt = rdt * F.timeScale; G.time += dt; const p = G.player;
     p.update(dt, rdt); p.lowShown = !!p.lowCtx && p.state === 'normal' && !p.dead && !p.hidden && (!p.ctx || p.ctx.kind === 'vault'); if (p.lowShown) p.ctx = p.lowCtx;   // light switch: last in the ACT ranking
+    HP.waypoints.advance();
+    HP.specialties.tick(dt);
     for (const e of G.enemies) e.update(dt);
     G.updateBullets(dt); G.updateDoors(dt); G.updateAlarm(dt); G.updateTactics(dt); G.updateSecurity(dt);
     for (let i = G.noises.length - 1; i >= 0; i--) { G.noises[i].t += dt; if (G.noises[i].t > .5) G.noises.splice(i, 1); }
@@ -45,7 +47,7 @@
   function loop(t) {
     requestAnimationFrame(loop); if (HP.opt && HP.opt.fps === 30 && t - last < 29) return; const rdt = Math.min(.05, (t - last) / 1000 || 0); last = t;
     if (running) update(rdt); else { I.update(rdt); if (U.screen === 'pause' && I.pressed.pause) HP.go('resume'); }
-    if (G.player) R.frame(running ? rdt * F.timeScale : 0, running ? rdt : 0);
+    if (G.player && U.screen !== 'title') R.frame(running ? rdt * F.timeScale : 0, running ? rdt : 0);
     if (window.hpDeviceTest) window.hpDeviceTest.frame(t, running && U.screen === 'play', G);
     I.endFrame();
   }

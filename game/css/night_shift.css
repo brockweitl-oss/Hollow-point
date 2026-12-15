@@ -1,0 +1,72 @@
+#scr-night-shift {
+  color: #f5efe1;
+  background: #081018;
+  text-align: left;
+  justify-content: flex-start;
+  isolation: isolate;
+}
+#scr-night-shift, #scr-night-shift * { touch-action: pan-y }
+#scr-night-shift::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, #081018f7 4%, #081018be 53%, #0b1723ad),
+    linear-gradient(0deg, #081018, transparent 85%), var(--scene) center / cover;
+}
+.ns-file { width: min(100%, 986px); margin: auto; padding: 12px 0 }
+.ns-file header, .ns-file nav { display: flex; align-items: center; gap: 12px }
+.ns-file header { justify-content: space-between; border-bottom: 1px solid #546069; padding-bottom: 14px }
+.ns-file small, .ns-file em {
+  display: block;
+  font: 750 11px/1.4 system-ui;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  color: #89d3cb;
+}
+.ns-file em { color: #ffba58; margin-top: 14px }
+.ns-file h2, .ns-file h3 { margin: 0; color: inherit; letter-spacing: -.03em; font-weight: 850 }
+.ns-file h2 { font-size: clamp(25px, 4vw, 46px); line-height: 1.12 }
+.ns-file h3 { font-size: clamp(28px, 4.5vw, 56px); line-height: 1; margin-top: 10px }
+.ns-body { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 6vw, 88px); align-items: center; padding: clamp(16px, 4vh, 56px) 0 }
+.ns-body p { font: 500 clamp(15px, 1.6vw, 19px)/1.5 system-ui; color: #e2e7ec; max-width: none; margin: 18px 0 0; letter-spacing: 0; text-transform: none }
+.ns-body aside { color: #89d3cb; font: 500 15px/1.5 system-ui; margin-top: 16px; padding-left: 14px; border-left: 2px solid }
+.ns-progress { display: flex; gap: 5px; margin-bottom: 16px }
+.ns-progress i { background: #46525d; height: 3px; width: min(25%, 64px) }
+.ns-progress i.current { background: #ffba58 }
+.ns-progress i.complete { background: #89d3cb }
+.ns-choices { display: grid; gap: 10px }
+.ns-choices p { font: 500 13px/1.4 system-ui; color: #becad4; margin: 0 }
+.ns-file button, button.ns-entry { white-space: normal; min-height: 44px; border: 1px solid #4b606d; color: #f5efe1; background: #101d28ed; padding: 12px }
+.ns-file .ns-route, .ns-file nav button {
+  text-transform: none;
+  font: 650 15px/1.35 system-ui;
+  letter-spacing: 0;
+  text-align: left;
+}
+.ns-file .ns-route { padding: clamp(12px, 2.4vh, 24px); border-left: 3px solid #89d3cb }
+.ns-file strong { display: block; font-size: clamp(19px, 2.2vw, 25px); margin: 4px 0 }
+.ns-file .ns-route span { color: #c8d2da; font-size: 14px; font-weight: 450 }
+.ns-file button:is(:focus-visible,:hover), button.ns-entry:is(:focus-visible,:hover) { border-color: #ffba58; background: #203141 }
+.ns-file nav { flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #435461 }
+.ns-file nav button { flex: 1 1 190px }
+button.ns-entry { width: 100%; margin: 12px 0; color: #89d3cb }
+@media(max-width: 650px) {
+  .ns-body { grid-template-columns: 1fr }
+  .ns-file { padding-top: 0 }
+  .ns-file header button { padding: 8px; font-size: 11px }
+  .ns-file em { margin-top: 8px }
+}
+@media(max-height: 510px) and (min-width: 651px) {
+  .ns-file { padding: 0 }
+  .ns-file header { padding-bottom: 7px }
+  .ns-file h2 { font-size: 23px }
+  .ns-body { padding: 9px 0; gap: 20px }
+  .ns-body p, .ns-body aside { margin-top: 7px; font-size: 14px }
+  .ns-choices { gap: 5px }
+  .ns-choices p { margin: 0; font-size: 12px }
+  .ns-file .ns-route { padding: 8px 12px }
+  .ns-file strong { font-size: 18px; margin: 1px 0 }
+  .ns-file .ns-route span { font-size: 13px }
+  .ns-file em { margin-top: 4px; font-size: 10px }
+}

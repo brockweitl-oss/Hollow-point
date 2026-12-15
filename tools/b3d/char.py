@@ -200,6 +200,30 @@ class Char:
             s.add(loft('zip_neck', [(0, .006, .27 * k, .087 * k, .083 * k), (0, .006, .34 * k, .068 * k, .066 * k)], vest, seg=16, solid=.005), 'C', 'U')
             s.add(loft('back_yoke', [(0, -.095 * k, .1 * k, .10 * w * k, .044 * k), (0, -.087 * k, .22 * k, .156 * w * k, .059 * k), (0, -.054 * k, .276 * k, .134 * w * k, .052 * k)], vest, n=2.6), 'C', 'U')
             s.add(box('yoke_tab', .041 * k, .019 * k, .032 * k, polymer, at=(0, -.145 * k, .195 * k)), 'C', 'U')
+            # Wraith's storm shell. Keep the head free to turn inside the crescent
+            # collar. The broken shoulder chevron stays legible at phone scale.
+            shell = mat('storm_shell', (.011, .024, .03), .49, bump=.32, bscale=94, coat=.56)
+            welt = mat('storm_welt', (.066, .115, .123), .46, bump=.3, bscale=115, metal=.18)
+            stripe = mat('harrow_copper', (.84, .25, .044), .46, metal=.14, emit=(.4, .08, .012), estr=.34)
+            for sx in (-1, 1):
+                at = T(sx * .207, .0, .273) @ Ry(sx * .19)
+                s.add(loft('shell%d' % sx, [(0, 0, -.055, .092, .115), (0, 0, .04, .098, .117),
+                         (0, -.002, .064, .078, .102), (0, -.004, .073, .06, .084)],
+                         shell, n=3, solid=.006), 'C', 'U', at)
+                s.add(box('welt%d' % sx, .022, .167, .014, welt, bev=.004), 'C', 'U', at @ T(sx*.046, -.004, .071))
+                s.add(box('clasp%d' % sx, .056, .052, .02, polymer, bev=.006), 'C', 'U', at @ T(-sx*.038, -.055, .076))
+                if sx < 0:
+                    for j, y in enumerate((-.031,.038)):
+                        s.add(box('chevron%d' % j, .038, .081, .011, stripe, bev=.003), 'C', 'U',
+                              at @ T(.002, y, .085) @ Rz((1 - 2*j) * .43))
+            arc = (pi/2 + .95, 5*pi/2 - .95)
+            s.add(loft('storm_neck', [(0, -.026, .235, .12, .117), (0, -.035, .304, .155, .135),
+                       (0, -.029, .356, .148, .128)], shell, seg=22, arc=arc, sub=1, solid=.014), 'C', 'U')
+            s.add(loft('welt_neck', [(0, -.029, .342, .153, .132), (0, -.029, .356, .149, .129)],
+                       welt, seg=22, arc=arc, sub=0, solid=.008), 'C', 'U')
+            for sx in (-1, 1):
+                s.add(ball('phones%d' % sx, .027, .046, .055, polymer, at=(sx*.104, -.009, .129)), 'H', 'U')
+                s.add(box('band%d' % sx, .014, .065, .034, welt, bev=.006, at=(sx*.127, -.009, .134)), 'H', 'U')
         if sp.get('collar'):   # popped coat collar: open at the front
             s.add(loft('collar', [(0, -.005, .28 * k, .105 * k, .096 * k), (0, -.014, .33 * k, .125 * k, .108 * k), (0, -.026, .38 * k, .152 * k, .128 * k)], top, seg=14, arc=(pi / 2 + .75, 5 * pi / 2 - .75), sub=1, solid=.012), 'C', 'U')
             for sx in (1, -1):   # lapels
@@ -282,6 +306,40 @@ class Char:
             if hm == 'clear':
                 s.add(loft('visorc', [(0, .0, .05 * hk, .114 * hk, .15 * hk), (0, .0, .19 * hk, .118 * hk, .156 * hk)], mat('visorc', (.35, .45, .5), .05, metal=.3, coat=1), seg=14, arc=(pi / 2 - 1.2, pi / 2 + 1.2), sub=1, solid=.005), 'H', 'U')
         # --- specialist kit: cowl, cap, hat, backpack, crosses, arm bands, bite sleeve, blade
+        if sp.get('livery'):
+            # Table staff wear the same double bar on both shoulders. The offset
+            # crown and elliptical peak follow the head, independent of the coat.
+            braid = mat('house_braid', (.71, .50, .24), .39, metal=.28, bump=.12, bscale=96)
+            cord = mat('house_cord', (.47, .012, .019), .62, bump=.15, bscale=84, emit=(.76,.018,.02), estr=.26)
+            felt = mat('house_felt', (.022, .032, .057), .74, bump=.34, bscale=140)
+            hide = mat('house_hide', (.012, .014, .021), .34, bump=.13, bscale=80, coat=.37)
+            inset = mat('house_lining', (.112, .139, .175), .57, bump=.21, bscale=120)
+            arc = (pi/2+.80, 5*pi/2-.80)
+            s.add(loft('coat_collar', [(0,-.02,.20,.19,.135),(0,-.026,.268,.20,.14),
+                       (0,-.025,.308,.151,.123),(0,-.027,.353,.11,.098)], inset,
+                       seg=24, arc=arc, sub=1, solid=.01), 'C','U')
+            for sx in (-1, 1):
+                seam = T(sx*.205,-.008,.305) @ Rz(sx*.08) @ Ry(sx*.19)
+                s.add(box('tab%d' % sx, .152,.096,.023,hide,bev=.009),'C','U', seam)
+                s.add(box('house_bar%d' % sx, .061,.091,.009,cord,bev=.003),'C','U',
+                      seam @ T(.03*sx,0,.015))
+                s.add(box('braid%d' % sx, .017,.09,.008,braid,bev=.002),'C','U',
+                      seam @ T(-.019*sx,0,.016))
+                s.add(cyl('button%d' % sx,.012,.009,braid,axis='Z'),'C','U',
+                      seam @ T(-.05*sx,0,.012))
+            peak = T(0,.03,.141) @ Rx(.095)
+            s.add(loft('crown',[(0,-.005,.155,.103,.12),(0,-.008,.199,.11,.126),
+                       (0,.016,.255,.143,.143),(0,.019,.270,.139,.14),(0,.014,.277,.105,.119),
+                       (0,0,.282,.047,.062)],felt,seg=32,n=2.15),'H','U')
+            s.add(loft('cord',[(0,-.004,.163,.106,.122),(0,-.004,.199,.115,.129)],cord,sub=0,solid=.003),'H','U')
+            s.add(loft('piping',[(0,.016,.251,.142,.144),(0,.019,.263,.142,.143)],cord,sub=0,solid=.004),'H','U')
+            # A shallow top seam catches the overhead light as the head turns.
+            for sx in (-1,1):
+                s.add(box('seam%d' % sx,.008,.175,.008,inset,bev=.003),'H','U',
+                      T(.047*sx,.01,.277) @ Rz(.19*sx))
+            s.add(ball('peak',.112,.092,.011,hide,at=(0,.092,.004)),'H','U',peak)
+            s.add(box('crest',.036,.008,.036,braid,bev=.003),'H','U',T(0,.144,.222) @ Rx(-.56) @ Ry(pi/4))
+            s.add(box('crest_inset',.014,.009,.014,cord,bev=.002),'H','U',T(0,.149,.22) @ Rx(-.56) @ Ry(pi/4))
         if sp.get('cowl'):
             hd = mat(CHAR + '_hood', c.get('hood', c['top']), .85, bump=.8, bscale=60, wave=True)
             s.add(loft('cowl', [(0, -.02, .02 * hk, .1 * hk, .11 * hk), (0, -.012, .1 * hk, .118 * hk, .14 * hk), (0, -.008, .19 * hk, .112 * hk, .136 * hk), (0, -.012, .255 * hk, .075 * hk, .095 * hk), (0, -.03, .285 * hk, .02 * hk, .03 * hk)], hd, n=2.3), 'H', 'U')
@@ -450,6 +508,35 @@ def upper(S, wc, mode, i, n, crouch=False, shield=False):
         p['head'][1] += .18
         if shield and i < 3: hL = 'shield'
     p['wpn'] = [x, y, z, wy, wp, wr]; p['hL'] = hL
+    return p
+
+def guard_torso(S, wc, i, run=False, idle=False):
+    """Follow the same eight contacts as legs(). The head counterbalances
+    the shoulder turn. Lateral shift is applied once, by the runtime."""
+    p = upper(S, wc, 'low', 0, 3)
+    a = 2*pi*i/8
+    if idle:
+        # One slow breath, followed by a shorter pause with weight on the left.
+        breath = sin(a) + .17*sin(2*a+.32)
+        p['pel'][0] -= .012*cos(a)
+        p['chest'][0] += .046*cos(a-.33)
+        p['chest'][1] -= .037*breath
+        p['chest'][2] = -.023*cos(a-.75)
+        p['head'][0] += .17*sin(a+.4)
+        p['head'][1] += .028*sin(a-.6)
+        return p
+    strength = 1 if run else .58
+    p['pel'][2] -= (.046 if run else .014) + strength*.032*cos(2*a)
+    p['chest'][0] -= strength*.265*cos(a-.14)
+    p['chest'][1] += (.212 if run else .042) + strength*.039*cos(2*a-.35)
+    p['chest'][2] = -.075*strength*sin(a-.28)
+    p['head'][0] += .228*strength*cos(a-.37)
+    p['head'][1] -= (.18 if run else .04) + .035*strength*cos(2*a-.68)
+    p['head'][2] = .056*strength*sin(a-.62)
+    # The trailing shoulder opens farther as the stride lengthens.
+    for side,sign in [('R',1),('L',-1)]:
+        swing = sign*cos(a-.31)
+        p['e'+side] = (sign*(.73+.15*swing),-.31-.34*strength*swing,-.6-.08*swing)
     return p
 
 def step(u, stride, lift):
@@ -877,8 +964,9 @@ SPECS = {
               stealth_suit=True, harness=True, hair='cropped', nvg=True, holster=True, watch=True, earpiece=True,
               kneepad=True, elbowpad=True, top_rough=.7, top_bump=145, wet=.16,
               weapons=['pistol', 'smg', 'shotgun', 'rifle'], props=True),
- 'guard': dict(col=dict(top=(.035, .036, .042), pant=(.032, .033, .038), vest=(.03, .03, .034), skin=(.6, .42, .34), hair=(.025, .02, .018), glove=(.5, .36, .3)),
-               skirt=(.2, 1.12), shirt=(.55, .56, .6), hair='slick', earpiece=True, armband=True, wet=.4, top_bump=220, weapons=['pistol']),
+ 'guard': dict(col=dict(top=(.024, .044, .076), pant=(.018, .025, .038), vest=(.03, .03, .034), skin=(.6, .42, .34), hair=(.025, .02, .018), glove=(.5, .36, .3)),
+               skirt=(.27, 1.18), shirt=(.55, .56, .6), livery=True, earpiece=True, armband=True,
+               wet=.29, top_bump=168, top_rough=.54, weapons=['pistol']),
  'vip': dict(col=dict(top=(.3, .29, .27), pant=(.28, .27, .25), vest=(.3, .3, .3), skin=(.6, .42, .34), hair=(.45, .45, .46), glove=(.6, .42, .34)),
              skirt=(.2, 1.12), shirt=(.05, .05, .06), hair='slick', wet=.3, top_bump=220, weapons=['pistol'], w=1.06),
  'rifle': dict(col=dict(top=(.045, .05, .052), pant=(.042, .046, .048), vest=(.05, .052, .05), skin=(.5, .36, .3), hair=(.02, .02, .02), helm=(.05, .055, .055)),
@@ -942,7 +1030,13 @@ def anims(ch):
     else:
         wc = sp['weapons'][0]
         add('u_aim', 'U', 3, lambda i: upper(S, wc, 'aim', i, 3, shield=sh), 3); add('u_fire', 'U', 2, lambda i: upper(S, wc, 'fire', i, 3, shield=sh), 20, False)
-        add('u_low', 'U', 3, lambda i: upper(S, wc, 'low', i, 3, shield=sh), 2); add('u_reload', 'U', 4, lambda i: upper(S, wc, 'reload', i, 4, shield=sh), 4, False)
+        if sp.get('livery'):
+            add('u_low', 'U', 8, lambda i: guard_torso(S, wc, i, idle=True), 2.5)
+            add('u_stride', 'U', 8, lambda i: guard_torso(S, wc, i), 12)
+            add('u_sprint', 'U', 8, lambda i: guard_torso(S, wc, i, run=True), 14)
+        else:
+            add('u_low', 'U', 3, lambda i: upper(S, wc, 'low', i, 3, shield=sh), 2)
+        add('u_reload', 'U', 4, lambda i: upper(S, wc, 'reload', i, 4, shield=sh), 4, False)
         add('uc_aim', 'U', 2, lambda i: upper(S, wc, 'aim', i * 2, 4, True, shield=sh), 2); add('uc_fire', 'U', 2, lambda i: upper(S, wc, 'fire', i, 3, True, shield=sh), 20, False)
         add('f_hit', 'F', 2, lambda i: hit(S, wc, i, 2, sh), 10, False); add('f_choked', 'F', 6, lambda i: choked(S, i, 6), 9, False)
         add('u_radio', 'U', 3, lambda i: radio(S, wc, i, 3, sh), 3); add('u_scan', 'U', 4, lambda i: scan(S, wc, i, 4, sh), 3); add('f_melee', 'F', 4, lambda i: butt(S, wc, i, 4), 14, False)

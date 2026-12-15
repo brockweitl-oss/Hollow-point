@@ -68,7 +68,7 @@
   HP.missions = HP.missions || {};
   HP.missions.tower = {
     id: 'tower', name: 'GLASS CEILING', act: 'PROLOGUE',
-    brief: 'Ledger accountant Marek Voss keeps the syndicate\'s books on a drive in his penthouse office. Take it. Leave how you like.',
+    brief: 'I found your funeral in the Table’s accounts. Same date, two payments. Marek Voss keeps the original ledger on a drive in his penthouse safe. Bring me that drive and I can tell you who paid twice.',
     rain: 1, ambient: [0.23, 0.25, 0.32],
     levels: [L0, L1],
     ventPairs: [[1, 13, 10, 27, 13]], // service duct between rooftop HVAC units

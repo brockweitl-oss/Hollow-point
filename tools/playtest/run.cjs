@@ -5,6 +5,11 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
+  specialties: require('./specialties.cjs'),
+  kinetics: require('./kinetics.cjs'),
+  waypoints: require('./waypoints.cjs'),
+  'field-kits': require('./field-kits.cjs'),
+  'scene-art': require('./scene-art.cjs'),
   pace: require('./pace.cjs'), careers: require('./careers.cjs'),
   'utility-flight': require('./utility-flight.cjs'),
   wheel: require('./wheel.cjs'),

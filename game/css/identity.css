@@ -1,0 +1,180 @@
+/* Shared palette and layouts for the front end. */
+:root { --paper:#f5efe1; --gold:#ffba58; --sea:#89d3cb; --slate:#0b141b; --line:#cad9e330 }
+body .screen { scrollbar-color:#48646a #0a141a; scrollbar-width:thin }
+body .screen button.primary { background:var(--gold); color:#101416; border-color:var(--gold) }
+body .screen button.primary:hover { background:#ffd48d }
+body .screen button:focus-visible { outline:2px solid var(--sea); outline-offset:-3px }
+body .screen button.primary:focus-visible { outline-color:#181c1b }
+body #scr-title {
+  --menu:min(37vw,55vh,460px); --edge:max(6.5vw,env(safe-area-inset-left));
+  padding:3vh var(--edge); justify-content:center; touch-action:pan-y;
+  background:#060c11; isolation:isolate
+}
+body #scr-title::before { display:none }
+body #scr-title .bg { position:fixed; background-color:#071017 }
+body #scr-title .bg::before {
+  background-position:center top; filter:brightness(1.35) saturate(.82) contrast(1.08);
+  transform:scale(-1.06,1.06); transform-origin:50% 0
+}
+body #scr-title .bg::after {
+  background:linear-gradient(90deg,#030a0fef,#040d15b0 31%,#040d1500 62%),
+    linear-gradient(0deg,#02070dda,transparent 42%), radial-gradient(ellipse at 68% 25%,transparent 32%,#030b1275)
+}
+#rain { position:absolute; width:100%; height:100%; inset:0; pointer-events:none; mix-blend-mode:screen }
+body #scr-title .kicker {
+  position:fixed; bottom:max(16px,env(safe-area-inset-bottom)); right:3vw;
+  font:600 10px/1.2 monospace; color:#bdc5ca; margin:0; text-transform:uppercase; letter-spacing:.16em
+}
+body #scr-title .kicker::before { display:none }
+body #scr-title h1 { width:var(--menu); margin:0; font-size:inherit; filter:drop-shadow(0 2px 14px #03050866) }
+#scr-title h1 img { width:100%; display:block; height:auto }
+body #scr-title .title-nav { width:var(--menu); gap:5px; margin:clamp(17px,5vh,55px) 0 0 }
+body #scr-title .title-nav button {
+  display:flex; align-items:center; gap:.75em; padding:0 1em; flex-wrap:nowrap; color:var(--paper);
+  min-width:0; font:650 clamp(12px,1.7vh,15px)/1.15 var(--pz-cond); font-stretch:90%; letter-spacing:.075em;
+  border:0; background:#08131bb0; min-height:44px; touch-action:manipulation
+}
+body #scr-title .title-nav .title-lead {
+  min-height:clamp(46px,7.5vh,68px); background:linear-gradient(98deg,#182832ed,#0b171ec9);
+  border:1px solid var(--line); justify-content:flex-start
+}
+body #scr-title .title-lead strong { font-size:1.32em; font-weight:750; white-space:nowrap }
+body #scr-title .title-lead small {
+  margin-left:auto; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  color:#a8bfc7; text-transform:uppercase; font-size:.80em; letter-spacing:.09em
+}
+body #scr-title .title-nav button.primary {
+  background:linear-gradient(108deg,#ffcb76,#f7ae46 75%,#ffc368);
+  border-color:var(--gold); color:#0a1116; clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)
+}
+body #scr-title .title-nav button.primary small { color:#332511 }
+body #scr-title .title-nav .title-lead::after {
+  content:""; flex:none; width:7px; height:7px; border:solid currentColor; border-width:2px 2px 0 0;
+  transform:rotate(45deg); margin:0 4px 0 2px; transition:translate .18s
+}
+#scr-title button svg { flex:none; width:1.5em; height:1.5em; stroke:currentColor; fill:none; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round }
+#scr-title .title-lead:not(.primary) svg { color:var(--sea) }
+body #scr-title .title-links { margin-top:6px; gap:0 14px }
+body #scr-title .title-links button { background:none; padding:0 6px; color:#d7dfdf; border-top:1px solid var(--line) }
+body #scr-title .title-links svg { color:#a3b8bf; width:1.35em }
+body #scr-title .title-links .cr-title {
+  position:fixed; top:max(2.7vh,env(safe-area-inset-top)); right:max(3vw,env(safe-area-inset-right));
+  background:#051018b8; padding:0 15px; border:1px solid #dbefef45; font-size:12px;
+  max-width:36vw; display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden
+}
+body #scr-title .cr-title::before { content:""; display:inline-block; width:6px; height:6px; background:var(--sea); transform:rotate(45deg); margin-right:10px; vertical-align:2px }
+body #scr-title .title-nav button[hidden] { display:none }
+@media (hover:hover) {
+  body #scr-title .title-nav button:hover { background-color:#45636f87; border-color:var(--sea); color:white }
+  body #scr-title .title-nav button.primary:hover { background:#ffda95; color:#091017 }
+  body #scr-title .title-lead:hover::after { translate:4px }
+}
+@media (max-height:570px) and (orientation:landscape) {
+  body #scr-title { --menu:min(45vw,350px); --edge:max(4vw,env(safe-area-inset-left)); padding-block:8px }
+  body #scr-title h1 { width:min(var(--menu),63vh) }
+  body #scr-title:has(#tt-cont:not([hidden])) h1 { width:min(var(--menu),44vh) }
+  body #scr-title .title-nav { margin:12px 0 0; gap:3px }
+  body #scr-title .title-nav .title-lead { min-height:44px }
+  body #scr-title .title-links { margin-top:2px }
+  body #scr-title .title-links button { font-size:11px }
+  body #scr-title .title-nav .title-lead small { font-size:10px }
+}
+@media (orientation:portrait) {
+  body #scr-title { --edge:max(6vw,env(safe-area-inset-left)); --menu:min(100%,50vh,510px);
+    align-items:center; justify-content:flex-end; padding-bottom:max(5vh,env(safe-area-inset-bottom)) }
+  body #scr-title .bg::before { background-position:34% 0; background-size:auto 78% }
+  body #scr-title .bg::after { background:linear-gradient(0deg,#040a0f 12%,#061018e0 35%,#050f1780 64%,transparent 85%) }
+  body #scr-title h1 { width:min(var(--menu),39vh) }
+  body #scr-title .title-nav { margin:3.8vh 0 0 }
+  body #scr-title .title-nav .title-lead { min-height:clamp(44px,7vh,58px) }
+  body #scr-title .title-links .cr-title { max-width:65vw; top:max(14px,env(safe-area-inset-top)); right:var(--edge) }
+  body #scr-title .kicker { bottom:max(1.5vh,env(safe-area-inset-bottom)); right:var(--edge); font-size:9px }
+}
+@media (max-width:360px), (max-height:350px) {
+  body #scr-title .title-nav button { padding-inline:8px; font-size:11px }
+  body #scr-title .title-links { column-gap:4px }
+}
+@media (max-height:350px) and (orientation:landscape) {
+  body #scr-title h1 { width:40vh }
+  body #scr-title:has(#tt-cont:not([hidden])) h1 { width:26vh }
+  body #scr-title .title-nav { margin-top:5px }
+}
+@media (max-height:540px) and (orientation:portrait), (max-height:319px) {
+  body #scr-title { justify-content:safe center }
+}
+
+@media (orientation:portrait) {
+  body #scr-title .title-links .cr-title { top:auto; right:auto; bottom:max(5px,env(safe-area-inset-bottom)); left:var(--edge); padding:0; font-size:10px; background:none; border:none }
+  body #scr-title .kicker { bottom:max(21px,calc(env(safe-area-inset-bottom) + 16px)) }
+  body #scr-title { padding-bottom:max(56px,calc(env(safe-area-inset-bottom) + 48px)) }
+}
+body #scr-brief .bg::after { background:linear-gradient(135deg,#040b11f7,#060f18a8 50%,#0004),linear-gradient(0deg,#030910d9,transparent 48%) }
+body #scr-brief #br-text { color:#f6f3eb; line-height:1.52; margin-bottom:10px }
+body #scr-brief #br-text::before { width:46px; height:46px; margin-right:12px; border-bottom:2px solid var(--gold) }
+body #scr-brief #br-load { color:#c6d6d8; letter-spacing:.12em; font-size:12px }
+body #scr-brief #br-obj { border-color:#98acb94f; border-top:2px solid var(--gold); background:linear-gradient(146deg,#182832f0,#060e14ed); overflow-y:auto }
+body #scr-brief #br-obj::before { color:var(--gold) }
+body #scr-brief #br-obj li:not(.bonus)::before { border-color:var(--sea); transform:rotate(45deg) }
+body #scr-brief #br-name { color:var(--paper); letter-spacing:.045em }
+body #scr-brief .row button { background-color:#081016c9 }
+body #scr-brief .row .primary { background:var(--gold) }
+body #scr-brief .row .primary:hover { background:#ffd48d }
+#field-kits { margin:clamp(10px,3vh,28px) 0 0; max-width:490px; border-top:1px solid var(--line); padding-top:12px }
+#field-kits header { display:flex; justify-content:space-between; font:700 12px/1.4 var(--pz-cond); letter-spacing:.17em; text-transform:uppercase; color:var(--gold) }
+#field-kits header span { font-size:11px; letter-spacing:.08em; color:#bfced5 }
+#field-kits div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:8px }
+#field-kits button { background:#091219d9; padding:4px; font-size:13px; letter-spacing:.07em; min-height:44px }
+#field-kits button[aria-pressed=true] { color:#aeede2; background:#14312fef; border-color:var(--sea); box-shadow:inset 0 -2px var(--sea) }
+#field-kits button.earned::before { content:"✓ "; color:var(--gold) }
+#field-kits p { color:var(--paper); font-size:13px; margin:6px 0 2px }
+@media (min-width:1000px) and (min-height:570px) {
+  body #scr-brief.on { padding:clamp(22px,5vh,70px) 4.5vw; grid-template-columns:1fr 1fr; column-gap:5vw; row-gap:20px }
+  body #scr-brief #br-text { font-size:clamp(15px,1.2vw,19px) }
+  body #scr-brief #br-obj { padding:20px 22px; font-size:15px }
+  body #scr-brief #br-obj li::before { top:10px }
+  body #scr-brief #br-name { font-size:clamp(34px,4.5vw,76px); line-height:1 }
+  body #scr-brief .row { padding-top:14px; gap:6px }
+  body #scr-brief .row button { padding:7px clamp(7px,1vw,17px); font-size:12px }
+  body #scr-brief .brief-controls summary { color:#b3cdd5; font-size:14px }
+}
+@media (max-height:510px) and (orientation:landscape) {
+  #field-kits { padding-top:6px; margin-top:4px }
+  #field-kits div { margin-top:4px }
+  body #scr-brief #br-text { font-size:13px; line-height:1.35; margin-bottom:7px }
+  body #scr-brief #br-load { font-size:10px }
+  body #scr-brief #br-act { font-size:10px }
+  body #scr-brief .row button { padding-inline:8px }
+}
+@media (max-width:640px) {
+  body #scr-brief #br-obj { overflow:visible }
+  #field-kits button { font-size:12px }
+}
+body #scr-pause { background:linear-gradient(115deg,#04090ee6,#05101bc7); backdrop-filter:blur(6px) }
+body #scr-pause h2, body #scr-result h2, body #scr-training header h2, body #scr-opts header h2 { color:var(--paper); letter-spacing:.045em }
+body #scr-training,body #scr-opts { background:linear-gradient(108deg,#050d14f0,#0b181ff5),url(../assets/img/c_tower.jpg) center / cover }
+body #scr-training .lesson-card[aria-current=step] { border-top-color:var(--gold); background:linear-gradient(145deg,#463521,#12191d 82%) }
+body #scr-training .lesson-progress progress { accent-color:var(--gold) }
+body .screen .sf-card:hover:not(.lock), body .screen .sf-card.sel { border-color:var(--gold) }
+
+/* Preserve the mission name on small screens without wrapping the resume arrow. */
+body #scr-title #tt-cont.title-lead { flex-wrap:nowrap; justify-content:flex-start }
+@media (max-width:420px), (max-width:760px) and (orientation:landscape) {
+  body #scr-title #tt-cont strong { font-size:0 }
+  body #scr-title #tt-cont strong::before { content:"Resume"; font-size:15px }
+}
+@media (max-width:360px) and (orientation:portrait) {
+  body #scr-title:has(#tt-cont:not([hidden])) h1 { width:min(95%,34vh) }
+}
+
+body #scr-title .title-nav .title-lead { flex-wrap:nowrap }
+@media (orientation:landscape) and (max-height:350px) {
+  body #scr-title { padding-block:0; --menu:min(49vw,340px) }
+  body #scr-title .title-links .cr-title { min-width:0; padding-inline:8px; font-size:10px }
+  body #scr-title .title-nav button { gap:6px }
+  body #scr-title .title-nav .title-lead small { font-size:9px }
+}
+
+#brief-notes,#map-notes { color:#87dff3; font:600 11px/1.4 system-ui }
+#brief-notes { display:block; margin:5px 0 }
+#map-notes { margin-right:7px }
+#rt-map, #map-cv { touch-action:pan-y }

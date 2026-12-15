@@ -66,7 +66,7 @@
   HP.snapshot = () => snapshot();
   function snapshot() {
     const p = G.player, D = G.dir;
-    G.cp = { done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
+    G.cp = { notes: G.notes ? structuredClone(G.notes) : null, done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
       approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','shot','fight','calm','ko0','le0','sp0','alarm0','reason'].map(k => [k,G.rt[k]])) : null,
       contacts: G.rt?.on ? {
         history: structuredClone(G.rt.history), lastReport: G.gd?.radioAt, clock: G.cautionT || 0,
@@ -104,6 +104,8 @@
     U.addFeed('CHECKPOINT', '#7fe0a0');
   }
   function restore(cp) {
+    HP.fieldKits.equip(cp.stats?.fieldKit,cp.stats || {});
+    if (G.notes && Array.isArray(cp.notes) && G.notes.length === cp.notes.length && cp.notes.every(Array.isArray)) G.notes = structuredClone(cp.notes);
     const p = G.player, D = G.dir; for (const k of cp.done) if (G.obj[k]) G.obj[k].done = true; for (const k of cp.done) D.seen[k] = 1;
     if (cp.approach && G.rt?.on) {
       Object.assign(G.rt,cp.approach);
@@ -285,7 +287,7 @@
     if (!win) { if (G.cp && G.player.dead) G.cp.stats.checkpointDeath = true; if (G.failWhy) $('res-sub').textContent = G.failWhy; G.failWhy = null; return; }
     P.cleared[m.id] = 1; const mine = P.chal[m.id] || (P.chal[m.id] = {}); let h = '<div style="display:block;grid-column:1/-1;margin-top:8px;border-top:1px solid rgba(255,255,255,.15);border-bottom:0;padding-top:6px;text-align:left;font-size:12px;line-height:1.6">';
     for (const q of HP.challenges(m)) { const ok = q.ok(G.stats, m), fresh = ok && !mine[q.id]; if (fresh) { mine[q.id] = 1; P.gold += REWARD; } h += `<div style="display:block;border:0;padding:0;color:${ok ? '#ffcf70' : '#6b7684'}">${ok ? '◆' : '◇'} ${q.name.toUpperCase()} · ${q.text(m)}${fresh ? ' · +' + REWARD + ' gold' : mine[q.id] && !ok ? ' · done before' : ''}</div>`; }
-    const nx = HP.CAMPAIGN[HP.CAMPAIGN.indexOf(m.id) + 1]; if (nx) { h += `<div style="display:block;border:0;padding:0;color:#8fd0ff;margin-top:4px">Next contract: ${HP.missions[nx].name} · ${HP.missions[nx].type}</div>`; P.mission = nx; }
+    const nx = !m.night && !m.afterHours && HP.CAMPAIGN[HP.CAMPAIGN.indexOf(m.id) + 1]; if (nx) { h += `<div style="display:block;border:0;padding:0;color:#8fd0ff;margin-top:4px">Next contract: ${HP.missions[nx].name} · ${HP.missions[nx].type}</div>`; P.mission = nx; }
     el.insertAdjacentHTML('beforeend', h + '</div>'); HP.saveProfile();
   };
 })();

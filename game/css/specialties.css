@@ -1,0 +1,76 @@
+/* Kit selections and career-wide progression. */
+#field-kits #sp-open {
+  display:flex; width:100%; align-items:center; justify-content:space-between;
+  padding:8px 13px; border:1px solid #527477; color:#b3f0e9;
+  background:linear-gradient(110deg,#153439e6,#0e2027ce); text-align:left;
+}
+#sp-open span::before { content:"◆"; font-size:10px; padding-right:9px; color:var(--gold) }
+#sp-open b { color:#e5e7dd; font-size:11px; letter-spacing:.13em }
+#sp-open:hover { box-shadow:inset 3px 0 var(--sea) }
+#sp-followup { margin-top:12px; color:var(--gold); border-color:#ca974b }
+#sp-modal {
+  --accent:#9ce2d6; --focus:6%;
+  width:min(820px,94vw); max-width:none; max-height:92dvh;
+  color:var(--paper); background:#0a141b; border:1px solid #53676c;
+  margin:auto; padding:0; text-align:left; touch-action:pan-y;
+  overscroll-behavior:contain; scrollbar-color:#53676c transparent;
+  box-shadow:0 24px 90px #020608c4;
+}
+#sp-modal[open] { display:grid; grid-template-columns:32% minmax(0,1fr) }
+#sp-modal[data-kit=runner] { --accent:#a3d7ff; --focus:33% }
+#sp-modal[data-kit=anchor] { --accent:#ffcd84; --focus:62.5% }
+#sp-modal::backdrop { background:rgba(1,6,11,.82); backdrop-filter:blur(5px) }
+#sp-modal aside {
+  display:flex; align-items:flex-end; padding:20px;
+  background:linear-gradient(0deg,#061017 0%,transparent 53%),
+    linear-gradient(95deg,transparent 62%,#0a141b 100%),
+    url(../assets/img/c_hero.jpg) var(--focus) top / auto 162% no-repeat;
+}
+#sp-modal aside span { font:700 11px var(--pz-cond); letter-spacing:.28em; color:var(--accent) }
+#sp-modal aside strong { display:block; font:700 25px var(--pz-cond); text-transform:uppercase; letter-spacing:.04em }
+#sp-modal section { padding:clamp(14px,3vw,28px); min-width:0 }
+#sp-modal header,#sp-modal footer { display:flex; align-items:center; gap:10px; justify-content:space-between }
+#sp-modal h2 { margin:0; font-size:clamp(23px,3vw,32px); line-height:1.05; letter-spacing:.018em }
+#sp-modal #sp-close { font:400 26px system-ui; width:44px; height:44px; padding:0; letter-spacing:0 }
+#sp-modal button { touch-action:manipulation; min-height:44px }
+#sp-modal footer { margin-top:18px; justify-content:flex-end }
+#sp-modal footer button { padding:10px 16px; font-size:13px; letter-spacing:.06em }
+#sp-modal footer .primary { background:var(--gold); border-color:var(--gold); color:#11191f }
+#sp-modal footer .primary:focus-visible { outline:2px solid #0a141b; outline-offset:-4px }
+#sp-rank { margin:18px 0 }
+#sp-rank div { display:flex; align-items:center; gap:6px }
+#sp-rank b { color:var(--accent); letter-spacing:.12em; margin-right:5px; font:700 12px var(--pz-cond) }
+#sp-rank i { flex:1; background:#293942; height:4px }
+#sp-rank .lit { background:var(--accent) }
+#sp-rank p { margin:4px 0 0; font-size:13px; max-width:none }
+#sp-list { display:grid; gap:8px }
+#sp-list button {
+  display:flex; align-items:center; gap:15px; min-width:0; padding:16px;
+  text-transform:none; text-align:left; font:400 14px/1.4 system-ui;
+  letter-spacing:0; color:#d7e0e4; border-color:#374854; background:#0d1b24;
+}
+#sp-list button[aria-pressed=true] { border-color:var(--accent); background:linear-gradient(90deg,#203944,#11232c); box-shadow:inset 3px 0 var(--accent) }
+#sp-list svg { stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; fill:none; width:27px; height:27px; flex:none }
+#sp-list [aria-pressed=true] svg { color:var(--accent) }
+#sp-list strong { font:700 18px var(--pz-cond); letter-spacing:.055em; color:var(--paper); text-transform:uppercase }
+#sp-list span span { display:block; margin-top:3px }
+#sp-list em { font:600 11px var(--pz-cond); color:var(--gold); text-transform:uppercase; margin-left:8px }
+@media (max-width:620px) {
+  #sp-modal[open] { grid-template-columns:1fr }
+  #sp-modal aside { display:none }
+  #sp-modal footer button { font-size:12px; padding:8px 10px }
+  #sp-list button { padding:13px; gap:11px }
+}
+@media (max-height:510px) {
+  #sp-modal section { padding:10px 14px }
+  #sp-modal #sp-rank { margin:8px 0 }
+  #sp-modal #sp-list button { font-size:12px; line-height:1.25; padding:10px 12px }
+  #sp-modal #sp-list strong { font-size:15px }
+  #sp-modal h2 { font-size:22px }
+  #sp-modal footer { margin-top:10px }
+  #sp-modal aside { background-size:auto,auto,525% auto }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #sp-modal[open] { animation:sp-arrive .18s ease-out }
+  @keyframes sp-arrive { from { opacity:.2; transform:translateY(8px) } }
+}

@@ -1,7 +1,8 @@
 // Renderer: layered world -> lighting -> emissive -> weather -> screen FX
 'use strict';
 (function () {
-  const T = HP.T, G = HP.game, F = HP.fx;
+  const T = HP.T, G = HP.game, F = HP.fx, Art = HP.sceneArt;
+  const HC = 1050, WALLH = 108, LOWH = 34;
   const R = HP.render = { cam: { x: 0, y: 0, zoom: 1 }, w: 0, h: 0, dpr: 1, blend: 0, prevLevel: -1, rain: [], t: 0, bolt: HP.rand(8, 16), inside: 0, quality: HP.load('q', 1) };
   let cv, c, lightC, lc;
   R.init = (canvas) => { cv = canvas; c = cv.getContext('2d', { alpha: false }); lightC = document.createElement('canvas'); lc = lightC.getContext('2d'); R.resize(); for (let i = 0; i < 150; i++) R.rain.push({ x: Math.random(), y: Math.random(), l: HP.rand(.5, 1.3), s: HP.rand(.8, 1.4) }); };
@@ -262,7 +263,10 @@
         f.restore();
       }
       if (p.stairs) stairTiles.push(ty * L.w + tx);
-      if (p.exfil || p.elevator) {
+      // Corner lights outline the entire landing field.
+      const padCorner = ch==='X' && (!L.P(tx-1,ty).exfil || !L.P(tx+1,ty).exfil) &&
+                        (!L.P(tx,ty-1).exfil || !L.P(tx,ty+1).exfil);
+      if ((p.exfil && (ch !== 'X' || padCorner)) || p.elevator) {
         // A little battery-backed fitting and non-slip edge mark the threshold even during a blackout.
         const sx = x + 9, sy = y + T - 7;
         f.fillStyle = '#0d1517'; f.fillRect(sx - 3, sy - 3, 18, 7);
@@ -278,8 +282,13 @@
       if (r1 < .3 && fk !== 'dance') { const gx = x + r2 * T, gy = y + r3 * T, gr = 16 + r1 * 150, g = f.createRadialGradient(gx, gy, 0, gx, gy, gr); g.addColorStop(0, `rgba(0,0,0,${fk === 'grass' ? .22 : .16})`); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); }
       if (r2 > .9 && fk !== 'dance' && fk !== 'grass') { const gx = x + r1 * 3 * T, gy = y + r3 * T, gr = 14 + r3 * 30, g = f.createRadialGradient(gx, gy, 0, gx, gy, gr); g.addColorStop(0, 'rgba(255,250,235,.06)'); g.addColorStop(1, 'rgba(255,250,235,0)'); f.fillStyle = g; f.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); }
       if (hard && r3 < .07) { f.strokeStyle = 'rgba(0,0,0,.42)'; f.lineWidth = 1; f.beginPath(); let cx = x + r1 * 3 * T % T, cy = y + r2 * T, a = r1 * 40; f.moveTo(cx, cy); for (let i = 0; i < 6; i++) { a += (hs(tx, ty, 10 + i) - .5) * 1.5; cx += Math.cos(a) * 9; cy += Math.sin(a) * 9; f.lineTo(cx, cy); } f.stroke(); }
-      if (hard && p.outside && G.mission.rain && r2 < .085) { const px = x + T / 2 + (r1 - .15) * 60, py = y + T / 2, rw = 20 + r3 * 300 % 26, rh = rw * (.45 + r1); f.fillStyle = 'rgba(4,8,14,.5)'; f.beginPath(); f.ellipse(px, py, rw, rh, r3 * 6, 0, 7); f.fill(); f.strokeStyle = 'rgba(150,180,215,.13)'; f.lineWidth = 1.2; f.beginPath(); f.ellipse(px, py, rw - 1, rh - 1, r3 * 6, 3.4, 5.4); f.stroke(); L.puddles.push({ x: px, y: py, rw, rh, a: r3 * 6 }); }
-      if (hard && p.outside && r1 > .988) { f.fillStyle = '#0a0b0d'; f.beginPath(); f.arc(x + T / 2, y + T / 2, 13, 0, 7); f.fill(); f.strokeStyle = 'rgba(120,125,135,.5)'; f.lineWidth = 1.5; f.stroke(); f.strokeStyle = 'rgba(120,125,135,.3)'; for (let i = -2; i <= 2; i++) { f.beginPath(); f.moveTo(x + T / 2 + i * 5, y + T / 2 - 10); f.lineTo(x + T / 2 + i * 5, y + T / 2 + 10); f.stroke(); } }
+      if (hard && p.outside && G.mission.rain && r2 < .12) {
+        const rw = 14 + (r3 * 300) % 20;
+        Art.puddle(f, L, x + T/2, y + T/2, rw, rw * (.36 + r1*.35), r3 * 6);
+      }
+      if (hard && p.outside && r1 > .99 && !p.exfil && !L.P(tx,ty-1).door && hs(tx,ty-1,1)<=.99 &&
+          ![L.P(tx-1,ty), L.P(tx+1,ty), L.P(tx,ty-1), L.P(tx,ty+1)].some(n => n.wall || n.low))
+        Art.drain(f,x+T/2,y+T/2);
       if (p.outside && r3 > .8) { f.fillStyle = fk === 'grass' ? 'rgba(120,150,80,.3)' : 'rgba(150,140,120,.22)'; for (let i = 0; i < 3; i++) f.fillRect(x + hs(tx, ty, 20 + i) * T, y + hs(tx, ty, 30 + i) * T, 2, 1.4); }
       if (!p.door && !p.plat && !p.steps) finishEdges(f, L, tx, ty, fk, finish);
       // Access plate seams and concrete expansion cuts repeat at construction scale.
@@ -295,6 +304,7 @@
       if (p.door) { const horiz = !L.walkable(tx - 1, ty) || !L.walkable(tx + 1, ty); f.fillStyle = 'rgba(190,180,150,.2)'; if (horiz) f.fillRect(x, y + T / 2 - 9, T, 18); else f.fillRect(x + T / 2 - 9, y, 18, T);
         for (const [dx, dy] of horiz ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]) { const q = L.P(tx + dx, ty + dy); if (!q.floor || !(q.floor === 'concrete' || q.floor === 'asphalt')) continue; f.save(); f.beginPath(); f.rect((tx + dx) * T + (dx > 0 ? 0 : dx < 0 ? T - 10 : 0), (ty + dy) * T + (dy > 0 ? 0 : dy < 0 ? T - 10 : 0), dx ? 10 : T, dy ? 10 : T); f.clip(); f.strokeStyle = 'rgba(225,185,60,.36)'; f.lineWidth = 5; for (let i = -T; i < T * 2; i += 14) { f.beginPath(); f.moveTo((tx + dx) * T + i, (ty + dy) * T); f.lineTo((tx + dx) * T + i + T, (ty + dy) * T + T); f.stroke(); } f.restore(); } }
     }
+    Art.bake(L,f,hs,propAt);
     paintExitMarkings(f, L);
     for (const prop of L.props) paintEquipmentBay(f, L, prop);
     const openHatches = drawStairs(f, L, stairTiles, finish);
@@ -346,6 +356,7 @@
       }
     }
     const side = (src, name, a) => { const k = L[name] = L[name] || document.createElement('canvas'); k.width = Math.ceil(L.pw / 2); k.height = Math.ceil(L.ph / 2); const x = k.getContext('2d'); x.clearRect(0, 0, k.width, k.height); x.drawImage(src, 0, 0, k.width, k.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(5,6,9,${a})`; x.fillRect(0, 0, k.width, k.height); x.globalCompositeOperation = 'source-over'; };
+    Art.wall(L,w,lw,finish);
     side(L.wallC, 'wallS', .7); side(L.lowC, 'lowS', .5);
     // tiny map for the HUD
     L.mini = L.mini || document.createElement('canvas'); L.mini.width = L.w * 3; L.mini.height = L.h * 3; const m = L.mini.getContext('2d'); m.clearRect(0, 0, L.mini.width, L.mini.height);
@@ -391,6 +402,102 @@
   }
   // ---------- frame ----------
   function visPoly(L, x, y, ang, half, range, n, lowAsWall) { const pts = [[x, y]]; for (let i = 0; i <= n; i++) { const a = ang - half + (2 * half) * i / n; const d = L.ray(x, y, a, range, (tx, ty) => L.blocksSight(tx, ty, false)); pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d]); } return pts; }
+  // Read travel after collision has resolved. Several passes draw the same actor
+  // (floor, silhouette, rim), so they must all consume the same sample.
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  R.stepMotion = (actor, L) => {
+    const an = actor.an, t = G.time, hero = actor === G.player;
+    if (!an) return;
+    const gait = an.gait || 0;
+    const free = hero ? actor.state === 'normal' && !actor.drag && !actor.hostage &&
+      !actor.cover && actor.stance !== 'prone' && !actor.hidden : !actor.dead &&
+      !actor.held && !actor.grabbed && !actor.gdSurr && !actor.clip && !(actor.stag > 0);
+    if (!free) { an.balance = null; return; }
+    const b = an.balance, dt = b && t-b.t;
+    if (!b || b.level !== actor.level || dt < 0 || dt > .1 ||
+        Math.hypot(actor.x-b.x,actor.y-b.y) > 36) {
+      an.balance = { x:actor.x, y:actor.y, t, level:actor.level, gait,
+        seed:hero ? 0 : (actor.x+actor.y*1.33)*.01, feet:actor.ang, pivot:false,
+        dx:0, dy:0, yaw:0, vx:0, vy:0, effort:0, idle:0, wet:0 };
+      return;
+    }
+    if (!dt) return;
+    const dx = actor.x-b.x, dy = actor.y-b.y;
+    const speed = Math.min(360, Math.hypot(dx,dy)/dt);
+    const moving = speed > (hero ? 2 : 18);
+    const angle = actor.ang, cos = Math.cos(angle), sin = Math.sin(angle);
+    // Let the planted feet hold through small glances. For larger rotations
+    // the pelvis catches up in a single pivot under the turning shoulders.
+    const gap = HP.angDiff(b.feet,angle);
+    if (moving) { b.feet=angle; b.pivot=false; }
+    else {
+      if (Math.abs(gap) > .48) b.pivot=true;
+      if (b.pivot) {
+        b.feet = angle - HP.clamp(gap,-.85,.85)*Math.exp(-dt*16);
+        if (Math.abs(gap)<.04) { b.feet=angle; b.pivot=false; }
+      }
+    }
+    const effort = HP.clamp(speed/240,0,1);
+    const travel = Math.atan2(dy,dx);
+    const vx = effort*Math.cos(travel), vy = effort*Math.sin(travel);
+    const settle = -Math.expm1(-dt*12);
+    b.vx += (vx-b.vx)*settle; b.vy += (vy-b.vy)*settle;
+    b.effort += (effort-b.effort)*(-Math.expm1(-dt*(effort>b.effort?6:1.8)));
+    b.idle += ((moving?0:1)-b.idle)*settle;
+    const wave = Math.sin(t*2.05+b.seed);
+    const breath = b.idle * (.7*wave + .35*Math.sin(t*4.1+b.seed) + b.effort*Math.sin(t*6.1));
+    const weight = Math.sin(gait*HP.TAU);
+    const lift = (1-Math.cos(gait*HP.TAU*2))*.65*effort;
+    const land = hero ? (an.land || 0) : 0;
+    const strength = reducedMotion.matches ? .28 : 1;
+    // Follow-through on braking, compression on landing and a subtle inward
+    // bank on corners. Only the upper rig moves relative to the planted foot.
+    b.dx = strength*(1.8*b.vx + (b.vx-vx)*1.15 + cos*(breath+land));
+    b.dy = strength*(1.8*b.vy + (b.vy-vy)*1.15 + sin*(breath+land) - lift - breath*.48 + land*1.4);
+    b.yaw = strength*(HP.clamp(b.vx*vy-b.vy*vx,-.6,.6)*.23 +
+      weight*effort*(hero ? .08 : .023) + b.idle*.033*Math.sin(t*1.39+b.seed));
+
+    if (hero && moving && Math.floor(gait*2)!==Math.floor(b.gait*2)) {
+      // Each sole leaves a temporary wet impression, fading within a few
+      // strides after coming indoors. Never mark a hidden actor's route.
+      const wet = G.mission.rain && L.at(actor.x,actor.y).outside;
+      b.wet = wet ? 1 : b.wet*.58;
+      if (b.wet>.12) {
+        const side = gait<.5 ? 6 : -6;
+        const x=actor.x-Math.sin(travel)*side, y=actor.y+Math.cos(travel)*side;
+        if (!L.at(x,y).solid) {
+          const prints = L.soleMarks || (L.soleMarks=[]);
+          if (prints.length===22) prints.shift();
+          prints.push({ x,y,t,wet:!!wet, amount:b.wet, angle:travel+side*.019, force:effort });
+        }
+      }
+    }
+    b.t=t; b.x=actor.x; b.y=actor.y; b.gait=gait;
+  };
+  function drawSoles(c,L) {
+    const prints=L.soleMarks;
+    if (!prints?.length) return;
+    while (prints.length && G.time-prints[0].t>2.6) prints.shift();
+    c.save();
+    for (const q of prints) {
+      const age=G.time-q.t, fade=q.amount*(1-age/2.6);
+      c.save(); c.translate(q.x,q.y);
+      if (q.wet && age<.45 && R.quality && !reducedMotion.matches) {
+        const k=age/.45, r=4+(11+10*q.force)*HP.ease.outQuad(k);
+        c.strokeStyle='rgba(182,220,244,'+(.58*(1-k))+')'; c.lineWidth=1.2;
+        c.beginPath(); c.ellipse(0,0,r,r*.76,0,.6,3.5); c.stroke();
+        c.beginPath(); c.ellipse(0,0,r*.84,r*.62,0,3.8,6.3); c.stroke();
+      }
+      c.rotate(q.angle);
+      c.fillStyle='rgba(3,13,19,'+(.63*fade)+')';
+      c.beginPath(); c.ellipse(2,0,4.6,3.3,0,0,HP.TAU); c.fill();
+      c.fillRect(-6,-2.6,3,5.2);
+      c.fillStyle='rgba(158,203,215,'+(.6*fade)+')';
+      for (const x of [-5,0,2,4]) c.fillRect(x,-2.3,1,4.6);
+      c.restore();
+    }
+    c.restore();
+  }
   R.frame = (dt, rdt) => {
     const p = G.player, cam = R.cam; R.t += rdt; const L = G.levels[p.level];
     R.ensureLevel(L);
@@ -406,6 +513,7 @@
     const sk = S.v ? S.k * S.w : 0; let ctx2 = p.x + lx + pnx, cty2 = p.y + ly + pny; if (sk > 0 && !panned) { ctx2 = HP.lerp(ctx2, (p.x + S.v.x) / 2, Math.min(1, sk * 1.4)); cty2 = HP.lerp(cty2, (p.y + S.v.y) / 2, Math.min(1, sk * 1.4)); }
     const k = Math.min(1, rdt * (panned ? 16 : 5.5 + sk * 5)); cam.x += (ctx2 - cam.x) * k; cam.y += (cty2 - cam.y) * k;
     const zt = R.baseZoom * I.zoom * (1 + (p.focusOn ? .06 : 0) + F.zoomPunch + sk * (HP.opt && HP.opt.tdcam === false ? .12 : .58) + (p.stance === 'prone' ? .04 : 0) + (p.state === 'hang' ? -.06 : 0)); cam.zoom += (zt - cam.zoom) * Math.min(1, rdt * 6);
+    if (G.mission.circuit) HP.clampCircuitCamera?.(cam,R,L);
     const Z = cam.zoom * R.dpr, ox = (R.w / 2) * R.dpr - (cam.x + F.shakeX + F.kick.x) * Z, oy = (R.h / 2) * R.dpr - (cam.y + F.shakeY + F.kick.y) * Z;
     const vx0 = cam.x - R.w / 2 / cam.zoom - 60, vy0 = cam.y - R.h / 2 / cam.zoom - 60, vx1 = cam.x + R.w / 2 / cam.zoom + 60, vy1 = cam.y + R.h / 2 / cam.zoom + 60;
     const onS = (x, y, m = 0) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
@@ -428,6 +536,10 @@
     // 3. floor + decals
     const sx = Math.max(0, vx0), sy = Math.max(0, vy0), sw = Math.min(L.pw, vx1) - sx, sh = Math.min(L.ph, vy1) - sy;
     if (sw > 0 && sh > 0) { c.drawImage(L.floorC, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(G.decals[p.level].c, sx, sy, sw, sh, sx, sy, sw, sh); }
+    Art.gloss(c,L,onS,R.t,R.quality);
+    R.stepMotion(p,L);
+    drawSoles(c,L);
+    if (G.mission.afterHours) HP.drawCaseArt(c,onS,R.t,R.quality,'floor');
     // The small caged diffuser gives a shootable lamp a physical target and leaves a socket after it breaks.
     for (const lamp of L.lights) {
       if (!lamp.breakable || !onS(lamp.x, lamp.y, 15)) continue;
@@ -440,7 +552,13 @@
       c.restore();
     }
     // doors (sliding)
-    for (const [i, d] of L.doors) { const tx = i % L.w, ty = (i / L.w) | 0, x = tx * T, y = ty * T; const horiz = !L.walkable(tx - 1, ty) || !L.walkable(tx + 1, ty); const o = HP.ease.inOut(d.open) * (T - 6); const glass = L.P(tx - 1, ty).glass || L.P(tx + 1, ty).glass || L.P(tx, ty - 1).glass || L.P(tx, ty + 1).glass; c.fillStyle = glass ? 'rgba(130,180,215,.45)' : '#3b2e24'; if (horiz) c.fillRect(x - o, y + T / 2 - 4, T, 8); else c.fillRect(x + T / 2 - 4, y - o, 8, T); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; if (horiz) c.strokeRect(x - o, y + T / 2 - 4, T, 8); else c.strokeRect(x + T / 2 - 4, y - o, 8, T); }
+    for (const [i, d] of L.doors) {
+      const tx = i % L.w, ty = (i / L.w) | 0, x = tx*T, y = ty*T;
+      if(!onS(x,y,T))continue;
+      const horiz = !L.walkable(tx-1,ty) || !L.walkable(tx+1,ty);
+      const glass = L.P(tx-1,ty).glass || L.P(tx+1,ty).glass || L.P(tx,ty-1).glass || L.P(tx,ty+1).glass;
+      Art.door(c,x,y,horiz,HP.ease.inOut(d.open)*(T-6),glass);
+    }
     // 4. ground layer: rings, objective, pickups, ropes, particles
     for (const n of G.noises) { if (n.level !== p.level) continue; const kk = n.t / .5; c.strokeStyle = `rgba(${n.mine ? '200,220,255' : '255,160,120'},${(1 - kk) * (n.mine ? .22 : .3)})`; c.lineWidth = 1.5; c.beginPath(); c.arc(n.x, n.y, n.r * HP.ease.outQuad(kk), 0, 7); c.stroke(); }
     for (const r of F.rings) { if (r.level !== p.level) continue; const kk = r.t / r.life; c.strokeStyle = `rgba(${r.color},${(1 - kk) * (r.thin ? .35 : .7)})`; c.lineWidth = r.thin ? .8 : 2.5 * (1 - kk) + .5; c.beginPath(); c.ellipse(r.x, r.y, r.r + (r.max - r.r) * HP.ease.outQuad(kk), (r.r + (r.max - r.r) * HP.ease.outQuad(kk)) * (r.thin ? .7 : 1), 0, 0, 7); c.stroke(); }
@@ -471,6 +589,7 @@
     }
     // 6. actors (bodies first, then by depth)
     const list = []; for (const e of G.enemies) if (!e.gdStash && e.level === p.level && onS(e.x, e.y, 80)) list.push(e);
+    for (const e of list) if (e.shownA>.03) R.stepMotion(e,L);
     list.sort((a, b) => (a.dead ? -1e6 : a.y) - (b.dead ? -1e6 : b.y)); let drawnP = false;
     if (G.drawHides) G.drawHides(c, p.level, R.t); if (G.drawS2) G.drawS2(c, p.level, R.t);
     if (G.drawCivs) { G.drawCivs(c, p.level, true); G.drawCivs(c, p.level, false); }
@@ -479,9 +598,11 @@
     // Depth: furniture and walls are extruded toward the camera in perspective (stacked slices scaled about the view centre),
     // so tops lean away from the middle of the screen and slide against the floor as the camera moves.
     if (sw > 0 && sh > 0) {
-      const HC = 1050, cxw = cam.x + F.shakeX + F.kick.x, cyw = cam.y + F.shakeY + F.kick.y;
-      const slice = (cvs, h, half) => { const k = HC / (HC - h); c.save(); c.translate(cxw, cyw); c.scale(k, k); c.translate(-cxw, -cyw); if (half) c.drawImage(cvs, sx / 2, sy / 2, sw / 2, sh / 2, sx, sy, sw, sh); else c.drawImage(cvs, sx, sy, sw, sh, sx, sy, sw, sh); c.restore(); };
-      const LOWH = 34, WALLH = 108, nw = R.quality ? 9 : 5;
+      const cxw = cam.x + F.shakeX + F.kick.x, cyw = cam.y + F.shakeY + F.kick.y;
+      const slice = (cvs, h, half) => { const k = HC / (HC - h); c.save(); c.translate(cxw, cyw); c.scale(k, k); c.translate(-cxw, -cyw); if (half) c.drawImage(cvs, sx / 2, sy / 2, sw / 2, sh / 2, sx, sy, sw, sh); else c.drawImage(cvs, sx, sy, sw, sh, sx, sy, sw, sh);
+        if (G.mission.afterHours && cvs===L.lowC) HP.drawCaseArt(c,onS,R.t,R.quality,'furniture');
+        c.restore(); };
+      const nw = R.quality ? 9 : 5;
       for (let i = 0; i < 3; i++) slice(L.lowS, LOWH * i / 3, true); slice(L.lowC, LOWH);
       for (let i = 0; i < nw; i++) slice(L.wallS, WALLH * i / nw, true);
       // glass: the pane stays see-through; only its top rail and posts are raised
@@ -502,8 +623,9 @@
     const LW = lightC.width, LH = lightC.height, lz = cam.zoom / 3, lox = LW / 2 - (cam.x + F.shakeX + F.kick.x) * lz, loy = LH / 2 - (cam.y + F.shakeY + F.kick.y) * lz;
     lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = 'source-over'; lc.fillStyle = (G.mission.base || ['#000', '#2a3140'])[p.level] || '#000'; lc.fillRect(0, 0, LW, LH);
     lc.setTransform(lz, 0, 0, lz, lox, loy); lc.imageSmoothingEnabled = true; lc.drawImage(L.lightC, 0, 0, L.pw, L.ph);
-    lc.globalCompositeOperation = 'lighten'; lc.fillStyle = '#191d27'; lc.fillRect(0, 0, L.pw, L.ph);   // dark-adapted eyes: black is never quite black, but nothing glows
+    lc.globalCompositeOperation = 'lighten'; lc.fillStyle = '#303e54'; lc.fillRect(0, 0, L.pw, L.ph);   // dark-adapted eyes: black is never quite black, but nothing glows
     lc.globalCompositeOperation = 'lighter';
+    Art.bounce(lc,L,onS);
     for (const l of L.lights) {
       if (!l.on || !l.flicker || !l.poly || !onS(l.x, l.y, l.r) || Math.sin(R.t * 31 + l.x) * Math.sin(R.t * 7.3) <= .55) continue;
       // Follow the lamp's baked visibility polygon, including closed doors.
@@ -538,6 +660,9 @@
       lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = 'multiply'; lc.drawImage(fgC, 0, 0); lc.globalCompositeOperation = 'source-over';
     }
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.imageSmoothingEnabled = true; c.drawImage(lightC, 0, 0, cv.width, cv.height); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .13; c.drawImage(lightC, 0, 0, cv.width, cv.height); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    // A cool black point gives the fog a film base without revealing unseen geometry.
+    c.globalCompositeOperation='lighten'; c.fillStyle='#070d15'; c.fillRect(0,0,cv.width,cv.height);
+    c.globalCompositeOperation='source-over'; Art.backdrop(c,L,ox,oy,Z,cv.width,cv.height);
     // the Wraith must always read: a floor of exposure on his own sprite and a thin cold rim along his edges. light on him, not a pool around him
     { const hC = R.heroC || (R.heroC = document.createElement('canvas')); if (hC.width !== 260) hC.width = hC.height = 260; const hx = hC.getContext('2d'), OFF = [[-1, 0], [1, 0], [0, -1], [0, 1]];
       // silhouette of one actor, tinted: stamped around him as a thin rim so his edges read against a dark floor
@@ -547,15 +672,28 @@
       if (sk > .02) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = `rgba(3,5,9,${.36 * sk})`; c.fillRect(0, 0, cv.width, cv.height); }
       c.setTransform(Z, 0, 0, Z, ox, oy);
       // every man you can see keeps a floor of exposure, so a fight in the dark still reads. the man in your hands gets the key light
-      for (const e of list) { const star = e === S.v ? sk : 0, a0 = Math.max(star * .92, e.dead ? 0 : .3) * (e.shownA > .5 ? 1 : 0); if (a0 < .03) continue;
+      for (const e of list) { const star = e === S.v ? sk : 0, a0 = Math.max(star * .92, e.dead ? 0 : .44) * (e.shownA > .5 ? 1 : 0); if (a0 < .03) continue;
         const hit = Math.min(1, Math.max(0, e.an.hurt * 7));
         if (star > .05 || hit > .05) { sil(e, hit > .05 ? '#ffb085' : '#e9c7a0'); rim(e, Math.max(.55 * star, .65 * hit)); } e.noSh = true; e.exA = a0; e.draw(c); e.exA = null; e.noSh = false; }
       // Lift only the current pose above the dark lightmap so the silhouette stays readable in motion.
       if (p.state !== 'dead') { const k = Math.max(sk, HP.clamp(1 - p.light * 1.3, .3, 1));
-        p.noSh = true; c.globalAlpha = .55 + .3 * k; p.draw(c); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .2 * k; p.draw(c); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; p.noSh = false; }
+        if (R.quality && !p.hidden && !['hang','climb','rappel'].includes(p.state)) {
+          // Subtract the inner pose before stamping it, preserving the material
+          // contrast of the shoulders and face. The key opposes the cast shadow.
+          const [dx,dy] = p.shOff, d = Math.hypot(dx,dy) || 1;
+          sil(p, '#9fd9f6');
+          hx.globalCompositeOperation = 'destination-out';
+          hx.drawImage(hC, 2*dx/d, 2*dy/d);
+          c.globalCompositeOperation = 'lighter'; c.globalAlpha = .23 + k*.14;
+          c.drawImage(hC,p.x-65-.8*dx/d,p.y-65-.8*dy/d,130,130);
+          c.globalCompositeOperation = 'source-over';
+        }
+        p.noSh = true; c.globalAlpha = .74 + .22*k; p.draw(c);
+        c.globalAlpha = 1; p.noSh = false; }
     }
     // ---------- 10. emissive (unlit) ----------
     c.setTransform(Z, 0, 0, Z, ox, oy); c.globalCompositeOperation = 'lighter';
+    Art.rims(c,L,onS,cam.x+F.shakeX+F.kick.x,cam.y+F.shakeY+F.kick.y,HC/(HC-WALLH),R.t);
     for (const lamp of L.waylights) {
       if (!onS(lamp.x, lamp.y, 28) || !L.seen[lamp.tile]) continue;
       c.save(); c.translate(lamp.x, lamp.y); if (lamp.angle) c.rotate(lamp.angle);
@@ -563,9 +701,9 @@
       c.beginPath(); c.ellipse(0, -3, 14, 7, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = lamp.exit ? '#97d5b0' : '#dbb977'; c.fillRect(-5, -1, 10, 2); c.restore();
     }
-    for (const l of L.lights) { if (!l.on || !onS(l.x, l.y, 40) || !L.seen[Math.floor(l.y / T) * L.w + Math.floor(l.x / T)]) continue; const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, 26); g.addColorStop(0, HP.hexA(l.color, .9)); g.addColorStop(.25, HP.hexA(l.color, .35)); g.addColorStop(1, HP.hexA(l.color, 0)); c.fillStyle = g; c.fillRect(l.x - 26, l.y - 26, 52, 52); }
-    // wet ground carries the lamps: every puddle near a light holds a smear of its colour
-    if (L.puddles && L.puddles.length) for (const q of L.puddles) { if (!onS(q.x, q.y, 40) || !L.seen[Math.floor(q.y / T) * L.w + Math.floor(q.x / T)]) continue; for (const l of L.lights) { if (!l.on) continue; const d = HP.dist(l.x, l.y, q.x, q.y); if (d > l.r) continue; const k = (1 - d / l.r) * l.int * .34; c.fillStyle = HP.hexA(l.color, k); c.beginPath(); c.ellipse(q.x + (l.x - q.x) * .08, q.y + (l.y - q.y) * .08, q.rw * .62, q.rh * .5, q.a, 0, 7); c.fill(); } }
+    for (const l of L.lights) {
+      if (l.on && onS(l.x,l.y,80) && L.seen[Math.floor(l.y/T)*L.w+Math.floor(l.x/T)]) Art.lamp(c,l,R.t,R.quality);
+    }
     // pool water moves
     if (L.water && L.water.length) { c.strokeStyle = 'rgba(150,225,235,.16)'; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < L.water.length; i += 2) { const x = L.water[i], y = L.water[i + 1]; if (!onS(x, y, 50)) continue; const ph = R.t * .8 + x * .013 + y * .021; for (let j = 0; j < 2; j++) { const yy = y + 10 + j * 24 + Math.sin(ph + j * 2) * 5; c.moveTo(x + 6, yy); c.quadraticCurveTo(x + 24, yy + Math.sin(ph * 1.3 + j) * 6, x + 42, yy + Math.cos(ph) * 2); } } c.stroke(); }
     // dust hangs in every pool of lamplight indoors
@@ -751,10 +889,12 @@
     // ---------- 11. weather + screen FX ----------
     c.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     const outside = L.at(p.x, p.y).outside || L.at(p.x, p.y).void ? 1 : 0; R.inside = HP.lerp(R.inside, 1 - outside, Math.min(1, rdt * 3));
-    if (G.mission.rain) {
-      const al = (1 - R.inside) * .36; c.strokeStyle = `rgba(170,195,225,${al})`; c.lineWidth = 1; c.beginPath(); const ts = F.timeScale;
+    if (G.mission.rain && outside && rdt > 0) {
+      const al = (1 - R.inside) * .24; c.strokeStyle = `rgba(170,195,225,${al})`; c.lineWidth = 1; c.beginPath(); const ts = F.timeScale;
       for (const r of R.rain) { r.y += rdt * 1.9 * r.s * ts; r.x -= rdt * .28 * r.s * ts; if (r.y > 1.05) { r.y = -.05; r.x = Math.random() * 1.2; } const x = r.x * R.w, y = r.y * R.h; c.moveTo(x, y); c.lineTo(x - 4 * r.l * (ts < .6 ? .4 : 1), y + 26 * r.l * (ts < .6 ? .35 : 1)); } c.stroke();
       for (let i = 0; i < 3; i++) { const w = HP.screenToWorld(Math.random() * R.w, Math.random() * R.h); if (L.at(w.x, w.y).outside) F.splash(w.x, w.y, p.level); }
+    }
+    if (G.mission.rain) {
       R.bolt -= rdt; if (R.bolt <= 0) { R.bolt = HP.rand(14, 32); F.flash = .7; HP.audio.play('thunder', null, null, .5); G.thunderT = 2.2; }
     }
     { // bloom: the brightest parts of the frame bleed a little
