@@ -2,7 +2,7 @@
 'use strict';
 (function () {
   const G = HP.game, F = HP.fx, I = HP.input, U = HP.ui, R = HP.render, AU = HP.audio;
-  const DEF = { vMaster: 1, vMusic: 1, vSfx: 1, vVoice: 1, shake: 1, flash: 1, hudScale: 1, btnAlpha: 1, dmgNum: true, aim: 1, guidedHUD:true, lefty: false, fps: 60, quality: 'high', haptics: true, cb: 'off', text: 1, subs: true, layout: null };
+  const DEF = { vMaster: 1, vMusic: 1, vSfx: 1, vVoice: 1, shake: 1, flash: 1, hudScale: 1, btnAlpha: 1, dmgNum: true, aim: 1, guidedHUD:true, quietView:false, lefty: false, fps: 60, quality: 'high', haptics: true, cb: 'off', text: 1, subs: true, layout: null };
   const O = HP.opt = Object.assign({}, DEF, HP.load('opt', {}));
   const saveOpt = () => HP.save('opt', O);
   const $ = id => document.getElementById(id);
@@ -77,7 +77,7 @@
   // ---------- settings screen ----------
   const ROWS = [
     ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
-    ['h', 'CONTROLS'], ['t','guidedHUD','Hide unused buttons'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'On-screen controls size', .7, 1.3], ['s', 'btnAlpha', 'Button visibility', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'CONTROLS'], ['t','guidedHUD','Hide unused buttons'], ['t','quietView','Hide map and tips when safe'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'On-screen controls size', .7, 1.3], ['s', 'btnAlpha', 'Button visibility', .25, 1], ['t', 'haptics', 'Vibration'],
     ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];

@@ -123,7 +123,7 @@
         const p = this.P(tx, ty);
         if (p.door && !this.doorOpen(tx, ty) && e.isEnemyDoorBlocked) solid = true;
         // platform: if on platform elevation, leaving is allowed (drop); if on floor, platform is solid unless via steps
-        if (p.plat && !e.elev && !e.vaulting) solid = true;
+        if (p.plat && !e.onPlat && !e.vaulting) solid = true;
         if (!solid) continue;
         const cx = HP.clamp(e.x, tx * T, tx * T + T), cy = HP.clamp(e.y, ty * T, ty * T + T);
         const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;

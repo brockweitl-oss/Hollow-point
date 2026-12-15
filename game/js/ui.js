@@ -316,10 +316,13 @@
     const statusY = portrait ? headerBottom + 4 : (U.chips.at(-1)?.r[2] || 0) > W/2 - 62*s ? Y0 + 25*s : Y0;
     // ---- top-centre: alert state + objective ----
     const al = G.alert, an = ['UNDETECTED', 'SUSPICIOUS', 'SEARCHING', 'COMBAT'][al], ac = ['#7fd0a0', '#ffd060', '#ff9040', '#ff4a3a'][al];
+    const quietView=HP.opt?.quietView && !al && !G.alarm.on && !HP.story?.tut.on && G.time>5 && !p.focusOn;
     const aw = 112 * s, ax = (W - aw) / 2;
+    if(!quietView){
     c.fillStyle = '#061117dc'; c.fillRect(ax, statusY, aw, 16*s);
     c.fillStyle = ac; c.fillRect(ax, statusY, 2*s, 16*s); c.fillRect(ax+aw-2*s,statusY,2*s,16*s);
     txt(c, an, W/2, statusY+11.5*s,10*s,ac,'center',800);
+    }
     if (al === 2 && G.cautionT > 0) {
       c.fillStyle = ac; c.fillRect(ax,statusY + 16*s,aw * HP.clamp(G.cautionT / 25,0,1),2);
     }
@@ -335,7 +338,7 @@
     let hy = 44; const yAlarm = hy; if (G.alarm.on) hy += 13; const yPower = hy; if (!G.power.on) hy += 13; const yBig = hy + 7; if ((G.dir && G.dir.timer) || p.overkillT > 0) hy += 21; const yBoss = hy - 2;
     if (G.dir && G.dir.timer) { const tt = Math.max(0, G.dir.timer.t); txt(c, G.dir.timer.text + ' ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0'), W / 2, statusY + yBig * s, 15 * s, tt < 15 && tt % 1 > .5 ? '#fff' : '#ff5a40', 'center', 800); }
     if (p.overkillT > 0 && !(G.dir && G.dir.timer)) txt(c, 'OVERKILL', W / 2, statusY + yBig * s, 14 * s, '#ffcf70', 'center', 800);
-    HP.specialties.hud(c, X0, Y0 + 57*s, s);
+    if(!quietView)HP.specialties.hud(c, X0, Y0 + 57*s, s);
     if (p.keycard) txt(c, 'KEY', X0 + bw, Y0 + 42 * s, 9 * s, '#8fd0ff', 'right', 800);
     const o = G.objective();
     if (o) {
@@ -363,7 +366,8 @@
     // objective direction chevron
     { const ot = o && (o.level === p.level ? o : (HP.wayTo && HP.wayTo(p, o.level))); if (ot) { const sp = HP.worldToScreen(ot.x, ot.y); if (sp.x < 30 || sp.x > W - 30 || sp.y < 30 || sp.y > H - 30) { const a = Math.atan2(sp.y - H / 2, sp.x - W / 2); const x = W / 2 + Math.cos(a) * W * .46, y = H / 2 + Math.sin(a) * H * .42; c.save(); c.translate(HP.clamp(x, 30, W - 30), HP.clamp(y, 60, H - 30)); c.rotate(a); c.fillStyle = '#ffcf70'; c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, -7); c.lineTo(-2, 0); c.lineTo(-6, 7); c.fill(); c.restore(); } } }
     // ---- top-right: minimap + pause ----
-    if (L.mini) { const mw = L.mini.width * miniScale, mh = L.mini.height * miniScale; const mx = right - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = '#061219'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+    if(quietView)U.miniB=Y0;
+    if (L.mini&&!quietView) { const mw = L.mini.width * miniScale, mh = L.mini.height * miniScale; const mx = right - mw - 58, my = Y0; c.globalAlpha = .8; c.fillStyle = '#061219'; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
       c.strokeStyle = '#93b7bca6'; c.lineWidth = 1; c.strokeRect(mx - 2,my - 2,mw + 4,mh + 4);
       c.drawImage(L.mini, mx, my, mw, mh); c.globalAlpha = 1; const k = mw / L.pw;
       for (const e of G.enemies) { if (e.dead || e.level !== p.level) continue; if (!(e.shownA > .3 || e.marked || G.intelT > 0 || (G.time - (e.heardT || -9) < 2))) continue; c.fillStyle = e.state === 'combat' ? '#ff4a3a' : e.sus > .38 ? '#ffd060' : '#e8eef5'; c.fillRect(mx + e.x * k - 1.5, my + e.y * k - 1.5, 3, 3); }
@@ -541,7 +545,7 @@
     // ---- tips ----
     // one quiet line, low and out of the way; each tip is shown once, ever, when it first matters
     if (U.screen === 'play') {
-      const hintVisible = !(G.mission.id==='tower' && G.obj.drive?.done) && !(HP.story?.tut.on && U.ban) && !(portrait && p.focusOn) && !HP.bag?.open;
+      const hintVisible = !quietView && !(G.mission.id==='tower' && G.obj.drive?.done) && !(HP.story?.tut.on && U.ban) && !(portrait && p.focusOn) && !HP.bag?.open;
       if (U.tipsOff) { pendingHints.clear(); U.showingUseHint = false; }
       if (!U.showingUseHint || hintVisible) U.tipT -= rdt;
       if (U.tipT <= 0) U.showingUseHint = false;

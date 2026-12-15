@@ -1,0 +1,40 @@
+/* Safehouse and story conversations */
+body #scr-safe .sf-top .row #home-link{color:#f2c683;border-bottom:1px solid #ad7844}
+body #scr-apartment.on{padding:0;align-items:center;justify-content:center;overflow:hidden;background:#030a10;isolation:isolate}
+#scr-apartment::before{content:'';position:absolute;inset:-14%;background:url(../assets/img/apartment.webp) 50% 50%/cover;filter:blur(32px) brightness(.29);z-index:-1}
+#scr-apartment header{position:absolute;inset:0 0 auto;z-index:2;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 22px max(14px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(#040912ef,transparent);pointer-events:none}
+#scr-apartment header div{text-align:left;color:#ffce8d;font:700 11px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 2px 4px black}
+#scr-apartment header strong{font:650 clamp(15px,2.3vw,22px) system-ui;letter-spacing:0;color:white;display:block;text-transform:none}
+#scr-apartment button,#story-choice button{min-height:44px;font:650 14px system-ui;letter-spacing:0;text-transform:none;background:#09161eee;color:#f9f3e8;border:1px solid #9ec1c64d;pointer-events:auto}
+#scr-apartment button:focus-visible,#story-choice button:focus-visible{outline:2px solid #eebd72}
+#scr-apartment header button{padding:6px 16px}
+#loft{width:min(100%,177.78dvh);aspect-ratio:16/9;position:relative;flex:none;touch-action:manipulation;background:url(../assets/img/apartment.webp) center/100% 100%;box-shadow:0 0 60px #010812}
+#loft canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#loft nav{position:absolute;inset:0;pointer-events:none}
+#loft nav button{position:absolute;top:84%;left:var(--x);transform:translateX(-50%);font-size:clamp(12px,1.8vw,16px);padding:4px 2px;width:13%;border-radius:4px;background:#040f17eb;box-shadow:0 3px 12px #050a0fa6}
+#loft nav button::before{content:'';position:absolute;width:9px;height:9px;left:50%;bottom:calc(100% + 17vh);transform:translateX(-50%) rotate(45deg);border:1px solid #ffdd96;background:#995526;box-shadow:0 0 12px #ffc362}
+#loft button.chosen,#loft button:hover,#story-choice button:first-of-type:not(:last-child){background:#ffcc84;color:#241813}
+#story-choice{box-sizing:border-box;max-height:86dvh;width:min(450px,92vw);overscroll-behavior:contain;touch-action:pan-y;overflow:auto;background:linear-gradient(140deg,#172b36,#07101a 75%);border:1px solid #6d8b92;border-top:3px solid #ffca79;padding:clamp(16px,4vmin,30px);color:#f2f2ec;text-align:left;box-shadow:0 18px 70px #000b}
+#story-choice::backdrop{background:#020a11be}
+body:has(#story-choice.in-world[open]) #scr-pause.on{visibility:hidden}
+#story-choice.in-world::backdrop{background:#02091180}
+#story-choice.in-world{background:linear-gradient(110deg,#172d37fa,#08101afc)}
+@media(min-width:760px){#story-choice.in-world{margin:auto max(4vw,env(safe-area-inset-right)) auto auto;width:min(45vw,430px)}}
+#story-choice small{font:700 12px monospace;letter-spacing:.08em;text-transform:uppercase;color:#ffcb83}
+#story-choice h2{font:650 24px/1.17 system-ui;text-transform:none;letter-spacing:-.025em;margin:6px 0}
+#story-choice p{color:#d0dee5;white-space:pre-line;font:450 16px/1.45 system-ui;letter-spacing:0;margin:12px 0 16px}
+#story-choice button{display:block;width:100%;margin-top:7px;padding:9px 12px;text-align:left}
+#story-choice button:last-child{text-align:center}
+@media(max-aspect-ratio:5/4),(max-width:599px),(max-height:310px){
+  body #scr-apartment.on{display:flex;flex-direction:column;overflow-y:auto;touch-action:pan-y;justify-content:safe center;gap:12px;padding-block:10px}
+  #scr-apartment header{position:static;max-width:650px;width:100%;padding-block:0;background:none}
+  #loft{width:min(100%,650px);aspect-ratio:auto}
+  #loft canvas{aspect-ratio:16/9;height:auto;background:url(../assets/img/apartment.webp) center/cover}
+  #loft nav{position:static;display:grid;grid-template-columns:repeat(3,1fr);padding:12px;gap:8px;background:#08131c}
+  #loft nav button{position:static;width:100%;transform:none;font-size:14px}
+  #loft nav button::before{display:none}
+}
+@media(min-aspect-ratio:5/4) and (min-width:600px) and (min-height:311px){
+  #loft nav button{top:auto;bottom:max(6px,env(safe-area-inset-bottom))}
+  #loft nav button::before{bottom:calc(33% + min(22vh,12vw))}
+}

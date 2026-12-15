@@ -1,5 +1,15 @@
 # Hollow Point production passes
 
+## 2026-12-15 · Build 0.49 · Letters from the Missing
+
+[Apartment](tools/playtest/evidence/build-049/apartment.png) · [Phone](tools/playtest/evidence/build-049/phone.png) · [Evidence](tools/playtest/evidence/build-049/evidence.png) · [Piano score](tools/playtest/evidence/build-049/piano2.png) · [Studio](tools/playtest/evidence/build-049/studio-final.png)
+
+- Five chapter headings and an optional story about Nell span the 14 main missions. The existing events, saves and first Pier 9 route remain intact. The first successful tower run decides whether Rosa can offer help. Older saves can collect the studio recording on replay to unlock the same final testimony option.
+- New items travel in checkpointed mission stats and only enter the profile on success. Three letters earn Harbor Blue. The hospital letter offers a permanent home for the witnesses and one of three story bonuses. The ending needs all 14 main missions. Joint testimony requires the piano score, cassette sleeve and either Rosa’s protection or the recording.
+- The apartment has six stations, an original illustrated background and a distance-driven actor. Gameplay adds smoother camera movement, body settling after stops, coat movement, a quieter display option, a raised-floor collision fix, a second tower exit and a change to the pantry on the next visit.
+- Run **node tools/playtest/run.cjs apartment** for the evidence paths, touch movement up the steps, loss, checkpoint restoration, the lift, phone help, shelter choice, simulated completion, all three endings and switching saves. **node tools/playtest/second-slip.cjs** covers existing first-clear outcomes. These fixtures use scripted player positioning and profile states.
+- Still to validate on physical phones are sustained frame times, memory, long sessions, interruptions and audio mix. Playtest whether people find Rosa, try the second exit and recognize what a return to the apartment changes. Other locations still need their own full social routes and dedicated art passes.
+
 ## 2026-12-15 · Build 0.48 · Menu simplification
 
 [Home](tools/playtest/evidence/build-048/home.png) · [Portrait](tools/playtest/evidence/build-048/mobile.png) · [Briefing](tools/playtest/evidence/build-048/brief.png) · [Side missions](tools/playtest/evidence/build-048/side.png) · [Character](tools/playtest/evidence/build-048/skills.png) · [Pause](tools/playtest/evidence/build-048/pause.png)

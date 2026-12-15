@@ -43,11 +43,18 @@
     const text = cargo + (P.cleared.tower ? 'Replay • Pier 9 stays at ' + entry() + '.' :
       signed ? 'Roof exit • Ida will meet you in Dispatch.' :
       'Roof for public gate, or risk cargo for Ida’s signature in Payroll (NE).');
-    return { drive: true, signed, text, gold };
+    return { drive: true, signed, text: G.stats.liftPass?text+' You can also take the lift in the north lobby.':text, gold };
   }
   HP.slip = { preview, status };
+  // The private listening room belongs only to Glass Ceiling. Keep the shared tower layout intact.
+  const studio=['#######','#wwwww#','#w==ww#','#wwwww#','#wwwww#','Dwwwww#','#r===r#','#######'];
+  const studioFloor=tower.levels[0].map((row,y)=>studio[y-3]?row.slice(0,36)+studio[y-3]+row.slice(43):row);
   HP.missions.tower = {
-    ...tower, intel: names(tower, 'SECURITY', 'PAYROLL OFFICE'),
+    ...tower,
+    levels:[studioFloor,tower.levels[1]],
+    props:[...tower.props,[0,'desk',38,5,2,1,0],[0,'sofa',38,9,3,1,Math.PI]],
+    lights:[...tower.lights,[0,39,6,4,'#ffa969',.98,1],[0,41,8,3,'#478de3',.78,1]],
+    objectives: tower.objectives.map(o=>o.id==='exfil'?{...o,text:'Leave via the roof or ask Rosa in the pantry for the lift'}:o), intel: names(tower, 'SECURITY', 'PAYROLL OFFICE'),
     paint: paint(tower, [[31.5, 8.95, 'PAYROLL  /  13']]),
     bonus: [
       ...tower.bonus.map(b => b.id === 'voss' ? { ...b, text: 'Stop Marek Voss' } : b),
@@ -59,9 +66,9 @@
       'Take the blue slip in Payroll before you leave. Ida will let you into Dispatch. The first clear fixes this choice.'
     ]]],
     events: tower.events.map(ev => ev.on === 'obj:drive' ? { ...ev, banner:
-      ['DRIVE CARRIED', 'Roof exit • Optional signed slip in Payroll, northeast'] } : ev),
+      ['DRIVE CARRIED', 'Roof exit • Payroll for Ida’s slip • Pantry for the lift'] } : ev),
     story: { radio: { start: 'The ledger is in the west office. Payroll is across the hall.',
-      'obj:drive': 'Ida works Dispatch. Her signature is on the second slip, in Payroll.' } }
+      'obj:drive': 'Ida signed the slip in Payroll. Rosa in the pantry can get you a lift.' } }
   };
 
   function pier(signed) {
@@ -121,6 +128,7 @@
       text: 'Copy the chief’s log at the lounge bar or stop Orlov' };
     return {
       ...audit, type: 'INTERNAL AFFAIRS', intro: '01:20 AM · Back at the penthouse',
+      ...(P.rosa==='protected'?{lights:[...audit.lights,[0,25,5.8,3,'#ffc37a',.78,1]]}:{}),
       alarmFail: 'The second call closed Orlov’s case file.',
       brief: r.lead + ' Match it to Chief Orlov’s log at the bar. A second alarm closes the case.',
       // Old checkpoints address actors by index. When the old save has no
@@ -131,7 +139,8 @@
       faces: here ? undefined : [['Chief Orlov',4]],
       intel: names(audit, 'SECURITY', 'ARCHIVE'),
       objectives: [source, chief, audit.objectives[2]], events: [],
-      paint: paint(audit, [[17, 10.4, 'LOUNGE'], [31.5, 8.95, 'ARCHIVE']]),
+      paint: paint(audit, [[17, 10.4, 'LOUNGE'], [31.5, 8.95, 'ARCHIVE'],
+        ...(P.rosa?[[24.8,7.4,P.rosa==='protected'?'UNION OFFICE':P.rosa==='lost'?'IN MEMORY OF ROSA':'STAFF MOVED']]:[])]),
       options: [['PAPER TRAIL', [r.lead]], ['ORLOV', ['Copy his log by the bar.', 'Confront the chief.']],
         ...HP.routes.problems(audit).filter(q => q[0] === 'ROOF TERRACE')],
       story: { radio: { start: r.lead, 'obj:voss': 'Orlov billed the city for a night shift on a closed metro line.',
@@ -152,7 +161,7 @@
         D.seen[key] = 1; D.cpT = .12;
         if (key==='slip' && S.last?.cue==='obj:drive') document.getElementById('hp-sub').style.display='none';
         if (key === 'slip') U.banner('SIGNED SLIP CARRIED', P.cleared.tower ? 'Roof exit • Replay' :
-          'Extract on the roof to meet Ida in Dispatch', '#89d3cb', 4);
+          G.stats.liftPass?'Roof or lift • Ida will meet you in Dispatch':'Extract on the roof to meet Ida in Dispatch', '#89d3cb', 4);
       }
     }
     return security.apply(this, arguments);

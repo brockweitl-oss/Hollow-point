@@ -88,6 +88,7 @@
   function prepare(){
     const m=HP.mission(), s=HP.pace.step(m.id);
     if(s&&HP.pace.on)$('#br-act').textContent=(s.side?'Side mission ':'Mission ')+s.number+' of '+(s.side?HP.pace.extras:HP.pace.story).length;
+    HP.letters?.brief(m,goals);
     for(const li of goals.querySelectorAll('li:not(.bonus)')){
       if(!li.children.length)li.textContent=label(li.textContent);
     }

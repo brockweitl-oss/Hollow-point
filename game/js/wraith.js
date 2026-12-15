@@ -26,7 +26,9 @@
   function tick(dt, real){
     if (!valid()) return;
     const s=G.stats,p=G.player;
-    s.wsCharge ??= 0;
+    const story=HP.letters?.files[G.mission.id];
+    const help=story&&HP.profile.contact, home=story&&HP.profile.refuge;
+    s.wsCharge ??= help==='rosa'?20:0;
     const before=s.wsCharge;
     if (active()){
       const t=Math.min(real,s.wsTime);
@@ -38,18 +40,23 @@
     // Reward travelling in quiet rooms, never standing at spawn. Cap each leg.
     const free=!G.alert && !G.alarm?.on && p.state==='normal' && !p.hidden;
     if (!active() && free && p.an.groundSpeed>12 && (s.wsTravel||0)<60){
-      const add=Math.min(60-(s.wsTravel||0),dt*4);
+      const add=Math.min(60-(s.wsTravel||0),dt*(home==='stealth'?6:4));
       s.wsTravel=(s.wsTravel||0)+add; s.wsCharge+=add;
     }
     if (G.alert>=2) s.wsEscaping=true;
     if (s.wsEscaping && free && !s.wsRecovered){
       s.wsRecovered=true; s.wsEscaping=false; s.wsCharge+=18;
-      U.addFeed('Recovered  +18 Wraith','#94e3da');
+      if(help==='juno')p.hp=Math.min(p.maxHp,p.hp+15);
+      U.addFeed(help==='juno'?'Recovered  +18 Wraith · +15 health':'Recovered  +18 Wraith','#94e3da');
     }
     for (const o of G.mission.objectives){
       if (o.kind==='zone' || !G.obj[o.id]?.done || s['ws_'+o.id]) continue;
       s['ws_'+o.id]=true; s.wsTravel=0;
-      s.wsCharge+=!s.spotted && !s.alarms ? 55 : 40;
+      const clean=!s.spotted&&!s.alarms;
+      s.wsCharge+=clean?(home==='precision'?75:55):40;
+      if(home==='survival'&&!s.clinicUsed){
+        s.clinicUsed=true;p.hp=Math.min(p.maxHp,p.hp+15);
+      }
     }
     if (G.mission.id==='tower' && !s.wsSigned && HP.slip?.status()?.signed){
       s.wsSigned=true; s.wsCharge+=45;
@@ -88,7 +95,9 @@
     // Split coat tails bend behind the pelvis, independent of the shoulder straps.
     for(const side of [-1,1]){
       c.save();c.translate(-5,side*3);
-      c.rotate(-sway*(heavy ? .08 : .2)-side*.12);
+      const turn=motion.matches?0:HP.clamp((b?.yaw||0)*1.75,-.34,.34);
+      c.rotate(-sway*(heavy ? .08 : .2)-side*.12-turn);
+      c.scale(1+(motion.matches?0:(b?.brace||0)*.28),1);
       c.fillStyle='#101929'; c.fillRect(-6, -3,7,6);
       c.fillStyle=side<0?'#39526b':'#233440';c.fillRect(-6,-2,7,3);
       c.restore();

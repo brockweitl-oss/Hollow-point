@@ -191,11 +191,11 @@
     if(G.mission.id==='tower' && G.obj.drive?.done && !G.done && !HP.bag?.open && !G.player.focusOn && !U.ban && !$('#hp-sub').offsetWidth){
       const s=HP.slip?.status();
       if(s){
-        const k=s.signed+'-'+s.gold;
+        const k=s.signed+'-'+s.gold+'-'+!!G.stats.liftPass;
         if(k!==summaryKey||last>G.time){
           summaryKey=k;
           summary.innerHTML='<b>'+ (s.signed?'DRIVE + SLIP':'DRIVE')+'  /  '+Math.round(s.gold||0)+' GOLD</b><br>';
-          summary.append(document.createTextNode(HP.profile.cleared?.tower?'Replay · Extract to keep cargo':s.signed?'Extract on the roof · Ida awaits in Dispatch':'Roof for public gate · Payroll NE for Ida'));
+          summary.append(document.createTextNode(G.stats.liftPass?'Lift in north lobby or roof'+(s.signed?' · Slip carried':' · Slip in Payroll'):HP.profile.cleared?.tower?'Replay · Extract to keep cargo':s.signed?'Extract on the roof · Ida awaits in Dispatch':'Roof for public gate · Payroll NE for Ida'));
         }
         summary.classList.add('show');last=G.time;
       }
@@ -232,7 +232,7 @@
     const line=m.id==='tower'?(signed?'PIER 9   /   DISPATCH':'PIER 9   /   PUBLIC GATE'):
       m.id==='docks' && G.stats.pierEvidence?'MANIFEST FILED':
       m.id==='tenement' && G.te?.inCustody?'KELL IN CUSTODY':m.name;
-    out.querySelector('small').textContent=cue[1]+'   /   Extracted';
+    out.querySelector('small').textContent=G.stats.byLift?'Service lift   /   Ground floor':cue[1]+'   /   Extracted';
     out.querySelector('strong').textContent=line;
     out.classList.add('leaving');
     HP.buzz?.(25);

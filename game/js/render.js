@@ -454,8 +454,14 @@
     const strength = reducedMotion.matches ? .28 : 1;
     // Follow-through on braking, compression on landing and a subtle inward
     // bank on corners. Only the upper rig moves relative to the planted foot.
-    b.dx = strength*(1.8*b.vx + (b.vx-vx)*1.15 + cos*(breath+land));
-    b.dy = strength*(1.8*b.vy + (b.vy-vy)*1.15 + sin*(breath+land) - lift - breath*.48 + land*1.4);
+    // A planted half-step settles the shoulders after a stop. Favor the healthy side at low health.
+    const decel=Math.max(0,(b.lastSpeed||0)-speed);
+    b.lastSpeed=speed;
+    b.brace=HP.clamp((b.brace||0)*Math.exp(-dt*10)+decel/250,0,1);
+    const shift=hero&&hurt?Math.max(0,weight)*effort*1.55:0;
+    const settleStep=(hero?1.6:1)*b.brace*(2-load);
+    b.dx = strength*(-sin*shift+cos*settleStep+1.8*b.vx + (b.vx-vx)*1.15 + cos*(breath+land));
+    b.dy = strength*(cos*shift+sin*settleStep+1.8*b.vy + (b.vy-vy)*1.15 + sin*(breath+land) - lift - breath*.48 + land*1.4);
     b.yaw = strength*(HP.clamp(b.vx*vy-b.vy*vx,-.6,.6)*.23 +
       weight*effort*(hero ? .08*load : .023) + (hurt ? .06*effort : 0) + b.idle*.033*Math.sin(t*1.39+b.seed));
 
@@ -507,13 +513,19 @@
     R.blend = Math.max(0, R.blend - rdt * 2.2);
     // camera: leads toward the fight (staging), eased follow
     const tg = p.target; let lx = Math.cos(p.ang) * 46, ly = Math.sin(p.ang) * 46; if (tg && !tg.dead && !HP.input.touchAimMode) { lx = (tg.x - p.x) * .3; ly = (tg.y - p.y) * .3; }
+    // Blend the view toward travel while running. Manual camera input always takes precedence.
+    if (!reducedMotion.matches && !tg && !p.cover && p.sprinting && p.state==='normal' && !p.firing) {
+      const amount=HP.clamp(((p.an.groundSpeed||0)-120)/170,0,1);
+      lx=HP.lerp(lx,Math.cos(p.moveAng)*73,amount);
+      ly=HP.lerp(ly,Math.sin(p.moveAng)*73,amount);
+    }
     const I = HP.input, panned = Math.hypot(I.pan.x, I.pan.y) > 6, pz = cam.zoom || 1, pnx = HP.clamp(I.pan.x / pz, -1300, 1300), pny = HP.clamp(I.pan.y / pz, -1300, 1300); I.pan.x = pnx * pz; I.pan.y = pny * pz; if (panned) { lx = ly = 0; }
     // showcase: a takedown, finisher or strike takes the camera and the light. it eases in fast, and holds a beat after so the fall is seen
     const S = R.show || (R.show = { k: 0, v: null, hold: 0, w: 0 }); { const td = p.state === 'takedown' && p.victim, on = td || (p.state === 'melee' && p.victim);
       if (on) { S.v = p.victim; S.hold = td ? .65 : .22; S.w += ((td ? 1 : .4) - S.w) * Math.min(1, rdt * 10); } else S.hold -= rdt;
       const tg2 = on || S.hold > 0 ? 1 : 0; S.k += (tg2 - S.k) * Math.min(1, rdt * (tg2 ? 9 : 3.2)); if (!tg2 && S.k < .01) { S.k = 0; S.v = null; } }
     const sk = S.v ? S.k * S.w : 0; let ctx2 = p.x + lx + pnx, cty2 = p.y + ly + pny; if (sk > 0 && !panned) { ctx2 = HP.lerp(ctx2, (p.x + S.v.x) / 2, Math.min(1, sk * 1.4)); cty2 = HP.lerp(cty2, (p.y + S.v.y) / 2, Math.min(1, sk * 1.4)); }
-    const k = Math.min(1, rdt * (panned ? 16 : 5.5 + sk * 5)); cam.x += (ctx2 - cam.x) * k; cam.y += (cty2 - cam.y) * k;
+    const k = -Math.expm1(-rdt * (panned ? 18 : 5.8 + sk * 5)); cam.x += (ctx2 - cam.x) * k; cam.y += (cty2 - cam.y) * k;
     const zt = R.baseZoom * I.zoom * (1 + (p.focusOn ? .06 : 0) + F.zoomPunch + sk * (HP.opt && HP.opt.tdcam === false ? .12 : .58) + (p.stance === 'prone' ? .04 : 0) + (p.state === 'hang' ? -.06 : 0)); cam.zoom += (zt - cam.zoom) * Math.min(1, rdt * 6);
     if (G.mission.circuit) HP.clampCircuitCamera?.(cam,R,L);
     const Z = cam.zoom * R.dpr, ox = (R.w / 2) * R.dpr - (cam.x + F.shakeX + F.kick.x) * Z, oy = (R.h / 2) * R.dpr - (cam.y + F.shakeY + F.kick.y) * Z;
@@ -840,6 +852,7 @@
       c.restore();
     }
     HP.drawFacilityMarkers?.(c, p, L, onS);
+    HP.letters?.draw(c,p,L,onS);
     for (const b of G.bodies) { const e = b.e; if (!e || e.looted || !e.loot || e.level !== p.level || e.shownA < .5 || !onS(e.x, e.y)) continue; const pl = .5 + Math.sin(R.t * 4 + e.x) * .5, y = e.y - 20 - pl * 3; c.fillStyle = `rgba(255,217,138,${.55 + pl * .4})`; c.beginPath(); c.moveTo(e.x, y - 5); c.lineTo(e.x + 4, y); c.lineTo(e.x, y + 5); c.lineTo(e.x - 4, y); c.closePath(); c.fill(); }
     if (p.state === 'normal' && !p.hidden && !p.cover?.go) {
       const spot = p.coverChoice(L);

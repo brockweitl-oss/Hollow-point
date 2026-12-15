@@ -118,7 +118,23 @@
     if (!ctx) return;
 
     if (!amb) { const rain = realRain(); if (!rain) return; const src = ctx.createBufferSource(); src.buffer = rain; src.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800; const g = ctx.createGain(); g.gain.value = 0; src.connect(lp); lp.connect(g); g.connect(sfxBus); src.start(); amb = { src, lp, g }; }
-    const t = ctx.currentTime, wet = HP.game.mission && HP.game.mission.rain ? 1 : 0; if (AU.revG) AU.revG.gain.setTargetAtTime(outside ? .28 : .6, t, .5); amb.g.gain.setTargetAtTime((outside ? .8 : .3) * wet, t, .4); amb.lp.frequency.setTargetAtTime(outside ? 14000 : 900, t, .4);
+    const t = ctx.currentTime, wet = HP.ui?.screen === 'apartment' || HP.game.mission?.rain ? 1 : 0; if (AU.revG) AU.revG.gain.setTargetAtTime(outside ? .28 : .6, t, .5); amb.g.gain.setTargetAtTime((outside ? .8 : .3) * wet, t, .4); amb.lp.frequency.setTargetAtTime(outside ? 14000 : 900, t, .4);
+  };
+  // A six-note phrase heard on the reel and again on Nell’s last call.
+  AU.reel = (resolved=false) => {
+    if(!ctx||!sfxBus)return;
+    const notes=[57,64,67,71,69,resolved?64:65];
+    notes.forEach((n,i)=>{
+      const start=ctx.currentTime+[0,.22,.44,.83,1.25,1.57][i];
+      for(const part of [1,2,3]){
+        const src=ctx.createOscillator(),env=ctx.createGain();
+        src.frequency.value=440*2**((n-69)/12)*part;
+        env.gain.setValueAtTime(.0001,start);
+        env.gain.exponentialRampToValueAtTime(.074/(part*part),start+.009);
+        env.gain.exponentialRampToValueAtTime(.0001,start+1.65/part);
+        src.connect(env);env.connect(sfxBus);src.start(start);src.stop(start+1.7);
+      }
+    });
   };
   AU.stopAmbience = () => { if (amb) { try { amb.src.stop(); } catch (e) { } amb = null; } };
   // ---------- adaptive music: per-location treatment of two loops (stealth bed + combat layer) using the recorded stems ----------

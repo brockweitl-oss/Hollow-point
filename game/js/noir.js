@@ -312,6 +312,18 @@
     for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++)if(L.P(x,y).floor==='wood')rect(c,wood,x*T,y*T,T,T);
     c.globalAlpha=1;
     rug(c,15*T,15*T,7*T,6*T);rug(c,5*T,13*T,5*T,5*T);
+    if(L.P(39,7).floor==='wood'){
+      rug(c,37*T+12,6*T+21,5*T-24,3*T-12);
+      c.save();c.translate(39*T,5*T);
+      // Tangled audio leads, scattered sleeves and a well-worn listening chair.
+      line(c,'#180f18',3,-45,28,-61,42,-74,53,-66,68,-40,61,-44,28);
+      for(let i=0;i<4;i++){
+        c.save();c.translate(65-i*3,49-i*4);c.rotate(i*.3);
+        rect(c,'#231f29',-15,-15,31,31);frame(c,'#b38961',-14,-14,29,29);
+        rect(c,'#81554a',-11,-10,23,15);rect(c,'#ecd1a1',-10,8,19,2);c.restore();
+      }
+      c.restore();
+    }
     // Lacquered borders around the elevated music room.
     for(const j of [4,9,15]){
       line(c,'#c69152',j===9?3:1,24*T+j,20*T,24*T+j,26*T-j,31*T,26*T-j);
@@ -483,6 +495,17 @@
         rect(c,'#e3ceab',-a+26,-6,26,19);
         line(c,'#ac855f',1,-a+26,-6,-a+39,4,-a+52,-6);rect(c,'#9d2030',-a+37,2,5,5);
       }
+      if(p.key==='desk'&&p.tx===38){
+        c.rotate(.19);
+        rect(c,'#101522',-29,-18,58,36);frame(c,'#b09165',-27,-16,54,32);
+        for(const x of [-13,13]){
+          c.fillStyle='#e3c6a1';c.beginPath();c.arc(x,-3,10,0,7);c.fill();
+          for(let i=0;i<3;i++){
+            const a=i*2.094;rect(c,'#393340',x+Math.cos(a)*5-2,-5+Math.sin(a)*5,4,4);
+          }
+        }
+        for(let i=0;i<9;i++)rect(c,i===8?'#ff4b2d':'#8398a2',-21+i*5,10,3,3);
+      }
       if(p.key==='bar') {
         rect(c,'#221d23',-a+2,-21,2*a-4,42); frame(c,'#be824e',-a+3,-21,2*a-6,42,2);
         rect(c,grad(c,0,-15,30,'#8a5640','#342d30'),-a+8,-16,2*a-16,32);
@@ -563,6 +586,16 @@
       const nx=(a.x-cx)*(top-1),ny=(a.y-cy)*(top-1);
       c.save();c.translate(a.x,a.y);c.rotate(a.angle);
       const dx=nx*Math.cos(a.angle)+ny*Math.sin(a.angle),dy=ny*Math.cos(a.angle)-nx*Math.sin(a.angle);
+      if(s.id==='tower'&&L.idx===0&&rich&&a.y>=26*T&&a.angle===0){
+        // Pleats flex along the sill, clear of the playable floor.
+        c.save();c.globalCompositeOperation='source-over';
+        for(let i=0;i<6;i++){
+          const v=Math.round(2.6*Math.sin(t*1.36+a.x*.12+i*.43));
+          rect(c,i%2?'#203856bb':'#7194adee',-23+i*3,-10+v,3,14-v);
+          rect(c,'#9dbea8aa',-23+i*3,-10+v,3,1);
+        }
+        c.restore();
+      }
       line(c,'#6cb0ecab',1,-24,0,-24*top+dx,dy,24*top+dx,dy);
       if(Math.abs(dy)>2){
         c.transform(1,0,dx/dy,1,0,0);

@@ -67,7 +67,7 @@
     requestAnimationFrame(loop); if (HP.opt && HP.opt.fps === 30 && t - last < 29) return; const elapsed = (t - last) / 1000 || 0;
     const rdt = Math.min(.05,elapsed); G.clockDebt = Math.max(0,elapsed-rdt); last = t;
     if (running && G.done) F.update(rdt * F.timeScale,rdt);
-    else if (running) update(rdt); else { I.update(rdt); if (U.screen === 'pause' && I.pressed.pause) HP.go('resume'); }
+    else if (running) update(rdt); else { I.update(rdt); if (U.screen === 'pause' && I.pressed.pause && !document.querySelector('dialog[open]')) HP.go('resume'); }
     if (G.player && (running || U.screen === 'play')) R.frame(running ? rdt * F.timeScale : 0, running ? rdt : 0);
     if (window.hpDeviceTest) window.hpDeviceTest.frame(t, running && U.screen === 'play', G);
     I.endFrame();

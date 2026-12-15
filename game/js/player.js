@@ -14,7 +14,7 @@
       for (let ty = Math.floor((y-r)/T); ty <= Math.floor((y+r)/T); ty++)
         for (let tx = Math.floor((x-r)/T); tx <= Math.floor((x+r)/T); tx++) {
           const tile = level.P(tx, ty);
-          if (level.walkable(tx, ty, actor) && !(tile.door && !level.doorOpen(tx, ty)) && !(tile.plat && !actor.elev && !actor.vaulting)) continue;
+          if (level.walkable(tx, ty, actor) && !(tile.door && !level.doorOpen(tx, ty)) && !(tile.plat && !actor.onPlat && !actor.vaulting)) continue;
           const cx = HP.clamp(x, tx*T, (tx+1)*T), cy = HP.clamp(y, ty*T, (ty+1)*T);
           if ((x-cx)**2 + (y-cy)**2 < r*r - .01) return (i-1)/n;
         }

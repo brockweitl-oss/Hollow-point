@@ -5,7 +5,16 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 - `game/` is the playable game. Open `game/index.html` through any static web server.
 - `tools/` holds the asset pipeline: Blender character rendering (`tools/b3d`), sprite packing, and art and audio helpers.
 
-## Build 0.48 · Simplified menus
+## Build 0.49 · Letters from the Missing
+
+Open **Character → Apartment** to walk around the loft. Tap a room label or its furniture. On a keyboard use A and D to walk, E to use the nearest object and Escape to return. You can still start or resume directly from the main menu.
+
+- In **Glass Ceiling**, look beside the piano, speak to Rosa in the pantry, and look beyond Payroll. You can still leave via the rooftop. The signed slip determines your next starting point whichever exit you use.
+- **Extra goals** gives one clue per main mission. Play again for any missed letter. Bring home three to earn Harbor Blue. Visit **Evidence** to read them and **Phone** to accept help. The hospital visitor book opens a decision about where to shelter the families.
+- Finish all 14 main missions and answer the apartment phone to choose an ending. The **Desk** offers New Game Plus in a separate save. You can switch back under Saved games.
+- **Settings → Controls → Hide map and tips when safe** reduces clutter during quiet stretches. The map returns when an alert starts.
+
+## Playing locally
 
 On Windows with Node.js installed, double-click **Play Hollow Point.cmd**. Leave its console open while you play at [127.0.0.1:8137](http://127.0.0.1:8137/). The game is free. There is no account, checkout or paid tier.
 

@@ -15,6 +15,7 @@ module.exports = async function rooms(page) {
       HP.go('brief');
       return [HP.profile.xp,HP.profile.gold,HP.load('resume')];
     },id);
+    await page.tap('#mission-options summary');
     await page.tap('#scr-brief [data-rehearse="brief"]');
     await page.waitForFunction(id => HP.game.mission?.id === id+'Room' && HP.ui.screen === 'play',{},id);
     await touch.wait(700);
