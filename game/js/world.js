@@ -58,7 +58,7 @@
       const A = HP.anim, used = new Set(G.enemies.map(e=>e.spr));
       A.keepRigs(new Set([...used,'civa','civb','civc']));
       A.warm('hero');
-      for(const w of G.player.weapons) if(w) A.preload('hero',k=>k.includes('_'+w.up+'_'));
+      for(const w of G.player.weapons) if(w) A.preload('hero',k=>k.includes('_'+w.up+'_') && /_(low|aim)$/.test(k));
       for(const ch of used) A.warm(ch);
     }
     for (const o of mission.objectives) G.obj[o.id] = { done: false, def: o };

@@ -132,3 +132,89 @@ body #scr-pause>.row button{min-height:44px!important}
 #confirm-leave button{font:600 14px system-ui;text-transform:none;letter-spacing:0;padding:10px}
 #confirm-leave [value=accept]{color:#ffc598;border-color:#c98b60}
 @media(max-height:480px){#mission-more{grid-template-columns:1fr 1fr;gap:8px}#mission-more:not([hidden]){display:grid}:is(#mission-more,#side-stories) button{margin:0;padding:10px 12px}}
+
+/* Keep touch areas usable even when a player chooses smaller menu text. */
+.screen { --tap:max(44px,calc(44px / var(--tz,1))); scroll-padding-block:6px }
+body :is(#scr-opts,#scr-missions,#scr-brief,#scr-pause,#scr-career,#scr-training,#scr-map) :is(button,summary,select),
+body #scr-opts #ox-body :is(button,input,select),
+body #scr-title .title-links button { min-height:var(--tap) }
+body #scr-opts #ox-body input[type=range] { margin:0; cursor:pointer; accent-color:var(--sea) }
+body #scr-opts .opt-group { padding:8px 14px }
+#ox-body .ox-r { line-height:1.35; color:#e2eaf0 }
+#ox-body .ox-r label { cursor:pointer }
+#ox-body .ox-r output { color:var(--paper); font-size:13px }
+#ox-body .ox-r button[aria-pressed=true],#ox-body .opt-shortcuts [aria-pressed=true] {
+  color:#b0ede5; background:#14343a; border-color:#51888c
+}
+#ox-body .opt-shortcuts { margin:2px 0 5px }
+#ox-body .opt-shortcuts button { flex:1; padding-inline:5px }
+#ox-body,#mission-list,#mission-more,#br-obj,.brief-copy { scroll-padding-block:6px }
+#scr-opts #ox-body { container-type:inline-size; scrollbar-color:#758e9e #101a21 }
+@container (max-width:390px) {
+  #ox-body .ox-r.opt-slider { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 8px; padding:10px 0 0 }
+  #ox-body .opt-slider input { grid-area:2/1/3/3; width:100% }
+  #ox-body .opt-slider output { grid-area:1/2 }
+  #ox-body .ox-r:has(select) { flex-direction:column; gap:5px; align-items:stretch; padding-block:9px }
+  #ox-body .ox-r select { max-width:100%; width:100%; padding:6px; font-size:16px }
+}
+@media(max-height:540px) and (orientation:portrait) {
+  body #scr-title.screen { justify-content:flex-end; padding-bottom:max(4vh,env(safe-area-inset-bottom)) }
+}
+@media(max-width:400px) {
+  body #scr-opts { padding-inline:max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  body #scr-opts .opt-group { padding-inline:10px }
+  #settings-pages button { min-width:0; padding-inline:0 }
+  body #scr-title .title-links button:not(.cr-title) { padding-inline:7px; gap:5px }
+  body #scr-title .title-nav .title-lead strong { white-space:normal }
+}
+@media(max-height:480px) {
+  body #scr-opts { padding-block:max(6px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-bottom)) }
+  body #scr-opts header.ox-top { padding-bottom:4px }
+  #settings-pages { margin-top:4px }
+  body #scr-opts #ox-body { padding-top:4px }
+}
+@media(orientation:landscape) and (max-height:365px) {
+  body #scr-title.screen { justify-content:safe center }
+  body #scr-title h1,body #scr-title:has(#tt-cont:not([hidden])) h1 { width:min(var(--menu),calc(55vh / var(--tz,1))) }
+  body #scr-title .title-nav { margin-top:5px }
+  body #scr-title .title-nav button.title-lead { min-height:var(--tap); padding-block:5px }
+  body #scr-title .title-links button:not(.cr-title) { min-height:var(--tap) }
+}
+@media(max-width:740px) and (orientation:portrait), (max-width:620px) {
+  body #scr-brief.on {
+    padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+    scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom)); gap:8px
+  }
+  body #scr-brief #br-name { font-size:clamp(22px,7vw,36px); overflow-wrap:anywhere }
+  body #scr-brief #br-act { letter-spacing:.02em; text-transform:none; line-height:1.3; margin-bottom:3px }
+  body #scr-brief #br-act::before { display:none }
+  body #scr-brief.on>.row { gap:4px }
+  body #scr-brief.on>.row button { min-width:0; flex:1 1 auto; padding:5px 4px; white-space:normal }
+  body #scr-brief.on>.row button.primary { flex-grow:2 }
+  body #scr-brief #mission-options button { max-width:100%; white-space:normal }
+}
+#confirm-leave form { flex-wrap:wrap }
+#confirm-leave button,#lay-bar button { min-height:44px }
+body #scr-career .cr-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr)) }
+body #scr-career .cr-c em { color:#bdcdd8; letter-spacing:.06em; font-size:11px }
+body #scr-career .cr-c { overflow-wrap:anywhere }
+body #scr-career #code-ta { flex:none; font-size:16px }
+body #scr-career .row { flex-wrap:wrap }
+body #scr-career #code-msg { color:#d5e3ea; overflow-wrap:anywhere }
+body #scr-career .ox-top,body #scr-career .cr-grid { flex:none }
+body .screen :is(summary,select,input,textarea,[tabindex]):focus-visible,
+body #confirm-leave button:focus-visible,body #scr-opts :is(select,input):focus-visible,
+body #scr-title .title-nav button:focus-visible,body .screen button:focus-visible {
+  outline:3px solid #9bf5ed; outline-offset:-3px
+}
+body #scr-title .title-nav button.primary:focus-visible,body .screen button.primary:focus-visible { outline-color:#101820 }
+body #lay-stage .lb:focus-visible { outline:3px solid var(--gold); outline-offset:-4px }
+@media(forced-colors:active) {
+  body .screen :focus-visible,body dialog :focus-visible { outline:3px solid Highlight!important }
+  .screen button[aria-pressed=true] { text-decoration:underline }
+}
+
+@media(orientation:portrait){
+  body #scr-brief.on{scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+  #mission-options[open] button {scroll-margin-block:10px}
+}

@@ -113,10 +113,12 @@
     let frame,voice,length=Math.max(3500,quote.length*66);
     chapter.showModal();
     // Warm moving characters during the shot, including a skipped first deployment.
-    for(const [,type,,,,opts] of m.enemies){
-      const ch=opts?.vip?'vip':(HP.ENEMY[type]?.spr||type);
-      HP.anim.warm(ch);
+    const cast=new Set(['hero']);
+    for(const [,type,,,,opts] of m.enemies)cast.add(opts?.vip?'vip':(HP.ENEMY[type]?.spr||type));
+    if(m.civs?.length||['metro','gala','tenement'].includes(m.id)){
+      for(const ch of ['civa','civb','civc'])cast.add(ch);
     }
+    HP.anim.prepareCast(cast,()=>chapter.open&&HP.mission().id===m.id);
     HP.input.cancelTouchControls();HP.input.clearDesktopControls();
     finish=()=>{
       if(!chapter.open) return;
@@ -160,7 +162,7 @@
   HP.go=function(where){
     const m=HP.mission();
     if(where==='play' && U.screen==='brief' && !S.skipAll && cues[m.id] && !m.roomPractice && !S.cs.open){
-      AU.init();return play(m,()=>go.call(this,where));
+      AU.init();AU.prepare(m.id);return play(m,()=>go.call(this,where));
     }
     return go.apply(this,arguments);
   };

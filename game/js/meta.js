@@ -2,6 +2,125 @@
 'use strict';
 (function () {
   const U = HP.ui, G = HP.game, $ = id => document.getElementById(id);
+  // Recover before any progression module reads the profile or saves defaults.
+  // These two keys stay outside hp_ so exports and career slots never copy them.
+  const JOURNAL = 'hprecovery', SWITCH = 'hpswitch';
+  const device = new Set(['hp_ctrl','hp_mus','hp_opt','hp_snd','hp_tips','hp_tipsOff','hp_zoom','hp_q']);
+  const careerKey = key => key.startsWith('hp_') && !device.has(key);
+  function replaceCareer(data) {
+    const keys = Object.keys(localStorage).filter(careerKey);
+    for (const key of keys) if (!Object.hasOwn(data, key)) localStorage.removeItem(key);
+    for (const [key, value] of Object.entries(data)) if (careerKey(key)) localStorage.setItem(key, value);
+  }
+  function owner() {
+    return JSON.parse(localStorage.getItem('hpcareers'))?.active || 'c1';
+  }
+  function recoverSwitch() {
+    const from = localStorage.getItem(SWITCH);
+    if (!from) return;
+    // Updating the index commits a switch. Until then the outgoing slot is authoritative.
+    if (owner() === from) {
+      const bank = JSON.parse(localStorage.getItem('hpcareer_' + from));
+      if (!bank?.hp_profile) throw Error('Missing saved game');
+      replaceCareer(bank);
+    }
+    localStorage.removeItem(SWITCH);
+  }
+
+  const save = HP.save, load = HP.load;
+  let pending = null, staged = null, blocked = false, career;
+  function validResume(value) {
+    if (value === null) return true;
+    if (!value || typeof value.mission !== 'string') return false;
+    const cp = value.cp;
+    return cp === null || (!!cp?.stats && Array.isArray(cp.done) && Array.isArray(cp.dead) && Array.isArray(cp.weapons));
+  }
+  function validRecord(record) {
+    if (record?.version !== 1 || record.owner !== career || !record.before || !record.after) return false;
+    const keys = Object.keys(record.after);
+    return keys.length && keys.every(key => {
+      if (key !== 'profile' && key !== 'resume') return false;
+      if (typeof record.after[key] !== 'string') return false;
+      const raw = localStorage.getItem('hp_' + key);
+      if (raw !== record.before[key] && raw !== record.after[key]) return false;
+      const value = JSON.parse(record.after[key]);
+      if (key === 'resume') return validResume(value);
+      return Number.isFinite(value?.gold) && value.gold >= 0 && Number.isSafeInteger(value.level) &&
+        value.level > 0 && Number.isFinite(value.xp) && value.xp >= 0 && !!value.lastReceipt?.id;
+    });
+  }
+  // Write exact snapshots, never deltas. If a tab closes between writes, either
+  // value can already be in place. A newer save must never be rolled back.
+  function writable() {
+    return !blocked && !HP.saveLock && career === owner() &&
+      !localStorage.getItem(SWITCH) && localStorage.getItem(JOURNAL) === staged;
+  }
+  function flush() {
+    try {
+      if (!writable()) return false;
+      if (!pending) return true;
+      if (!validRecord(pending)) return false;
+      const encoded = JSON.stringify(pending);
+      if (staged !== encoded) {
+        localStorage.setItem(JOURNAL, encoded);
+        staged = encoded;
+      }
+      for (const [key, raw] of Object.entries(pending.after)) {
+        if (localStorage.getItem('hp_' + key) !== raw) localStorage.setItem('hp_' + key, raw);
+      }
+      localStorage.removeItem(JOURNAL);
+      pending = staged = null;
+      return true;
+    } catch { return false; }
+  }
+  function commit(values) {
+    try {
+      if (!writable() || (pending && !validRecord(pending))) return false;
+      // A later checkpoint or result can supersede a failed checkpoint write.
+      // Replace the journal atomically, retaining any still-unwritten profile.
+      const before = {}, after = {...pending?.after};
+      for (const [key, value] of Object.entries(values)) after[key] = JSON.stringify(value);
+      for (const key of Object.keys(after)) before[key] = localStorage.getItem('hp_' + key);
+      const next = { version:1, owner:career, before, after };
+      if (!validRecord(next)) return false;
+      if (!pending && Object.keys(after).every(k => before[k] === after[k])) return true;
+      pending = next;
+      return flush();
+    } catch { return false; }
+  }
+  HP.saveRecovery = { commit, careerKey, replaceCareer, recoverSwitch, switchKey:SWITCH, validResume };
+  HP.save = function(key, value) {
+    if (blocked) return false;
+    if (key === 'resume') return commit({ resume:value });
+    if (key === 'profile' && !flush()) return false;
+    return save.apply(this, arguments);
+  };
+  HP.load = function(key, fallback) {
+    if (pending && Object.hasOwn(pending.after, key)) return JSON.parse(pending.after[key]);
+    return load.apply(this, arguments);
+  };
+  try {
+    recoverSwitch();
+    career = owner();
+    const raw = localStorage.getItem(JOURNAL);
+    if (raw) {
+      let record;
+      try { const parsed = JSON.parse(raw); if (validRecord(parsed)) record = parsed; } catch {}
+      if (record) { pending = record; staged = raw; flush(); }
+      else localStorage.removeItem(JOURNAL);
+    }
+    HP.profile = HP.load('profile', HP.profile);
+  } catch { blocked = true; }
+  if (blocked || pending) {
+    const notice = document.createElement('p');
+    notice.className = 'small';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = 'Saving is paused. Check storage and reload before playing.';
+    $('scr-title').prepend(notice);
+  }
+  if (!HP.profile || typeof HP.profile !== 'object' || Array.isArray(HP.profile)) HP.profile = {};
+  for (const [key, value] of Object.entries({ xp:0, level:1, gold:0, best:{} })) HP.profile[key] ??= value;
+
   HP.CLASSES = {
     ghost: { name: 'Ghost', col: '#7fd0a0', tag: 'Unseen. Unheard.', desc: 'Crouch-walk 20% faster. +1 smoke. Every contract starts with DEAD EYE most of the way charged.', starter: 'pdw' },
     hunter: { name: 'Hunter', col: '#d9aa69', tag: 'One quiet shot.', desc: 'A marksman loadout with tighter spread. Its tree rewards steady aim and suppressed fire.', starter: 'dmr' },
@@ -194,6 +313,26 @@
     const sell = document.createElement('button');
     sell.style.cssText=action.style.cssText;
     let confirmation=null;
+    // An exchange touches the balance, stash and queue together. Restore all
+    // three on failure so another tap can safely retry the same action.
+    function saveExchange(change) {
+      const before = structuredClone({ gold:P.gold, salv:P.salv, stash:P.stash, uniq:P.uniq, overflowSales:queue });
+      const previous = sel;
+      change();
+      if (HP.saveProfile() !== true) {
+        Object.assign(P, before);
+        sel = previous;
+        render();
+        const note = document.createElement('div');
+        note.setAttribute('role','alert');
+        note.textContent = 'Could not save. Your items and gold are unchanged. Check storage and try again.';
+        $('sf-overflow')?.prepend(note);
+        return;
+      }
+      HP.audio.play('pickup');
+      HP.calcMods();
+      render();
+    }
     function refresh() {
       reclaim = select.selectedIndex;
       const q = queue[reclaim], full = P.stash.length >= STASH_MAX;
@@ -210,9 +349,10 @@
           sell.textContent='Confirm sale of '+label(q.item);
           return;
         }
-        P.gold+=prices.resale(q.item);
-        if (--q.count===0) queue.splice(reclaim,1);
-        HP.saveProfile(); render();
+        saveExchange(() => {
+          P.gold+=prices.resale(q.item);
+          if (--q.count===0) queue.splice(reclaim,1);
+        });
       };
       hint.textContent = (q.held ? 'UNIQUE HELD  ·  ' : 'OVERFLOW SALES  ·  ') + (locked ? 'Reclaim when this tier and model unlock.' :
         blocked ? 'Select an unequipped item below to exchange, or free a slot.' :
@@ -227,22 +367,20 @@
       refresh();
       if (action.disabled) return;
       const q = queue[reclaim], item = {...q.item};
-      if (P.stash.length >= STASH_MAX) {
-        const old = P.stash[sel];
-        if (old.uniq && confirmation!==old) {
-          confirmation=old; action.textContent='Confirm exchange of '+label(old); return;
-        }
-        P.gold += prices.resale(old);
-        P.salv += prices.sellSalvage[old.rar] || 2;
-        P.stash[sel] = item;
-      } else { sel = P.stash.length; P.stash.push(item); }
-      if (item.uniq) (P.uniq ||= {})[item.uniq] = 1;
-      P.gold -= q.amount;
-      if (--q.count === 0) queue.splice(reclaim, 1);
-      HP.audio.play('pickup');
-      HP.calcMods();
-      HP.saveProfile();
-      render();
+      const old = P.stash.length >= STASH_MAX && P.stash[sel];
+      if (old?.uniq && confirmation!==old) {
+        confirmation=old; action.textContent='Confirm exchange of '+label(old); return;
+      }
+      saveExchange(() => {
+        if (old) {
+          P.gold += prices.resale(old);
+          P.salv += prices.sellSalvage[old.rar] || 2;
+          P.stash[sel] = item;
+        } else { sel = P.stash.length; P.stash.push(item); }
+        if (item.uniq) (P.uniq ||= {})[item.uniq] = 1;
+        P.gold -= q.amount;
+        if (--q.count === 0) queue.splice(reclaim, 1);
+      });
     };
     panel.append(hint, select, action, sell);
     body.prepend(panel);

@@ -11,7 +11,12 @@
   });
   const nextStory=()=>HP.pace?.on ? HP.pace.next() : HP.CAMPAIGN.find(id=>!P.cleared?.[id]);
   const label=s=>s.replace(/\bexfil(?:trate)?\b/gi,'Escape').replace(/\bintel\b/gi,'information');
+  for(const node of [list,more]){
+    node.setAttribute('role','region');
+    node.tabIndex=0;
+  }
   function showList(key) {
+    (key==='extra'?more:list).setAttribute('aria-label',hub.querySelector('[data-list="'+key+'"]').textContent);
     page=key;select(hub,'list',key);
     more.hidden=key!=='extra';list.hidden=!more.hidden;
     list.replaceChildren();list.scrollTop=0;more.scrollTop=0;
@@ -70,8 +75,12 @@
   const goals=$('#br-obj'), pane=document.createElement('section');
   pane.id='mission-info';
   pane.innerHTML='<nav aria-label="Mission details"><button data-info="goals">Goals</button><button data-info="map">Map</button><button data-info="extras">Extra goals</button></nav>';
-  goals.before(pane);pane.append(goals);
+  // Match the reading and tab order of the stacked phone layout.
+  $('.brief-copy').before(pane);pane.append(goals);
+  goals.tabIndex=0;
+  brief.setAttribute('aria-labelledby','br-name');
   function info(key){
+    goals.setAttribute('aria-label',pane.querySelector('[data-info="'+key+'"]').textContent);
     pane.dataset.page=key;select(pane,'info',key);goals.scrollTop=0;
     if(key==='map') requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
   }
@@ -84,6 +93,16 @@
   options.innerHTML='<summary>Mission options</summary><div></div>';
   $('.brief-controls').before(options);
   const actions=options.lastChild;
+  // Bring the first expanded action above the pinned Start row in portrait.
+  options.addEventListener('toggle',()=>{
+    if(!options.open||U.screen!=='brief'||innerWidth>=innerHeight)return;
+    const bottom=brief.querySelector(':scope > .row').getBoundingClientRect().top;
+    const target=actions.querySelector('button:not([hidden])');
+    if(target&&target.getBoundingClientRect().bottom>bottom-8){
+      const y=options.getBoundingClientRect().top;
+      brief.scrollTop+=Math.max(0,y-brief.getBoundingClientRect().top-18);
+    }
+  });
   for (const b of brief.querySelectorAll('#br-diff,[data-rehearse],[data-go="safe"],[data-go="after-hours"],[data-practice],[data-aisle]'))actions.append(b);
   function prepare(){
     const m=HP.mission(), s=HP.pace.step(m.id);
@@ -118,8 +137,9 @@
   rows.slice(1,-1).forEach(row=>row.hidden=true);
   exit.querySelector('[data-go="title"]').textContent='Main menu';
   const question=document.createElement('dialog');
+  question.setAttribute('aria-describedby','leave-warning');
   question.id='confirm-leave';question.setAttribute('aria-labelledby','leave-title');
-  question.innerHTML='<h2 id="leave-title"></h2><p></p><form method="dialog"><button value="cancel" autofocus>Cancel</button><button value="accept"></button></form>';
+  question.innerHTML='<h2 id="leave-title"></h2><p id="leave-warning"></p><form method="dialog"><button value="cancel" autofocus>Cancel</button><button value="accept"></button></form>';
   document.body.append(question);
   let pending='';
   exit.addEventListener('click',e=>{
@@ -138,8 +158,24 @@
   question.onkeydown=e=>e.stopPropagation();
   const current=document.createElement('p');current.id='current-goal';main.before(current);
   const show=U.show;
+  // Wait for the destination to finish rebuilding its controls before focusing.
+  const entry={
+    title:'.title-lead:not([hidden])',brief:'[data-info=goals]',pause:'[data-go=resume]',
+    opts:'[data-setting][aria-pressed=true]',layout:'[data-go=back]',career:'[data-go=back]',
+    training:'#tr-exit',map:'[data-go=back]'
+  };
+  function focusMenu(name,from){
+    const root=$('#scr-'+name);
+    if(!root || U.screen!==name || $('#cs.on,dialog[open]') || root.contains(document.activeElement))return;
+    const back=['title','pause','opts'].includes(name) && root.querySelector('[data-go="'+from+'"]');
+    const target=back?.offsetWidth?back:root.querySelector(entry[name]);
+    target?.focus({preventScroll:true});
+    if(back?.offsetWidth)back.scrollIntoView({block:'nearest'});
+  }
   U.show=function(name){
+    const from=U.screen;
     const r=show.apply(this,arguments);
+    if(from!==name && entry[name] && from!=='boot' && from)queueMicrotask(()=>focusMenu(name,from));
     if(name==='pause'){
       current.textContent=label(G.objective()?.text||'');
       const slip=HP.slip?.status();
@@ -194,7 +230,10 @@
     return r;
   };
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&U.screen==='missions'){
+    if(e.key!=='Escape'||e.repeat||e.defaultPrevented||$('#cs.on,dialog[open]'))return;
+    if(U.screen==='brief'){
+      e.stopImmediatePropagation();e.preventDefault();HP.go('title');
+    }else if(U.screen==='missions'){
       e.stopImmediatePropagation();e.preventDefault();leaveList();
     }
   },true);

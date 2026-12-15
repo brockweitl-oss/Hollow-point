@@ -25,10 +25,19 @@ body:has(#story-choice.in-world[open]) #scr-pause.on{visibility:hidden}
 #story-choice p{color:#d0dee5;white-space:pre-line;font:450 16px/1.45 system-ui;letter-spacing:0;margin:12px 0 16px}
 #story-choice button{display:block;width:100%;margin-top:7px;padding:9px 12px;text-align:left}
 #story-choice button:last-child{text-align:center}
+#story-choice button{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+#story-choice p{overflow-wrap:anywhere}
+@media(max-width:380px){
+  #story-choice{max-height:94dvh;padding:14px}
+  #story-choice h2{font-size:21px}
+  #story-choice p{font-size:15px;line-height:1.35}
+}
 @media(max-height:460px) and (orientation:landscape){
  body #story-choice.in-world{width:min(61vw,540px);max-height:96dvh;padding:10px 16px}
  #story-choice.in-world h2{font-size:20px;margin:4px 0}
  #story-choice.in-world p{font-size:15px;line-height:1.28;margin:6px 0}
+ body #story-choice.in-world:has(button:nth-of-type(3)){width:min(78vw,635px);padding:8px 14px}
+ #story-choice.in-world:has(button:nth-of-type(3)) p{font-size:14px;line-height:1.22}
  #story-choice.in-world button{font-size:14px;padding:6px 10px;margin-top:5px}
 }
 @media(max-aspect-ratio:5/4),(max-width:599px),(max-height:310px){

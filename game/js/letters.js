@@ -56,11 +56,10 @@
   function brief(m,goals){
     const f=files[m.id];if(!f)return;
     const heading=document.getElementById('br-act');
-    heading.textContent='Chapter '+f.act+'  ·  '+chapter(m.id)+'  /  '+heading.textContent;
+    heading.textContent='Chapter '+f.act+'  ·  '+chapter(m.id)+'  /  Mission '+(ids.indexOf(m.id)+1)+' of '+ids.length;
     const extra=text=>{const n=document.createElement('li');n.className='bonus';n.textContent=text;goals.append(n);};
     extra(P.letters?.[m.id]?f.name+' saved at home.':'Find the '+f.name.toLowerCase()+' '+f.place+'. Escape to keep it.');
-    const q=HP.passages.points[m.id];
-    if(q)extra('Finish your main goals with the document to meet '+q.name+' at '+q.place+' for another way out.');
+    HP.passages.brief(m.id,extra);
     if(m.id==='tower')extra('Talk to Rosa in the pantry. She can open a second exit in the lift lobby.');
   }
   const rosa=()=>G.civs.find(v=>v.witnessId===0);
@@ -81,6 +80,7 @@
     }
     if(near(HP.passages.ready()))return 'Ride';
     if(!G.stats.letter&&!P.letters?.[G.mission.id]&&near(getFile()))return 'Read';
+    if(near(HP.passages.meeting()))return 'Talk';
   }
   const update=PP.update;
   PP.update=function(dt,real){
@@ -93,6 +93,7 @@
       }
     }
     update.call(this,dt,real);
+    if(eligible()&&!G.done&&!this.dead)HP.passages.updateCover(this,dt);
     if(!this.ctx||['vault','switch','hide'].includes(this.ctx.kind)){
       const label=offer(this);
       if(label)this.ctx={kind:'letter',label};
@@ -101,6 +102,7 @@
   function interact(label){
     const s=G.stats,f=files[G.mission.id];
     if(label==='Ride')return HP.passages.talk();
+    if(label==='Talk'&&G.mission.id!=='tower')return HP.passages.meet();
     if(label==='Listen'){
       s.reel=true;HP.audio.reel();
       ask('Hidden studio  /  Escape to keep it','The missing bar','The reel starts with Nell playing. She misses the same note twice. Then she reads a judge’s order sealing the staff records. Even if Rosa won’t help, this recording could protect the witnesses.');
@@ -132,6 +134,9 @@
     const id=G.mission?.id;
     const settle=win&&eligible()&&!G.delivery?.closed&&!G.delivery?.settling;
     const newFile=settle&&G.stats.letter&&!P.letters?.[id];
+    const news=settle&&HP.passages.settle(id);
+    const testimony=settle&&id==='tenement'&&G.te?.inCustody;
+    if(testimony)P.brennerHeard=true;
     if(settle){
       if(G.stats.ride)(P.passages||={})[id]=G.stats.ride;
       if(id==='tower'&&!P.cleared.tower){
@@ -149,8 +154,10 @@
       if(n&&G.stats.ride)n.textContent=G.stats.ride+' · '+HP.passages.points[id].name+' got you home.'+(G.stats.givenAway?' Document handed over. Replay to collect it again.':'');
       if(n&&newFile)n.textContent+=' '+files[id].name+' saved. '+(count()===3?'Harbor Blue outfit unlocked.':'');
       if(n&&id==='tower'&&!P.contact)n.textContent+=' Take the call in Character → Apartment.';
-      if(n&&newFile&&id==='hospital'&&!P.refuge)n.textContent='Ellis needs a home for the witnesses. Visit the evidence wall in your apartment.';
-      if(n&&complete()&&!P.finale)n.textContent='One call left. Choose your ending in Character → Apartment → Phone.';
+      if(n&&news)n.textContent+=' '+news;
+      if(n&&testimony)n.textContent+=' Brenner’s tape reached the detective. Kell is in custody.';
+      if(n&&newFile&&id==='hospital'&&!P.refuge)n.textContent+=' Choose a home for the witnesses at the evidence wall.';
+      if(n&&complete()&&!P.finale)n.textContent+=' Choose your ending in Character → Apartment → Phone.';
     }
     return r;
   };
@@ -158,7 +165,7 @@
     if(!eligible()||G.done)return;
     HP.passages.draw(c,p,L,onS);
     const t=reduced.matches?0:G.time;
-    function mark(q,text,color){
+    function mark(q,text,color,offset=47){
       if(q.level!==p.level||!onS(q.x,q.y)||Math.hypot(p.x-q.x,p.y-q.y)>T*8||!L.los(p.x,p.y,q.x,q.y))return;
       c.save();c.translate(q.x,q.y);
       if(text==='LETTER'){
@@ -166,11 +173,13 @@
         c.strokeStyle='#985e33';c.beginPath();c.moveTo(-11,-7);c.lineTo(0,1);c.lineTo(11,-7);c.stroke();
         c.fillStyle='#ba4332';c.fillRect(-2,-2,5,5);c.rotate(.17);
       }
-      c.translate(0,(text==='RECORDING'?-82:-47)+Math.sin(t*3)*2);
+      c.translate(0,-offset+Math.sin(t*3)*2);
       c.font='bold 14px monospace';c.textAlign='center';c.fillStyle='#071017ec';
       const w=c.measureText(text).width+16;c.fillRect(-w/2,-14,w,22);c.fillStyle=color;c.fillText(text,0,2);
       c.beginPath();c.moveTo(-4,8);c.lineTo(4,8);c.lineTo(0,13);c.fill();c.restore();
     }
+    const staff=G.stats.staffLeft>0?(G.stats.blending?G.stats.staffRole:'Walk upright')+' · '+Math.ceil(G.stats.staffLeft)+'s':'';
+    if(staff)mark(p,staff,G.stats.blending?'#a3fff0':'#ffd08a',91);
     if(!G.stats.letter&&!P.letters?.[G.mission.id])mark(getFile(),'LETTER','#ffd08a');
     if(G.mission.id==='audit'&&p.level===0&&P.rosa&&onS(25*T,4.5*T,90)&&L.seen[4*L.w+25]){
       c.save();c.translate(25*T,4.5*T);
@@ -190,7 +199,7 @@
       c.restore();
     }
     if(G.mission.id!=='tower'||p.level!==0)return;
-    if(!G.stats.reel&&!P.reel)mark(reel,'RECORDING','#ffd08a');
+    if(!G.stats.reel&&!P.reel)mark(reel,'RECORDING','#ffd08a',82);
     const v=rosa();
     if(!G.stats.liftPass&&v?.state==='calm')mark(v,'ROSA','#a3fff0');
     if(G.stats.liftPass){
@@ -218,5 +227,5 @@
     }
     return out;
   };
-  HP.letters={files,ids,chapter,count,complete,ask,brief,draw};
+  HP.letters={files,ids,chapter,count,complete,eligible,ask,brief,draw};
 })();

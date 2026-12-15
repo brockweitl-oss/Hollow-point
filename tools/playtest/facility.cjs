@@ -24,7 +24,8 @@ module.exports = async function facility(page) {
 
   async function panelScreen() {
     await page.evaluate(() => HP.pause());
-    await page.waitForSelector('#facility-status', { visible:true });
+    if(!await page.$('#pause-details[open]'))await page.click('#pause-details > summary');
+    await page.waitForSelector('#pause-details[open] #facility-status', { visible:true });
     const summary = await page.$eval('#facility-status', box => {
       const s = HP.facility.status(), rect = box.getBoundingClientRect();
       const fields = ['lights', 'cameras', 'alarm', 'detail'].map(key => box.querySelector('[data-' + key + ']').innerText);

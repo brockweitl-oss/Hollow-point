@@ -172,7 +172,7 @@
   const have = () => { const h = {}; if(P.plus&&Array.isArray(P.inherited))for(const key of P.inherited)h[key]=1; for (const s of chain) if (s.pay && paid(s)) h[s.pay] = 1; for (let l = 2; l <= P.level && l < STOCK.length; l++) if (STOCK[l]) h[STOCK[l]] = 1; return h; };
   let hv = null, hvKey = ''; const owned = () => { const k = P.level + ':' + Object.keys(P.cleared || {}).length; if (!hv || k !== hvKey) { hv = have(); hvKey = k; } return hv; };
   const ALIAS = { laser: 'm:rail', disguise: null, thermal: 'thermal', 'g:thermal': 'thermal' };
-  const has = k => { if (k === 'wardrobe' && P.cos?.owned?.tide) return true; if (!on || P.paceLegacy) return true; if (k in ALIAS) k = ALIAS[k]; if (!k || !GATED[k]) return true; if (GATED[k] === 2) return true; return !!owned()[k]; };
+  const has = k => { if (k === 'wardrobe' && (P.cos?.owned?.tide||P.cos?.owned?.ember)) return true; if (!on || P.paceLegacy) return true; if (k in ALIAS) k = ALIAS[k]; if (!k || !GATED[k]) return true; if (GATED[k] === 2) return true; return !!owned()[k]; };
   let lesson = false;   // a tutorial or training contract is running: the course decides what the player holds
   const can = k => has(k) || lesson || !!(G.mission && !G.mission.roomPractice && (G.mission.tutorial || G.mission.training));
   const rarCap = () => { if (!on) return 5; let c = 0; for (let i = 1; i <= 5; i++) if (has('rar' + i)) c = i; return c; };

@@ -74,8 +74,8 @@
     restore(snapshot) {
       const d = G.delivery;
       if (!d || !snapshot) return; // Older checkpoints have already paid field XP.
-      d.id = snapshot.id || d.id;
-      G.xp = d.xp = Math.max(0, snapshot.xp || 0);
+      if (typeof snapshot.id === 'string' && snapshot.id) d.id = snapshot.id;
+      G.xp = d.xp = Number.isFinite(snapshot.xp) ? Math.max(0, snapshot.xp) : 0;
       if (Array.isArray(snapshot.pickups)) G.pickups = copy(snapshot.pickups);
       if (G.live && Number.isFinite(snapshot.focus)) G.live.f0 = snapshot.focus;
       if (G.live?.clock && Number.isFinite(snapshot.clock)) G.live.clock = HP.clamp(snapshot.clock, .001, 480);
@@ -103,13 +103,17 @@
     if (G.delivery?.settling && (key === 'profile' || key === 'resume')) return;
     const result = save.apply(this, arguments);
     if (key === 'resume' && value?.cp && result === false && !G.delivery?.closed)
-      U.addFeed('Storage full · checkpoint available in this session only', '#ffba58');
+      U.addFeed('Checkpoint save interrupted. Check device storage.', '#ffba58');
     return result;
   };
   HP.load = function(key, fallback) {
     const value = load.apply(this, arguments);
     // A closed tab between the profile write and resume cleanup cannot replay a payout.
-    if (key === 'resume' && P.lastReceipt?.win && value?.cp?.delivery?.id === P.lastReceipt.id) return fallback;
+    if (key === 'resume' && value) {
+      const cp = value.cp;
+      if (P.lastReceipt?.win && P.lastReceipt.id && cp?.delivery?.id === P.lastReceipt.id) return fallback;
+      if (!HP.saveRecovery.validResume(value)) return fallback;
+    }
     return value;
   };
 
@@ -144,11 +148,15 @@
       xp:G.xp, fieldXP, coins, field, overflow:d.overflow, checkpoint:retry ? G.cp.delivery?.risk || {} : null
     };
     if (win) { HP.run = null; G.cp = null; }
+    // Capture the checkpoint once. Retrying storage must never run reward writers again
+    // or use a checkpoint from a subsequent deployment.
+    const checkpoint = retry ? {mission:m.id, cp:copy(G.cp)} : null;
     const persist = () => {
-      if (HP.saveProfile() === false) return false;
-      if (retry) return HP.save('resume', {mission:m.id, cp:G.cp}) !== false;
-      if (load('resume', null)?.mission === m.id) return HP.save('resume', null) !== false;
-      return true;
+      if (G.delivery !== d || P.lastReceipt !== receipt) return false;
+      const values = { profile:P };
+      if (retry || load('resume', null)?.mission === m.id)
+        values.resume = checkpoint;
+      return HP.saveRecovery.commit(values);
     };
     render(receipt, persist);
     return result;
@@ -159,7 +167,7 @@
     el.id = 'settlement-summary';
     el.setAttribute('aria-label', 'Extraction receipt');
     const cp = r.checkpoint;
-    const headline = r.win ? 'Banked' : cp ? 'Retry available' : r.field.secured ? 'Wave secured' : 'Field loss';
+    const headline = r.win ? (saved ? 'Banked' : 'Save pending') : cp ? 'Retry available' : r.field.secured ? 'Wave secured' : 'Field loss';
     const fixed = r.win || r.field.secured;
     const amount = fixed ? '+' + r.gold + ' gold  ·  +' + r.xp + ' XP' :
       cp ? (cp.gold ?? G.cp.coins ?? 0) + ' value  ·  ' + (cp.xp || 0) + ' XP held' :
@@ -199,7 +207,12 @@
       const button = document.createElement('button');
       button.textContent = 'Save failed · retry save';
       button.onclick = () => {
-        if (persist()) { button.disabled = true; button.textContent = 'Saved'; }
+        if (!button.isConnected || button.disabled) return;
+        if (persist()) {
+          if (r.win) title.textContent = 'BANKED';
+          button.disabled = true;
+          button.textContent = 'Saved';
+        } else button.textContent = 'Check device storage · retry save';
       };
       el.append(button);
     }

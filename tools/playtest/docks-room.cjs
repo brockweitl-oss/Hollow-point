@@ -15,6 +15,8 @@ module.exports = async function docksRoom(page) {
     HP.profile.mission = 'docks';
     HP.go('brief');
   });
+  await page.tap('#mission-options > summary');
+  await page.waitForSelector('#mission-options[open] [data-rehearse="brief"]',{visible:true});
   await page.tap('#scr-brief [data-rehearse="brief"]');
   await page.waitForFunction(() => HP.game.mission?.id === 'docksRoom' && HP.ui.screen === 'play');
   const touch = await controls(page);

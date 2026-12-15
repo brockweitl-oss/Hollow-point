@@ -12,7 +12,8 @@ module.exports = async (page) => {
       HP.profile.mission = 'casino';
       HP.go('training');
       check(['killhouse','range',...HP.training.list].every(id => document.querySelector('#tr-body [data-train="' + id + '"]')), 'range/list');
-      HP.save('resume', { mission: 'casino', cp: { x: 8 } });
+      G.start(HP.missions.casino);HP.snapshot();
+      check(G.cp&&HP.save('resume',{mission:'casino',cp:G.cp})!==false,'training checkpoint setup');
       const initial = JSON.stringify(HP.profile);
       document.querySelector('#tr-body [data-train="range"]').click();
       check(G.mission.id === 'range' && G.enemies.filter((e) => e.rangeTarget).length === 3, 'range start');
@@ -42,7 +43,7 @@ module.exports = async (page) => {
       );
       t.finish(true);
       check(
-        HP.ui.screen === 'training' && document.querySelector('#tr-exit').textContent === 'Continue campaign',
+        HP.ui.screen === 'brief' && HP.mission().id==='tower' && !t.on && !document.querySelector('#scr-training.on'),
         'onboarding',
       );
       return 'range reset, exit, campaign checkpoint, onboarding passed';

@@ -127,7 +127,7 @@
 
   // HUD: tier chip plus the nearest opportunity, and one marker on it
   const d0 = U.draw; U.draw = function (c, W, H, rdt) {
-    const r = d0.apply(U, arguments); const R = G.rt; if (U.screen !== 'play' || !R || !R.on) return r;
+    const r = d0.apply(U, arguments); const R = G.rt; if (U.screen !== 'play' || !R || !R.on || G.alert>=2 || HP.opt?.quietView && !R.near) return r;
     const k = I.uiScale || 1, D = DEF[R.key], y = U.hudNext != null ? U.hudNext + 4 * k : (W < H ? 188 : 60) * k + (G.dir && G.dir.timer ? 24 * k : 0) + (G.alarm.on ? 13 * k : 0), q = R.near;
     const str = D.name + (HP.secroom?.tag?.() || '') + (q ? '   ' + q.k + ' nearby: ' + q.t : '');
     c.save(); c.font = `600 ${9.5 * k}px system-ui,-apple-system,Segoe UI,sans-serif`; c.textAlign = 'center'; const w = Math.min(W * .56, c.measureText(str).width + 16 * k);

@@ -11,6 +11,7 @@
   // =====================================================================================================
   // Suits recolour the hero sprite. `tint` multiplies the pixel's own luminance per channel, `gain` scales it; no suit adds light of its own.
   HP.SUITS = {
+    ember: { name:'Ember',cost:0,sw:'#913f30',tint:[1.58,.72,.62],gain:1.16,req:'medals',desc:'Earn three mission medals in Expert challenges.' },
     tide: { name: 'Harbor Blue', cost: 0, sw: '#285968', tint: [.57, 1.22, 1.45], gain: 1.08, req: 'letters', desc: 'Bring three letters home to unlock Rosa’s winter coat.' },
     charcoal: { name: 'Charcoal', cost: 0, sw: '#2c2f36', desc: 'Close-cut charcoal field suit with a low-profile harness.' },
     midnight: { name: 'Midnight Blue', cost: 300, sw: '#1d2a48', tint: [.68, .86, 1.4], gain: 1.04, desc: 'Reads black until a lamp finds it.' },
@@ -30,7 +31,7 @@
   };
   if (!P.cos || typeof P.cos !== 'object') P.cos = {}; { const c = P.cos; if (!c.owned) c.owned = {}; if (!c.skins) c.skins = {}; c.owned.charcoal = 1; if (!HP.SUITS[c.suit] || !c.owned[c.suit]) c.suit = 'charcoal'; for (const k in c.skins) if (!HP.SKINS[c.skins[k]]) delete c.skins[k]; }
   const cos = () => HP.profile.cos, suitNow = () => { const s = HP.SUITS[cos().suit]; return s && s.tint ? cos().suit : null; };
-  const cleared = id => id==='letters' ? !!P.cos.owned.tide : !!(HP.profile.cleared || {})[id], misName = id => id==='letters'?'3 letters':(HP.missions[id] || {}).name || id;
+  const cleared = id => id==='medals'?!!P.cos.owned.ember:id==='letters' ? !!P.cos.owned.tide : !!(HP.profile.cleared || {})[id], misName = id => id==='medals'?'3 mission medals':id==='letters'?'3 letters':(HP.missions[id] || {}).name || id;
   // the skin a weapon wears: stash entries may carry one (meta copies it to w.skin), otherwise the wardrobe's choice for that weapon model
   const skinId = w => w ? ((w.skin && HP.SKINS[w.skin] ? w.skin : null) || cos().skins[w.id] || null) : null;
   const dress = w => { if (!w) return w; const id = skinId(w), k = HP.SKINS[id]; if (k) { w.skin = id; w.tcol = k.col; } else if (w.tcol) { delete w.tcol; } return w; };
@@ -57,7 +58,18 @@
       if (suitOn && ch === 'hero') { const id = 'hero_' + k, im = A.img[id]; if (im && im.ok && im.width) { const t = suited(id, im, suitOn); if (t) { A.img[id] = t; try { return d0(c, ch, k, f, ang, x, y, o); } finally { A.img[id] = im; } } } }
       return d0(c, ch, k, f, ang, x, y, o);
     }; }
-  { const dr0 = PP.draw; PP.draw = function (c) { suitOn = suitNow(); try { return dr0.call(this, c); } finally { suitOn = null; } }; }
+  // Keep small-screen silhouettes and all attached gear together. This is
+  // visual only and never changes the collision radius or the camera.
+  for(const proto of [PP,HP.Enemy.prototype]){
+    const draw=proto.draw;
+    proto.draw=function(c){
+      const hero=proto===PP, scale=1.06+(hero ? .09 : .05)*HP.clamp((1.45-HP.render.cam.zoom)/.5,0,1);
+      if(hero)suitOn=suitNow();
+      c.save();c.translate(this.x,this.y);c.scale(scale,scale);c.translate(-this.x,-this.y);
+      try{return draw.call(this,c);}
+      finally{c.restore();if(hero)suitOn=null;}
+    };
+  }
   // brightness of a suit against the default, measured on one atlas (for the wardrobe test)
   HP.suitTest = (sid) => { const im = A.img.hero_u_pistol_low; if (!im || !im.ok || !HP.SUITS[sid] || !HP.SUITS[sid].tint) return 1; const c = recolour(im, sid); return c ? +c.lum.toFixed(3) : null; };
 

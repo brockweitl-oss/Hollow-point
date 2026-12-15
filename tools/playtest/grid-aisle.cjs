@@ -6,10 +6,13 @@ module.exports = async function gridAisle(page) {
   const original = await page.evaluate(() => {
     HP.story.skipAll = true;
     HP.profile.mission = 'grid'; HP.saveProfile();
-    HP.save('resume', { mission: 'grid', cp: { time: 73 } });
+    HP.game.start(HP.missions.grid);HP.snapshot();
+    if(!HP.game.cp||HP.save('resume',{mission:'grid',cp:HP.game.cp})===false)throw Error('Practice checkpoint setup');
     HP.go('brief');
     return { xp: HP.profile.xp, gold: HP.profile.gold, saved: HP.load('resume') };
   });
+  await page.tap('#mission-options > summary');
+  await page.waitForSelector('#mission-options[open] [data-aisle="brief"]',{visible:true});
   await page.tap('#scr-brief [data-aisle="brief"]');
   await page.waitForFunction(() => HP.ui.screen === 'play' && HP.game.mission.id === 'gridAisle');
   const inputs = await controls(page);

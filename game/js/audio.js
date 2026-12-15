@@ -6,7 +6,7 @@
   // files: id -> [variants]; filled by audio_manifest.js when real assets exist
   HP.audioFiles = HP.audioFiles || {};
   AU.init = () => {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    if (ctx) { resumeAudio(); return; }
     try { ctx = AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ctx.destination);
     master = ctx.createGain(); master.gain.value = AU.on ? .9 : 0; master.connect(comp);
@@ -21,11 +21,41 @@
     // the manifest so a regenerated manifest cannot drop them.
     { const X = { shot: ['shot_b.mp3', 'shot_c.mp3'], shot_rifle: ['shot_rifle_b.mp3', 'shot_rifle_c.mp3'], shot_shotgun: ['shot_shotgun_b.mp3', 'shot_shotgun_c.mp3'], shot_smg: ['shot_smg_b.mp3', 'shot_smg_c.mp3'], shot_sup: ['shot_sup_b.mp3', 'shot_sup_c.mp3'], hit: ['hit_b.mp3', 'hit_c.mp3'], impact: ['impact_3.mp3', 'impact_4.mp3'], step: ['step_3.mp3', 'step_4.mp3'] };
       for (const id in X) { const a = HP.audioFiles[id]; if (!a) continue; for (const f of X[id]) if (a.indexOf(f) < 0) a.push(f); } }
-    for (const id in HP.audioFiles) for (const f of HP.audioFiles[id]) loadFile(id, f);
+    // Avoid competing with actor art and the opening voice on a cold connection.
+    AU.prepare(HP.profile?.mission || 'tower');
+    const ids = Object.keys(HP.audioFiles).filter(id=>!id.startsWith('vo_dispatch_'));
+    const urgent = ['ui','step','radio','door_latch','vo_j_p0','vo_j_p1','vo_j_p2','mus_stealth','mus_combat','amb_rain'];
+    const queue = [...new Set([...urgent,...ids])].flatMap(id=>(HP.audioFiles[id]||[]).map((f,i)=>({id,f,i}))).sort((a,b)=>a.i-b.i);
+    async function stream(){
+      while(queue.length){
+        const {id,f}=queue.shift();
+        await loadFile(id,f);
+      }
+    }
+    for(let i=0;i<4;i++) stream();
     AU.applyVol(); startMusic();
   };
+  function resumeAudio(){
+    if(ctx && !document.hidden && (ctx.state==='interrupted'||ctx.state==='suspended')) ctx.resume().catch(()=>{});
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){ if(ctx?.state==='running')ctx.suspend().catch(()=>{}); }
+    else resumeAudio();
+  });
+  window.addEventListener('pageshow',resumeAudio);
+  window.addEventListener('pointerdown',resumeAudio,{passive:true});
+  const voices=new Set();
+  AU.prepare = location=>{
+    const id='vo_dispatch_'+location, file=HP.audioFiles[id]?.[0];
+    if(!ctx||!file)return;
+    // Keep one return trip warm. Older fetches cannot refill the cache out of order.
+    if(voices.has(id)){voices.delete(id);voices.add(id);return;}
+    voices.add(id);
+    if(voices.size>2){const first=voices.values().next().value;voices.delete(first);delete AU.buf[first];}
+    loadFile(id,file);
+  };
   function loadFile(id, f) {
-    fetch('assets/audio/' + f).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => {
+    return fetch('assets/audio/' + f).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => {
       if (id.startsWith('shot')) {
         // Decoded MP3 transients can exceed unity. Match variant peaks before the positional mix.
         let peak = 0;
@@ -39,7 +69,8 @@
           for (let i = 0; i < samples.length; i++) samples[i] *= gain;
         }
       }
-      (AU.buf[id] = AU.buf[id] || []).push(b); if (id.startsWith('mus_')) startMusic(); }).catch(() => { });
+      if(id.startsWith('vo_dispatch_') && (!voices.has(id)||AU.buf[id])) return;
+      (AU.buf[id] = AU.buf[id] || []).push(b); if (id.startsWith('mus_')) startMusic(); }).catch(() => {voices.delete(id);});
   }
   AU.applyVol = () => { const o = HP.opt || {}, f = (k) => o[k] == null ? 1 : o[k]; if (master) master.gain.value = AU.on ? .9 * f('vMaster') : 0; if (musBus) musBus.gain.value = AU.musicOn ? .5 * f('vMusic') : 0; if (voiceBus) voiceBus.gain.value = f('vVoice'); if (sfxBus) sfxBus.gain.value = f('vSfx'); };
   // what the three sliders currently come to on each bus (for tests)
@@ -93,11 +124,19 @@
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; tail.connect(pn); pn.connect(bus); } else tail.connect(bus);
     { const wet = foot ? foot[3] : WET[id] != null ? WET[id] : id.indexOf('shot') === 0 ? .5 : id.indexOf('vo_') === 0 || id.indexOf('mus') === 0 ? 0 : .16; if (wet > 0 && AU.rev) { const sg = ctx.createGain(); sg.gain.value = wet; tail.connect(sg); sg.connect(AU.rev); } }
     const s = ctx.createBufferSource(); s.buffer = HP.pick(clips);
-    if (speech) {
+    if (speech && voiceBus.gain.value>0) {
       const g = scoreDuck.gain;
       g.cancelScheduledValues(now);
       g.setTargetAtTime(.43, now, .055);
       g.setTargetAtTime(1, now+s.buffer.duration, .2);
+      // Skipping a line should immediately release the music, unless another line took over.
+      AU.currentVoice=s;
+      s.addEventListener('ended',()=>{
+        if(AU.currentVoice!==s)return;
+        AU.currentVoice=null;
+        g.cancelScheduledValues(ctx.currentTime);
+        g.setTargetAtTime(1,ctx.currentTime,.12);
+      },{once:true});
     }
     s.playbackRate.value = speech ? 1 : (rate || 1) * HP.rand(.96, 1.04) * (HP.fx.timeScale < .7 ? .7 : 1);
     s.connect(out);
@@ -106,12 +145,14 @@
   };
   AU.say = (id,x,y,vol) => AU.play(AU.buf[id]?.length ? id : 'radio',x,y,vol || 1);
   // looping ambience (rain): louder outside, muffled inside
-  let amb = null;
+  let amb = null, rainLoop = null;
   // recorded rain: crossfade the tail into the head so the loop has no seam
   function realRain() {
+    if(rainLoop)return rainLoop;
     const src = AU.buf.amb_rain && AU.buf.amb_rain[0]; if (!src) return null; const sr = src.sampleRate, xf = sr * 1.5 | 0, n = src.length - xf; if (n < sr * 4) return null;
     const b = ctx.createBuffer(src.numberOfChannels, n, sr);
     for (let c = 0; c < src.numberOfChannels; c++) { const s = src.getChannelData(c), d = b.getChannelData(c); for (let i = 0; i < n; i++) { if (i < xf) { const k = i / xf; d[i] = s[i] * Math.sqrt(k) + s[n + i] * Math.sqrt(1 - k); } else d[i] = s[i]; } }
+    AU.buf.amb_rain[0]=rainLoop=b;
     return b;
   }
   AU.ambience = (outside, dt) => {

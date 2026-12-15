@@ -35,8 +35,8 @@
   mk('opts', `<header class="ox-top"><h2>Settings</h2><button class="primary" data-go="back">Done</button></header><div id="ox-body"></div>`);
   mk('layout', `<div id="lay-bar"><button data-lay="minus">Smaller</button><button data-lay="plus">Bigger</button><button data-lay="reset">Reset</button><button class="primary" data-go="back">Done</button><span id="lay-note"></span></div><div id="lay-stage"></div>`).style.background = 'rgba(3,5,8,.6)';
   mk('map', `<div class="ox-top"><div><div class="kicker" id="map-k">MAP</div><div class="small" id="map-o" style="margin:0;color:#ffcf70"></div></div><div class="row" style="margin:0" id="map-lv"></div><button class="primary" data-go="back">Close</button></div><canvas id="map-cv" aria-label="Explored floor plan"></canvas><div id="map-key"><span id="map-notes"></span> <canvas data-map-symbol="player"></canvas>Wraith <canvas data-map-symbol="objective"></canvas>objective <span id="map-transit"></span> <span id="map-intel"></span></div>`);
-  mk('career', `<div class="ox-top"><div><div class="kicker">PLAYER STATS</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" id="code-msg" style="margin:0;align-self:center"></span></div>`);
-  document.body.appendChild(el('div', { id: 'hp-sub' }));
+  mk('career', `<div class="ox-top"><div><div class="kicker">PLAYER STATS</div></div><button class="primary" data-go="back">Done</button></div><div class="cr-grid" id="cr-body"></div><div class="ox-h" style="margin-top:16px">SAVE CODE</div><p style="max-width:none;margin:0 0 6px">Copy this code to move your progress to another device, or paste one here and press Import.</p><textarea aria-label="Save code" id="code-ta" spellcheck="false"></textarea><div class="row"><button data-code="export">Export</button><button data-code="import">Import</button><span class="small" role="status" id="code-msg" style="margin:0;align-self:center"></span></div>`);
+  document.body.appendChild(el('div', { id: 'hp-sub', role: 'status', 'aria-atomic': 'true' }));
   // entry points on the existing screens
   { const ps = document.querySelectorAll('#scr-pause .row'); if (ps[3]) { ps[3].insertBefore(el('button', { 'data-go': 'checkpoint', id: 'ps-cp' }, 'Last checkpoint'), ps[3].firstChild); ps[0].appendChild(el('button', { 'data-go': 'map' }, 'Map')); ps[0].appendChild(el('button', { 'data-go': 'opts' }, 'Settings')); } }
 
@@ -49,7 +49,9 @@
   HP.applyOpt = () => {
     AU.applyVol && AU.applyVol(); I.lefty = !!O.lefty; I.btnAlpha = O.btnAlpha; R.quality = O.quality !== 'low';
     const cv = $('game'); if (cv) cv.style.filter = O.cb === 'off' ? '' : `url(#cb-${O.cb})`;
-    document.documentElement.style.setProperty('--tz', O.text); for (const s of document.querySelectorAll('.screen')) s.style.zoom = O.text === 1 ? '' : O.text;
+    document.documentElement.style.setProperty('--tz', O.text);
+    // Editor positions and pointer deltas use the same pixels as the game canvas.
+    for (const s of document.querySelectorAll('.screen:not(#scr-layout)')) s.style.zoom = O.text === 1 ? '' : O.text;
     if (R.resize && $('game') && R.w) R.resize();
   };
   // HUD scale rides on the layout scale every screen already uses
@@ -77,8 +79,8 @@
   // ---------- settings screen ----------
   const ROWS = [
     ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
-    ['h', 'CONTROLS'], ['t','guidedHUD','Hide unused buttons'], ['t','quietView','Hide map and tips when safe'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'On-screen controls size', .7, 1.3], ['s', 'btnAlpha', 'Button visibility', .25, 1], ['t', 'haptics', 'Vibration'],
-    ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
+    ['h', 'CONTROLS'], ['t','guidedHUD','Hide unused buttons'], ['t','quietView','Hide map and tips when safe'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'Control size', .7, 1.3], ['s', 'btnAlpha', 'Button visibility', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', 0, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];
   const categories = document.createElement('nav');
@@ -91,9 +93,23 @@
     for(const button of categories.children)button.setAttribute('aria-pressed',String(button.dataset.setting===key));
     const body=$('ox-body');
     for(const group of body.children)group.hidden=(group.dataset.category||'Saves')!==key;
+    body.setAttribute('role','region');
+    body.setAttribute('aria-label',key+' settings');
     body.scrollTop=0;
   }
   categories.onclick=e=>{if(e.target.dataset.setting)showCategory(e.target.dataset.setting);};
+  // The shared menu handler owns these switches, including their saved values.
+  const updateButtons = U.modeButtons;
+  U.modeButtons = function() {
+    updateButtons.apply(this,arguments);
+    for (const [key,label,on] of [['snd','Sound',AU.on],['mus','Music',AU.musicOn],['tips','Tips',!U.tipsOff]]) {
+      const b=$('ox-body').querySelector('[data-'+key+']');
+      if (!b) continue;
+      b.setAttribute('aria-label',label);
+      b.setAttribute('aria-pressed',String(!!on));
+      b.textContent=label+(on?' on':' off');
+    }
+  };
   function drawOpts() {
     const body = $('ox-body');
     body.replaceChildren();
@@ -114,6 +130,7 @@
       const id = 'opt-' + key;
       const row = el('div', {class: 'ox-r'}, `<label for="${id}">${name}</label>`);
       if (kind === 's') {
+        row.classList.add('opt-slider');
         const slider = el('input', {id, type: 'range', min: limits, max, step: .05, value: O[key]});
         const value = el('output', {for: id, class: 'v'});
         const showValue = () => {
@@ -127,7 +144,10 @@
           saveOpt();
           if (key !== 'text') HP.applyOpt();
         };
-        slider.onchange = () => HP.applyOpt();
+        slider.onchange = () => {
+          HP.applyOpt();
+          if (key === 'text') slider.scrollIntoView({block:'nearest'});
+        };
         row.append(slider, value);
       } else if (kind === 't') {
         const button = el('button', {id, 'aria-label': name});
@@ -177,8 +197,9 @@
   }
   function drawLayout() {
     const st = $('lay-stage'), W = R.w, H = R.h;
+    const focused = st.contains(document.activeElement) && document.activeElement.dataset.control;
     st.replaceChildren();
-    $('lay-note').textContent = (W < H ? 'Portrait' : 'Landscape') + ' · Drag to move. Select to resize.';
+    $('lay-note').textContent = (W < H ? 'Portrait' : 'Landscape') + ' · Drag or use arrow keys to move.';
     const position = (d, x, y) => {
       d.style.left = (100 * x / W) + '%';
       d.style.top = (100 * y / H) + '%';
@@ -190,6 +211,15 @@
       d.style.height = (200 * b.rr / H) + '%';
       let drag = null;
       d.onclick = () => selectLayoutButton(b.id);
+      d.setAttribute('aria-describedby','lay-note');
+      d.onkeydown = e => {
+        const step = e.shiftKey ? 10 : 2;
+        const delta = {ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
+        if (!delta || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        selectLayoutButton(b.id);
+        saveButton(b,b.x+delta[0],b.y+delta[1],b.rr);
+      };
       d.onpointerdown = e => {
         if (drag || e.button !== 0) return;
         selectLayoutButton(b.id);
@@ -211,6 +241,7 @@
       st.appendChild(d);
     }
     selectLayoutButton(laySel);
+    if (focused) st.querySelector('[data-control="'+focused+'"]')?.focus({preventScroll:true});
   }
   // ---------- gamepad ----------
   const GP = { 0: 'action', 1: 'roll', 2: 'reload', 3: 'swap', 4: 'cover', 5: 'melee', 6: 'util', 7: 'fire', 8: 'utilsel', 9: 'pause', 10: 'sprint', 11: 'focus', 12: 'nv', 13: 'stance', 14: 'torch', 15: 'laser' }, gpHeld = {};
@@ -328,6 +359,13 @@
   });
   // ---------- navigation ----------
   const stack = [];
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat ||
+        !['opts','layout','career'].includes(U.screen) || document.querySelector('dialog[open],#cs.on')) return;
+    if (e.target.matches?.('select') && CSS.supports('selector(:open)') && e.target.matches(':open')) return;
+    e.preventDefault(); e.stopPropagation();
+    HP.go('back');
+  });
   { const go0 = HP.go; HP.go = (w) => {
       if (w === 'opts' || w === 'layout' || w === 'map' || w === 'career') { if (U.screen !== w) stack.push(U.screen); if (w === 'map' && U.screen === 'play') HP.pause(); U.hintOnUse(w); U.show(w); if (w === 'opts') { category='Controls';drawOpts(); $('ox-body').scrollTop = 0; } else if (w === 'layout') drawLayout(); else if (w === 'career') drawCareer(); else { mapLv = G.player ? G.player.level : 0; drawMap(); } return; }
       if (w === 'back') { const s = stack.pop() || 'title'; if (s === 'play') { go0('resume'); return; } U.show(s); if (s === 'opts') drawOpts(); return; }

@@ -8,7 +8,12 @@
   function loadAtlas(id) {
     const im = A.img[id] = new Image();
     A.pending++;
-    im.onload = () => { A.pending--; im.ok = true; };
+    im.decoding='async';
+    im.onload = async () => {
+      // Decode away from the draw call. The fallback handles browsers that reject decode on a usable image.
+      try { await im.decode(); } catch {}
+      A.pending--; im.ok = im.naturalWidth>0;
+    };
     im.onerror = () => { A.pending--; };
     im.src = 'assets/anim/' + id + '.webp' + revision(id);
     return im;
@@ -27,14 +32,15 @@
         for (const done of sh.wait) done();
         sh.wait = null;
       }; sh.src = 'assets/sheets/' + fn + revision(id); }
-      const done = () => { if (sh.failed) { loadAtlas(id); return; } im.src = sh; im.ok = true; };
+      const done = () => { if (sh.failed) { if(A.img[id]===im)loadAtlas(id); return; } im.src = sh; im.ok = true; };
       if (sh.ok || sh.failed) done(); else sh.wait.push(done); }
     if (!im) im = loadAtlas(id);
     return im.ok ? e : null;
   };
   const core = new Set(['l_stand','l_walk','l_run','l_cstand','l_cwalk','u_pistol_low','u_pistol_aim','uc_pistol_low',
     'u_stride','u_sprint','u_low','u_aim','u_fire','f_hit','u_scan','uc_aim']);
-  A.warm = ch => A.preload(ch,k=>core.has(k));
+  const opening=new Set(['l_stand','l_walk','u_stride','u_low','u_pistol_low','f_hit']);
+  A.warm = ch => A.preload(ch,k=>(ch==='hero'?core:opening).has(k));
   A.keepRigs = used => {
     // Remove both the source images and the dependent masks. Outstanding loads
     // still finish their counters but cannot replace a newer view.
@@ -44,7 +50,30 @@
   };
   A.preload = (ch, keep) => { for (const k of Object.keys(D.chars[ch] || {})) if (!keep || keep(k)) A.get(ch, k); };
   // quarter-res black silhouette of the atlas: drawn offset under the character as a soft cast shadow that matches the pose
-  function shadowOf(im) { const c = document.createElement('canvas'); c.width = Math.ceil(im.width / 4); c.height = Math.ceil(im.height / 4); const x = c.getContext('2d'); if (im.view) x.drawImage(im.src, im.x, im.y, im.width, im.height, 0, 0, c.width, c.height); else x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); return c; }
+  function shadowOf(im) { const c = document.createElement('canvas'); c.width = Math.ceil(im.width / 4); c.height = Math.ceil(im.height / 4); const x = c.getContext('2d',{willReadFrequently:true}); if (im.view) x.drawImage(im.src, im.x, im.y, im.width, im.height, 0, 0, c.width, c.height); else x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); return c; }
+  // Stage one cast shadow at a time under the opening shot. Skipping
+  // cancels the queue. Drawing an unseen pose still works synchronously.
+  A.prepareCast=(rigs,visible)=>{
+    const candidates=[];
+    for(const ch of rigs){
+      A.warm(ch);
+      if(ch.startsWith('civ'))A.get(ch,'u_idle');
+      for(const k of ['l_stand','u_low','u_idle','u_pistol_low','l_walk','u_stride']){
+        const id=key(ch,k);
+        if(A.img[id]&&!A.sh[id])candidates.push(id);
+      }
+    }
+    const next=()=>{
+      if(!visible()||!candidates.length)return;
+      const i=candidates.findIndex(id=>A.img[id]?.ok);
+      if(i>=0){
+        const id=candidates.splice(i,1)[0];
+        A.sh[id]??=shadowOf(A.img[id]);
+      }
+      if(candidates.length)requestAnimationFrame(next);
+    };
+    requestAnimationFrame(next);
+  };
   const Q = Math.PI / 4;
   // Small reversals at a sector boundary keep the previous atlas row. Residual rotation tracks aim continuously.
   A.facing = (angle, previous) => Number.isInteger(previous) && Math.abs(HP.angDiff(previous * Q, angle)) < Q * .60

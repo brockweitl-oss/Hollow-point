@@ -5,6 +5,13 @@ const os = require('node:os');
 const { controls, wait } = require('./touch.cjs');
 const lessons = require('./lessons.cjs');
 const fixtures = {
+  cargo:require('./cargo.cjs'),
+  streaming:require('./streaming.cjs'),
+  encore:require('./encore.cjs'),
+  atmosphere:require('./atmosphere.cjs'),
+  recovery:require('./recovery.cjs'),
+  accessibility:require('./accessibility.cjs'),
+  consequences:require('./consequences.cjs'),
   passages:require('./passages.cjs'),
   apartment:require('./apartment.cjs'),
   simple:require('./simple.cjs'),

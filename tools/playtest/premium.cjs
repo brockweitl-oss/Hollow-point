@@ -9,6 +9,7 @@ module.exports=async function premium(page){
   await tap('#scr-title.on [data-go=brief]');
   await tap('#cs.on #cs-skip');
   await page.waitForFunction(()=>HP.story.tut.on && HP.story.tut.i===0);
+  assert.ok(await page.evaluate(()=>HP.wraith.hideButton({id:'stance'},HP.game.player)),'Crouch is introduced in the second step');
   const c=await controls(page);
   await page.evaluate(()=>{
     if(!HP.story.tut.short)throw Error('Fresh career has full tutorial');

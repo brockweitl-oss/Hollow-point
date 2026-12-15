@@ -3,7 +3,7 @@
 'use strict';
 (function () {
   const N=HP.noir={}, T=HP.T, reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const tNow=()=>reduced.matches?0:HP.render.t;
+  const tNow=N.time=()=>reduced.matches?0:HP.render.t;
   function rect(c,col,x,y,w,h) { c.fillStyle=col; c.fillRect(x,y,w,h); }
   function frame(c,col,x,y,w,h,d=1) { c.strokeStyle=col; c.lineWidth=d; c.strokeRect(x,y,w,h); }
   function line(c,col,d,...pts) {
@@ -112,6 +112,39 @@
     rect(c,grad(c,0,0,h,'#386b9836','#070d2b36'),0,0,w,h);
     for(let i=0;i<9;i++)glow(c,i*88+70,180+r(160),90,'#2185ce',.17);
   }
+  // A viaduct in the city's parallax plane. The cars run in district units,
+  // so moving the camera never changes their position on the rails.
+  let viaduct, coach;
+  function nightLine(c,t) {
+    viaduct||=layer(640,35,a=>{
+      rect(a,'#020919ad',0,6,640,29);
+      rect(a,'#0a1a30',0,1,640,22);
+      for(let i=0;i<640;i+=5)rect(a,'#223952',i,4,2,15);
+      for(const y of [1,7,16,22])rect(a,'#60879c',0,y,640,1);
+      for(let x=18;x<640;x+=54) {
+        rect(a,'#13283e',x,0,5,24);
+        rect(a,'#ffc579',x,0,4,2);glow(a,x,1,12,'#ff8134',.47);
+      }
+    });
+    coach||=layer(60,18,a=>{
+      rect(a,'#030d1c',0,2,60,15);
+      rect(a,'#b74c2c',1,1,57,14);
+      rect(a,'#ffd38a',2,2,55,1);
+      rect(a,'#456781',2,3,55,9);
+      for(let i=5;i<55;i+=6)rect(a,i%4===1?'#ffe4a2':'#ffad55',i,12,4,2);
+      for(const x of [8,39]) {
+        rect(a,'#21374c',x,5,12,6);
+        rect(a,'#8ea9b3',x,4,12,4);
+      }
+    });
+    c.save();c.translate(518,210);c.rotate(1.23);
+    c.drawImage(viaduct,-300,-12);
+    const nose=(t*54+482)%980-300;
+    for(let i=1;i<=4;i++)c.drawImage(coach,nose-i*60,-9);
+    glow(c,nose+3,0,24,'#94e9ff',.8);
+    for(const y of [-5,4])rect(c,'#efffff',nose-2,y,3,2);
+    glow(c,nose-240,0,14,'#ff4f21',.65);c.restore();
+  }
   function sea(c,w,h) {
     const rand=seed(203);
     rect(c,'#071b2b',0,0,w,h);
@@ -175,6 +208,7 @@
         glow(c,a.x,a.y,6,'#fa233e',k*.78);rect(c,'#ffb17b',a.x,a.y,1,1);
       }
     }
+    if(HP.render.quality && (id==='tower'||id==='tenement'))nightLine(c,t);
     c.setTransform(z,0,0,z,ox,oy);
     const apron=id==='tower'||id==='tenement';
     const span=right-left;
@@ -199,7 +233,10 @@
         c.restore();
       }
     }
-    if(id==='docks'||id==='raid')cranes(c,s,t);
+    if(id==='docks'||id==='raid'){
+      if(b<h)quay(c,s,t,-ox/z,(w-ox)/z);
+      if(x>0)cranes(c,s,t);
+    }
     if(id==='yacht'&&x>0) {
       // Broken moon path on the wake, in world units to keep it beside the hull.
       c.save(); c.globalCompositeOperation='lighter';
@@ -215,6 +252,65 @@
     if(s.sign && b<h)marquee(c,s,t);
     c.restore(); return true;
   };
+  let launch, spill;
+  function paintLaunch(a) {
+    a.translate(65,37);
+    a.beginPath();a.moveTo(-53,-19);a.lineTo(19,-19);
+    a.quadraticCurveTo(45,-19,60,0);a.quadraticCurveTo(45,19,19,19);
+    a.lineTo(-53,19);a.closePath();a.fillStyle='#102033';a.fill();
+    a.strokeStyle='#e79952';a.lineWidth=3;a.stroke();
+    rect(a,'#405567',-46,-15,70,30);
+    for(let i=-42;i<-16;i+=5)rect(a,'#162732',i,-13,3,26);
+    rect(a,'#102131',-16,-17,44,34);
+    rect(a,'#febe62',-13,-16,39,32);
+    rect(a,'#ffedba',-10,-13,32,26);
+    rect(a,'#976644',-9,-12,29,24);
+    rect(a,'#e47830',-8,-11,27,21);
+    for(const side of [-1,1]){
+      for(let i=-45;i<=27;i+=18) {
+        a.fillStyle='#071320';a.beginPath();a.arc(i,side*19,5,0,7);a.fill();
+        rect(a,'#52636b',i-2,side*19-2,4,2);
+      }
+      glow(a,16,side*17,18,side>0?'#20e1ba':'#ff4528',.9);
+      rect(a,'#fff5d4',13,side*17-1,6,2);
+    }
+    rect(a,'#283444',-3,-8,5,16);rect(a,'#ffe5b0',-2,-6,3,12);
+    glow(a,48,0,15,'#fff7ba',.73);rect(a,'#ffffe9',46,-3,4,6);
+  }
+  function quay(c,s,t,left,right) {
+    // Reflections stay anchored to the pier as the tide moves.
+    spill||=layer(76,120,a=>{
+      const r=seed(941);
+      a.save();a.translate(38,12);a.scale(.38,1);glow(a,0,0,100,'#ff8724',.45);a.restore();
+      for(let j=0;j<65;j++) {
+        const k=j/65;
+        rect(a,HP.hexA('#ffc475',(1-k)*.73),26+r()*17-k*12,j*1.8,4+r()*17,1+r());
+      }
+    });
+    for(let x=s.left+36;x<s.right;x+=144){
+      if(x<left-55||x>right+55)continue;
+      const y=s.south;
+      c.drawImage(spill,x-38+3*Math.sin(x+t*1.8),y,76,103+13*Math.cos(t*1.3+x));
+      rect(c,'#080f1b',x-16,y,32,9);rect(c,'#48606b',x-14,y,28,2);
+      rect(c,'#ffca76',x-7,y+3,14,3);
+      glow(c,x,y+5,29,'#ff8729',.55);
+    }
+    if(!HP.render.quality)return;
+    launch||=layer(130,74,paintLaunch);
+    const spacing=1270, start=s.left+94+t*56;
+    for(let x=start+Math.ceil((left-90-start)/spacing)*spacing;x<right+235;x+=spacing){
+      c.save();c.translate(x,s.south+65+3*Math.sin(t*1.2));c.rotate(.022*Math.sin(t*1.6));
+      for(const side of [-1,1]){
+        line(c,'#8cdaef66',2,55,side*6,29,side*23,-48,side*28,-145,side*45);
+        for(let i=0;i<25;i++){
+          const f=(i/25+t*.34)%1;
+          rect(c,HP.hexA('#adf3ff',.65*(1-f)),34-f*244,side*(21+f*26+Math.sin(i*21)*5),7+8*f,2);
+          rect(c,HP.hexA('#7bdcf5',.48*(1-f)),-55-f*146,side*(7+f*14+6*Math.cos(i*7)),14,3);
+        }
+      }
+      c.drawImage(launch,-65,-37);c.restore();
+    }
+  }
   // The crane's rotating jib is a pre-painted lattice. The cable swings
   // separately, always over water. The pier itself stays unobstructed.
   let jib;
@@ -359,6 +455,17 @@
     if(s.view)s.sign=signs[id];
     for(const p of L.puddles)p.near=L.lights.filter(l=>(l.x-p.x)**2+(l.y-p.y)**2<l.r*l.r);
     if(!s.colors)return;
+    s.low=[];s.tall=[];
+    for(const p of L.props){
+      let kind=p.key;
+      if(hotel && !L.idx && kind==='desk' && p.tx===38)kind='tape';
+      else if(docks && /^container_[abc]$/.test(kind))kind='cargo';
+      else if(id==='grid' && kind.startsWith('container_rack'))kind='server';
+      else if(!['hvac','vent','roulette','djbooth','hbed','optable','sculpture'].includes(kind))continue;
+      const x=(p.tx+p.w/2)*T,y=(p.ty+p.h/2)*T;
+      const list=p.key.startsWith('container')?s.tall:s.low;
+      list.push({x,y,kind,p,tile:Math.floor(y/T)*L.w+Math.floor(x/T)});
+    }
     c.save();
     for(let j=0;j<L.h;j++)for(let i=0;i<L.w;i++){
       const q=L.P(i,j); if(q.void)continue;
@@ -523,6 +630,79 @@
     rect(w,'#160c12',6,13,36,22);
     for(let j=1;j<7;j++)rect(w,'#ac754a',j*6,36,4,4);
     w.restore();
+  };
+  // Draw on the same projected slice as each prop, before lighting and fog.
+  // No independent animation loops or particle emitters.
+  let steam;
+  N.machines=(c,L,onS,tall)=>{
+    const items=tall?L.noir.tall:L.noir.low;
+    if(!items?.length || !HP.render.quality)return;
+    const t=tNow();
+    for(const {x,y,kind,p,tile} of items){
+      if(!onS(x,y,Math.max(p.w,p.h)*T*.6+50)||!L.seen[tile])continue;
+      c.save();c.translate(x,y);c.rotate(p.rot||0);
+      if(kind==='vent'){
+        steam||=layer(64,64,a=>{
+          glow(a,32,32,31,'#b2e6ff',.64);glow(a,22,30,18,'#dff7ff',.44);
+        });
+        for(let i=0;i<7;i++){
+          const f=(t*.48+i/7+x*.003)%1, size=22+66*f;
+          c.globalAlpha=.42*Math.sin(Math.PI*f);
+          c.drawImage(steam,-size*.5-45*f+6*Math.sin(i*3+t),13-size*.5-f*63,size,size);
+        }
+      }else if(kind==='hvac'){
+        for(const side of [-1,1]){
+          c.save();c.translate(side*28.5,-2);c.rotate(t*side*2.7);
+          for(let i=0;i<5;i++){
+            c.rotate(Math.PI*.4);
+            c.beginPath();c.moveTo(7,0);c.quadraticCurveTo(12,-9,23,-6);
+            c.lineTo(23,3);c.quadraticCurveTo(14,0,7,3);
+            c.fillStyle='#98dafa60';c.fill();
+          }
+          c.restore();
+        }
+      }else if(kind==='tape'){
+        for(const dx of [-13,13]){
+          c.save();c.translate(dx,-3);c.rotate(t*(dx<0?2:2.5));
+          c.beginPath();c.arc(0,0,9,0,7);c.fillStyle='#e3c6a1';c.fill();
+          for(let i=0;i<3;i++){c.rotate(2.094);rect(c,'#393340',3,-2,4,4);}
+          c.restore();
+        }
+        rect(c,'#ffcb61',-21,10,14+7*Math.sin(t*5),2);
+      }else if(kind==='roulette'){
+        c.translate(-35,0);c.rotate(-t*1.35);
+        rect(c,'#fff3ba',18,-2,4,4);glow(c,20,0,7,'#fff6c8',.65);
+      }else if(kind==='djbooth'){
+        const width=Math.min(p.w*T,p.h*T*3);
+        c.scale(width/144,width/144);
+        for(const dx of [-44,44]) {
+          c.save();c.translate(dx,0);c.rotate(t*3);rect(c,'#fffbd2',6,-.8,4,1.6);c.restore();
+        }
+        for(let i=-2;i<=2;i++)rect(c,i%2?'#f677ee':'#67ffff',i*5,9,3,-8-6*Math.sin(t*6+i*4));
+      }else if(kind==='hbed'||kind==='optable'){
+        if(kind==='optable')c.rotate(Math.PI/2);
+        const u=-48+15*((t*.84+x*.01)%1);
+        rect(c,'#b4ffe7',u,-15,1.5,7);
+        glow(c,u,-11,6,'#4bfeb4',.53);
+      }else if(kind==='sculpture'){
+        const k=Math.sin(t*.68+x);
+        c.scale(1,.34);glow(c,k*12,-32,33,'#ffdea0',.34);
+      }else if(kind==='server'){
+        for(let i=0;i<8;i++)rect(c,i%3?'#50fff3':'#ffc97b',-15+4*i,-9,2,3+2*Math.sin(t*4+i*x));
+      }else if(kind==='cargo'){
+        // Corrugated wet steel catches a moving band of crane light.
+        if(p.w<p.h)c.rotate(Math.PI/2);
+        const w=Math.max(p.w,p.h)*T,h=Math.min(p.w,p.h)*T;
+        const u=(w-48)*.5*Math.sin(t*.48+y*.003);
+        c.translate(u,0);c.scale(1,h/86);
+        glow(c,0,0,41,'#ffa964',.4);
+        for(let j=-3;j<=3;j++){
+          const dx=Math.round(u/9)*9-u+j*9;
+          rect(c,'#ffdcb747',dx,-30,2,60);
+        }
+      }
+      c.restore();
+    }
   };
   N.bounce=(c,L,onS)=>{
     const s=L.noir; if(!s?.colors)return;

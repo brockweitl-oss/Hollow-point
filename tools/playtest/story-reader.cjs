@@ -56,8 +56,14 @@ module.exports = async function storyReader(page) {
   }
 
   // Replaying the playable prologue must leave another mission's saved checkpoint available.
-  const checkpoint = { mission: 'grid', cp: { id: 'contract-checkpoint' } };
-  await page.evaluate(value => HP.save('resume', value), checkpoint);
+  const checkpoint = await page.evaluate(() => {
+    HP.game.start(HP.missions.grid);
+    HP.snapshot();
+    const saved={mission:'grid',cp:HP.game.cp};
+    if(!saved.cp||HP.save('resume',saved)===false)throw Error('Could not create a real story checkpoint');
+    return HP.load('resume',null);
+  });
+  assert.equal(checkpoint.mission,'grid');
   await open();
   await page.$eval('#st-body [data-story="play:prologue"]', el => el.closest('details').open = true);
   await page.tap('#st-body [data-story="play:prologue"]');

@@ -295,7 +295,7 @@
       { const sc = HP.sigChip && HP.sigChip(p); if (sc) list.push(sc); }
       const phase = HP.wraith?.chip();
       if (phase) list.push(phase);
-      if (HP.story?.tut.on && HP.opt.guidedHUD && HP.story.tut.i < 4) list.length=0;
+      if (G.mission.id==='prologue' && HP.story?.tut.on && HP.opt.guidedHUD && HP.story.tut.i < 4) list.length=0;
       let nx = W < H ? X0 : X0 + bw + 22 * s; const nh = portrait ? Math.max(26, 23 * s) : 20 * s;
       const chipWidth = q => portrait ? Math.max(44, (q.t.length > 3 ? 46 : 34) * s) : (q.t.length > 3 ? 46 : 34) * s;
       const stripEnd = nx + list.reduce((n, q) => n + chipWidth(q), Math.max(0, list.length - 1) * 7 * s);
@@ -343,9 +343,9 @@
     const o = G.objective();
     if (o) {
       const floor = (G.mission.levelNames || ['PENTHOUSE','ROOF'])[o.level];
-      const label = o.text.toUpperCase() + (floor && o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + floor : '');
+      const label = o.text.replace(/\bexfil(?:trate)?\b/gi,'Escape') + (floor && o.level !== p.level ? (o.level > p.level ? '  ▲ ' : '  ▼ ') + floor : '');
       c.save();
-      c.font = '650 ' + (10*s) + 'px system-ui';
+      c.font = '650 ' + Math.max(11,11*s) + 'px system-ui';
       const width = Math.min(c.measureText(label).width, portrait ? roomWidth-24 : W-2*(X0+bw+18*s));
       c.fillStyle = '#041019bb';
       c.fillRect((W-width)/2-7*s,statusY+19*s,width+14*s,15*s);
@@ -545,7 +545,7 @@
     // ---- tips ----
     // one quiet line, low and out of the way; each tip is shown once, ever, when it first matters
     if (U.screen === 'play') {
-      const hintVisible = !quietView && !(G.mission.id==='tower' && G.obj.drive?.done) && !(HP.story?.tut.on && U.ban) && !(portrait && p.focusOn) && !HP.bag?.open;
+      const hintVisible = G.alert<2 && !quietView && !(G.mission.id==='tower' && G.obj.drive?.done) && !(HP.story?.tut.on && U.ban) && !(portrait && p.focusOn) && !HP.bag?.open;
       if (U.tipsOff) { pendingHints.clear(); U.showingUseHint = false; }
       if (!U.showingUseHint || hintVisible) U.tipT -= rdt;
       if (U.tipT <= 0) U.showingUseHint = false;

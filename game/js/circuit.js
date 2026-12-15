@@ -60,6 +60,7 @@
   const go = HP.go, pause = HP.pause, save = HP.save, draw = U.draw, tap = U.hudTap;
   const ground = G.drawSecurity, objective = G.objective;
   let selected = 0, race = null, showGhost = true;
+  HP.circuitTicks=()=>race?.ticks;
   const clock = ticks => (ticks * step).toFixed(2);
   const saved = i => {
     const records = HP.load('circuit1_'+i, {});
@@ -312,7 +313,7 @@
     // Count dropped frame time once the race is underway, with a bounded catch-up.
     if (r.ticks && G.clockDebt > .5) { r.stalled = true; return finish(r,false); }
     r.fractional += rdt + (r.ticks ? G.clockDebt || 0 : 0);
-    while (r.fractional >= step && !r.finished) {
+    while (r.fractional + 1e-10 >= step && !r.finished) {
       r.fractional -= step; tick(r,p,m);
     }
   }

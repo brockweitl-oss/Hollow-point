@@ -138,7 +138,7 @@
   // ---------- per-frame logic ----------
   const us0 = G.updateSecurity; G.updateSecurity = dt => {
     us0(dt); const X = G.feel; if (!X || G.done) return; const p = G.player, L = G.levels[p.level];
-    if (X.rx) { const e = X.rx.e; if (p.dead || e.dead || G.enemies.indexOf(e) < 0) { X.rx.e = null; X.rx = null; e.frx = 0; } else { X.rx.t -= dt / Math.max(.05, F.timeScale); if (X.rx.t <= 0) endReflex(X); } }
+    if (X.rx) { const e = X.rx.e; if (p.dead || e.dead || G.enemies.indexOf(e) < 0) { X.rx.e = null; X.rx = null; e.frx = 0; } else { X.rx.t -= dt / Math.max(.05, F.timeScale) + Math.min(.15, G.clockDebt || 0); if (X.rx.t <= 0) endReflex(X); } }
     const sr = FEEL.steps && !p.dead ? stepReach(p) : 0; let anyHot = false, near = false, reach = false;
     for (const e of G.enemies) {
       if (e.dead) continue; const cmb = e.state === 'combat'; if (cmb || e.state === 'alarmrun') anyHot = true;

@@ -134,8 +134,13 @@
   const lessons={stance:1,melee:2,fire:3,cover:5,reload:6,roll:7,util:8,focus:12};
   function hideButton(b,p){
     if (!p || !HP.opt?.guidedHUD || I.held[b.id] || p.focusOn) return false;
-    if (HP.story?.tut.on && HP.story.tut.short && b.id==='melee') return true;
-    if (HP.story?.tut.on && HP.story.tut.i < (lessons[b.id]||0)) return true;
+    // Practice rooms share the tutorial controller but each starts at step zero.
+    // Only the opening scene has the sequential movement lesson.
+    if (HP.story?.tut.on) {
+      if (G.mission?.id!=='prologue') return false;
+      if (HP.story.tut.short && b.id==='melee') return true;
+      if (HP.story.tut.i < (lessons[b.id]||0)) return true;
+    }
     if (!G.stats?.fieldKit || I.custom) return false;
     return b.id==='reload' && (p.w.ammo>=p.w.mag || !p.w.reserve || p.reloadT>0)
       || b.id==='melee' && !p.meleeCtx && G.alert===0 && !p.hostage && !p.drag;

@@ -12,6 +12,7 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const next=()=>C.ids.find(k=>!P.cleared[k]);
   const endings={
+    hearing:['Twelve chairs','The clerk called my name. I stepped aside. One by one, the families took their seats. When the room fell quiet, the detective played Ada’s tape.','The court heard twelve families in private today. Kell will face trial. The city must return every home it seized.'],
     name:['The morning edition','I signed as myself. The city struck twelve names from its death register. Nell brought her daughter round on Sunday. We got through eight bars before someone laughed.','An inquiry into the registry opens Monday. Twelve families have come forward. Their addresses remain sealed.'],
     quiet:['A spare key','I let the city bury me. The families kept their new names. On the first day of every month I find a sheet of music under my door.','The registry has closed its inquiry. An anonymous fund paid for twelve families to move out of the district.'],
     reunion:['Bar nine','I called Nell before I signed. We submitted the certificates together, the names covered by Rosa’s order. My niece takes the wrong note on purpose now.','Testimony from two surviving siblings has put the registry under independent control. The witness fund stays open.']
@@ -29,19 +30,34 @@
     }]);
     C.ask('Ellis  /  The Witness','“Twelve people. One van.”','“We can be out of here before morning. I need an address.” Choose a place to see what changes before you commit.',choices);
   }
+  const contacts=()=>HP.passages.sources.filter(id=>HP.passages.message(id));
+  function updates(){
+    return contacts().map(id=>HP.passages.points[id].name+' · '+HP.passages.message(id)).join('\n\n');
+  }
+  function epilogue(){
+    const lines=contacts().map(id=>HP.passages.message(id).split('\n')[0]);
+    if(P.brennerHeard)lines.push('Ada’s detective kept a copy of the tape. Kell is in custody.');
+    if(shelters[P.refuge])lines.push(shelters[P.refuge][2]);
+    return lines.join('\n\n');
+  }
   function phone(){
-    if(endings[P.finale])return C.ask('Last call',...endings[P.finale].slice(0,2));
+    if(endings[P.finale])return C.ask('Last call',endings[P.finale][0],[endings[P.finale][1],P.afterword].filter(Boolean).join('\n\n'));
     if(C.complete()){
-      const choose=k=>[({name:'Sign my real name',quiet:'Keep my new identity',reunion:'Call Nell and testify together'})[k],()=>{
+      const choose=k=>[({name:'Sign my real name',quiet:'Keep my new identity',reunion:'Call Nell and testify together',hearing:'Let the families testify'})[k],()=>{
         C.ask('Final decision',endings[k][0],'This ends the story for this save. You can still replay any mission.',
-          [['Confirm',()=>{P.finale=k;HP.saveProfile();HP.audio.reel(k==='reunion');phone();}]]);
+          [['Confirm',()=>{P.finale=k;P.afterword=epilogue();HP.saveProfile();HP.audio.reel(k==='reunion');phone();}]]);
       }];
       const together=P.letters?.tenement && P.letters?.tower && (P.rosa==='protected'||P.reel);
+      const helped=contacts().some(id=>P.badges[id]==='family');
+      const hearing=helped&&P.brennerHeard;
+      const hint=hearing?'A family you helped has agreed to testify with Ada’s tape.':
+        !helped&&contacts().length===HP.passages.sources.length?'The families have no one to speak for them.':
+        'For a hearing, '+[!helped?'give a staff badge to a family':'',!P.brennerHeard?'send the ledger and tape from the laundry phone in Whiteout':''].filter(Boolean).join(' and ')+'.';
       return C.ask('Juno  /  The Last Contract','“What do I put on the form?”',
         'Sign to bring the families home, or keep your new identities and move them out of the city.'+
         (together?' You have a privacy order. You and Nell can testify together.':
-        ' For another choice, recover the piano score, the studio recording and Nell’s number in Whiteout.'),
-        [...(together?[choose('reunion')]:[]),choose('name'),choose('quiet')]);
+        ' For another choice, recover the piano score, the studio recording and Nell’s number in Whiteout.')+'\n\n'+hint,
+        [...(together?[choose('reunion')]:[]),choose('name'),choose('quiet'),...(hearing?[choose('hearing')]:[])]);
     }
     if(!P.cleared.tower)return C.ask('Juno  /  Unlisted','“I heard the piano.”','“A woman called asking for you. She played three bars of an old song, then hung up. The number belongs to the penthouse. Ask Rosa in the pantry.”');
     const protectedStaff=P.rosa==='protected';
@@ -52,7 +68,7 @@
       protectedStaff?'“They came looking for our addresses. All they found was a black line. I owe you. I can ask around the pier.”':
       P.rosa==='listed'?'“I’ve got the staff list. Rosa’s already gone. I can find the others, but it’ll take time.”':'“The pier still keeps paper time cards. Look on the north quay.”';
     const reward=protectedStaff?'Rosa helps you start story missions with 20% Wraith charge.':'Juno helps you recover 15 health the first time you escape danger each story mission.';
-    C.ask((P.cleared.yacht?'Juno':voice)+'  /  Private line',P.contact?'Standing arrangement':'A favor',call+'\n\n'+reward,
+    C.ask((P.cleared.yacht?'Juno':voice)+'  /  Private line',P.contact?'Standing arrangement':'A favor',[call,reward,updates()].filter(Boolean).join('\n\n'),
       P.contact?[]:[['Accept help',()=>{P.contact=protectedStaff?'rosa':'juno';HP.saveProfile();HP.audio.play('radio');phone();}]]);
   }
   function tv(){
@@ -65,7 +81,7 @@
       P.rosa==='lost'?'The night shift at Calder Tower observed a minute of silence for their housekeeper.':
       P.cleared.tower?'A missing ledger has left city workers fearing for their privacy.':
       'Rain through dawn. The city registry has issued its second apology this week for sending death notices to living residents.');
-    HP.audio.play('radio');C.ask('Channel 8  /  Local news','Tonight in Calder',bulletin+(!P.finale&&shelters[P.refuge]?'\n\n'+shelters[P.refuge][2]:''));
+    HP.audio.play('radio');C.ask('Channel 8  /  Local news','Tonight in Calder',[bulletin,P.finale?P.afterword:epilogue()].filter(Boolean).join('\n\n'));
   }
   function wall(){
     const n=C.count(), missing=C.ids.find(k=>P.cleared[k]&&!P.letters?.[k])||next();
@@ -82,6 +98,9 @@
     }]);
     if(P.reel)items.unshift(['Play recording  /  Glass Ceiling',()=>{
       HP.audio.reel();C.ask('Hidden studio','The missing bar','Nell reads the court order. The families can give evidence without revealing their home addresses.',[['Evidence wall',wall]]);
+    }]);
+    if(contacts().length||P.brennerHeard)items.unshift(['Staff contacts',()=>{
+      C.ask('Evidence wall','Who made it home',[updates(),P.brennerHeard?'The detective has Ada’s tape. Kell is in custody.':''].filter(Boolean).join('\n\n'),[['Evidence wall',wall]]);
     }]);
     if(P.letters?.hospital&&!P.refuge)items.unshift(['Choose a home for the witnesses',shelter]);
     C.ask('Evidence wall  /  '+n+' of 14','Letters from the missing',

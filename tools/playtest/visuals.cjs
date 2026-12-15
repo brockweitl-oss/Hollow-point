@@ -15,7 +15,8 @@ module.exports = async page => {
       }
       const bounds = sel => document.querySelector(sel).getBoundingClientRect();
       const objectives = bounds('#br-obj'), title = bounds('#br-name');
-      if (innerHeight > innerWidth && objectives.top < bounds('#scr-brief .row').bottom - 1)
+      const actions=bounds('#scr-brief > .row');
+      if (innerHeight > innerWidth && (objectives.bottom > actions.top+1 || objectives.top < title.bottom-1))
         throw Error('Portrait objectives overlap briefing controls');
       if (innerWidth > innerHeight && objectives.left < title.right && objectives.top < title.bottom)
         throw Error('Landscape briefing columns overlap');

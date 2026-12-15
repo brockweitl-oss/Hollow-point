@@ -21,7 +21,7 @@ async function controls(page) {
   }
   async function press(id, duration) {
     const button = await page.evaluate((id) => {
-      const b = HP.input.buttons.find((b) => b.id === id && !b.hidden);
+      const b = HP.input.buttons.find((b) => b.id === id && !b.hidden && !HP.wraith?.hideButton(b,HP.game.player));
       return b && { x: b.x, y: b.y };
     }, id);
     if (!button) throw Error('Missing touch control ' + id);

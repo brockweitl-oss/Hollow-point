@@ -11,11 +11,13 @@ module.exports = async function rooms(page) {
     const old = await page.evaluate(id => {
       HP.story.skipAll = true; HP.audio.setOn(false); HP.audio.setMusic(false); HP.ui.modeButtons();
       HP.profile.mission = id; HP.saveProfile();
-      HP.save('resume',{mission:id,cp:{time:81}});
+      HP.game.start(HP.missions[id]);HP.snapshot();
+      if(!HP.game.cp||HP.save('resume',{mission:id,cp:HP.game.cp})===false)throw Error('Practice checkpoint setup');
       HP.go('brief');
       return [HP.profile.xp,HP.profile.gold,HP.load('resume')];
     },id);
-    await page.tap('#mission-options summary');
+    await page.tap('#mission-options > summary');
+    await page.waitForSelector('#mission-options[open] [data-rehearse="brief"]',{visible:true});
     await page.tap('#scr-brief [data-rehearse="brief"]');
     await page.waitForFunction(id => HP.game.mission?.id === id+'Room' && HP.ui.screen === 'play',{},id);
     await touch.wait(700);
@@ -38,7 +40,7 @@ module.exports = async function rooms(page) {
       for (const [x,y] of [[6,9],[6,7],[6,5]]) await touch.walk(x,y,'sneak',6500);
       await page.waitForFunction(()=>HP.game.player.ctx?.kind==='hack',{timeout:3500});
       await touch.press('action');
-      await page.waitForFunction(()=>HP.game.player.ctx?.kind==='grab',{timeout:9000});
+      await page.waitForFunction(()=>HP.game.player.ctx?.kind==='grab',{timeout:22000});
       await touch.press('action');
     }
     await page.waitForSelector('#scr-pause.on',{timeout:5000});

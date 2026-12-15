@@ -5,6 +5,16 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 - `game/` is the playable game. Open `game/index.html` through any static web server.
 - `tools/` holds the asset pipeline: Blender character rendering (`tools/b3d`), sprite packing, and art and audio helpers.
 
+## Build 0.51 · Borrowed Names
+
+In **Do No Harm**, meet May before leaving. Borrow her staff badge or give it to a family. A quiet shift earns a ride on the next assignment. Helping a family gives you 45 seconds of staff cover when you arrive. Losing cover while wearing a borrowed badge can cost the lender their job. Extract to keep the outcome.
+
+Four decisions link the hospital to the casino, the villa to the yacht, the gallery to Cold Row, and Cold Row to Whiteout. Read **Extra goals** for meeting points and use the apartment phone to check on people you met. For a fourth ending, help a family, send the ledger and tape from the laundry phone in Whiteout, then take Juno’s call after the last mission.
+
+**Missions → Extras → Expert challenges** unlocks after the first completed mission. Choose a daily challenge or earn a medal on any completed main mission. There are no checkpoints during an attempt. Missing a goal still lets you escape with your loot. Three different mission medals unlock the Ember coat in the apartment wardrobe. Daily challenges rotate at midnight UTC. Finish an existing checkpoint before starting a challenge.
+
+On a phone, **Mission options** brings practice actions into view. Settings include larger text, configurable controls and a zero-flash setting. Reduced motion follows your device preference for the new scenery. To get the new offline pack, close other tabs running the game, reopen it online and check **Settings → Saves**.
+
 ## Build 0.50 · The way home
 
 Glass Ceiling introduces Rosa and the lift. In each of the 13 following story missions, open **Extra goals** to find a local contact. Complete your main objectives and carry the optional document to unlock a last choice. Take the regular exit with everything, or exchange the original for a ride. The document can be collected on replay. If it is already on your wall, the contact remembers you and the ride is free.

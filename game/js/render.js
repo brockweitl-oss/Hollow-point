@@ -231,7 +231,7 @@
   function pattern(ctx, name) { const im = HP.assets.img['t_' + name]; if (!im || !im.width) return '#222'; const p = ctx.createPattern(im, 'repeat'); const s = (T * 5) / im.width; if (p.setTransform) p.setTransform(new DOMMatrix().scale(s)); return p; }
   R.buildLevel = (L) => {
     const mk = () => { const k = document.createElement('canvas'); k.width = L.pw; k.height = L.ph; return k; };
-    L.floorC = L.floorC || mk(); L.wallC = L.wallC || mk(); L.lowC = L.lowC || mk(); const f = L.floorC.getContext('2d'), w = L.wallC.getContext('2d'), lw = L.lowC.getContext('2d'); f.clearRect(0, 0, L.pw, L.ph); w.clearRect(0, 0, L.pw, L.ph); lw.clearRect(0, 0, L.pw, L.ph);
+    L.floorC = L.floorC || mk(); L.wallC = L.wallC || mk(); L.lowC = L.lowC || mk(); const f = L.floorC.getContext('2d',{willReadFrequently:true}), w = L.wallC.getContext('2d',{willReadFrequently:true}), lw = L.lowC.getContext('2d',{willReadFrequently:true}); f.clearRect(0, 0, L.pw, L.ph); w.clearRect(0, 0, L.pw, L.ph); lw.clearRect(0, 0, L.pw, L.ph);
     const fl = {}; for (const n of ['wood', 'concrete', 'marble', 'carpet', 'roof', 'wall', 'asphalt', 'grass', 'tile', 'dance', 'hedge', 'water'].concat(HP.FLOORS || [])) fl[n] = pattern(f, n);
     const hs = (a, b, k) => { let h = (a * 374761393 + b * 668265263 + k * 2246822519 + L.idx * 97) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }; L.puddles = []; L.water = []; L.waylights = [];
     const finish = finishes[venues[G.mission.id] || 'steel'];
@@ -363,7 +363,23 @@
     for (let ty = 0; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) { const p = L.P(tx, ty); if (p.void) continue; m.fillStyle = p.wall ? 'rgba(210,220,235,.9)' : p.hedge ? 'rgba(90,140,90,.8)' : p.water ? 'rgba(60,130,160,.7)' : p.glass ? 'rgba(120,190,230,.8)' : p.low ? 'rgba(150,160,175,.55)' : p.exfil ? 'rgba(255,170,70,.45)' : p.outside ? 'rgba(60,72,90,.5)' : 'rgba(40,46,56,.7)'; m.fillRect(tx * 3, ty * 3, 3, 3); }
     L.dirty = false;
   };
+  // Keep the two most recently visited raster sets for the stair transition.
+  // Level tiles, changed props, independent decals and the small map stay intact.
+  let visit=0;
+  const layers=['floorC','wallC','lowC','wallS','lowS'];
+  R.releaseFloor = L=>{
+    for(const key of layers)if(L[key]){L[key].width=0;L[key]=null;}
+  };
   R.ensureLevel = L => {
+    L.lastDraw=++visit;
+    if(!L.floorC&&G.levels.includes(L)){
+      const built=G.levels.filter(q=>q.floorC&&q!==L);
+      if(built.length>=2){
+        const candidates=built.filter(q=>q!==G.levels[G.player?.level]);
+        const oldest=candidates.sort((a,b)=>(a.lastDraw||0)-(b.lastDraw||0))[0];
+        if(oldest)R.releaseFloor(oldest);
+      }
+    }
     if (L.dirty || !L.floorC) R.buildLevel(L);
     return L;
   };
@@ -545,12 +561,13 @@
     const city = HP.assets.img.b_city; if (city && city.width) { const s = 1.7 * R.dpr * cam.zoom, px = -cam.x * .18 * s - 200 * s, py = -cam.y * .18 * s - 200 * s; c.globalAlpha = .75; c.drawImage(city, px + cv.width / 2 - city.width * s / 2 + 300 * s, py + cv.height / 2 - city.height * s / 2 + 300 * s, city.width * s, city.height * s); c.globalAlpha = 1; }
     // 2. lower floor seen from the roof (darker, slight parallax)
     const drawLevelBase = (lv, alpha, par) => { const l = R.ensureLevel(G.levels[lv]); c.globalAlpha = alpha; const z2 = Z * par; c.setTransform(z2, 0, 0, z2, (R.w / 2) * R.dpr - (cam.x + F.shakeX) * z2, (R.h / 2) * R.dpr - (cam.y + F.shakeY) * z2); c.drawImage(l.floorC, 0, 0); c.drawImage(l.lowC, 0, 0); c.drawImage(l.wallC, 0, 0); c.globalAlpha = 1; };
-    if (p.level === 1 && G.mission.id !== 'tower') { drawLevelBase(0, 1, .93); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(3,5,9,.72)'; c.fillRect(0, 0, cv.width, cv.height); }
+    if (p.level === 1 && G.mission.id !== 'tower' && !(R.blend>0 && R.blendLevel>1)) { drawLevelBase(0, 1, .93); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(3,5,9,.72)'; c.fillRect(0, 0, cv.width, cv.height); }
     c.setTransform(Z, 0, 0, Z, ox, oy);
     // 3. floor + decals
     const sx = Math.max(0, vx0), sy = Math.max(0, vy0), sw = Math.min(L.pw, vx1) - sx, sh = Math.min(L.ph, vy1) - sy;
     if (sw > 0 && sh > 0) { c.drawImage(L.floorC, sx, sy, sw, sh, sx, sy, sw, sh); c.drawImage(G.decals[p.level].c, sx, sy, sw, sh, sx, sy, sw, sh); }
-    Art.gloss(c,L,onS,R.t,R.quality);
+    const sceneTime=HP.noir.time();
+    Art.gloss(c,L,onS,sceneTime,R.quality);
     R.stepMotion(p,L);
     drawSoles(c,L);
     if (G.mission.afterHours) HP.drawCaseArt(c,onS,R.t,R.quality,'floor');
@@ -614,6 +631,7 @@
     if (sw > 0 && sh > 0) {
       const cxw = cam.x + F.shakeX + F.kick.x, cyw = cam.y + F.shakeY + F.kick.y;
       const slice = (cvs, h, half) => { const k = HC / (HC - h); c.save(); c.translate(cxw, cyw); c.scale(k, k); c.translate(-cxw, -cyw); if (half) c.drawImage(cvs, sx / 2, sy / 2, sw / 2, sh / 2, sx, sy, sw, sh); else c.drawImage(cvs, sx, sy, sw, sh, sx, sy, sw, sh);
+        if (cvs===L.lowC || cvs===L.wallC) HP.noir.machines(c,L,onS,cvs===L.wallC);
         if (G.mission.afterHours && cvs===L.lowC) HP.drawCaseArt(c,onS,R.t,R.quality,'furniture');
         c.restore(); };
       const nw = R.quality ? 9 : 5;
@@ -707,7 +725,7 @@
     }
     // ---------- 10. emissive (unlit) ----------
     c.setTransform(Z, 0, 0, Z, ox, oy); c.globalCompositeOperation = 'lighter';
-    Art.rims(c,L,onS,cam.x+F.shakeX+F.kick.x,cam.y+F.shakeY+F.kick.y,HC/(HC-WALLH),R.t);
+    Art.rims(c,L,onS,cam.x+F.shakeX+F.kick.x,cam.y+F.shakeY+F.kick.y,HC/(HC-WALLH),sceneTime);
     for (const lamp of L.waylights) {
       if (!onS(lamp.x, lamp.y, 28) || !L.seen[lamp.tile]) continue;
       c.save(); c.translate(lamp.x, lamp.y); if (lamp.angle) c.rotate(lamp.angle);
@@ -716,12 +734,12 @@
       c.fillStyle = lamp.exit ? '#97d5b0' : '#dbb977'; c.fillRect(-5, -1, 10, 2); c.restore();
     }
     for (const l of L.lights) {
-      if (l.on && onS(l.x,l.y,80) && L.seen[Math.floor(l.y/T)*L.w+Math.floor(l.x/T)]) Art.lamp(c,l,R.t,R.quality);
+      if (l.on && onS(l.x,l.y,80) && L.seen[Math.floor(l.y/T)*L.w+Math.floor(l.x/T)]) Art.lamp(c,l,sceneTime,R.quality);
     }
     // pool water moves
-    if (L.water && L.water.length) { c.strokeStyle = 'rgba(150,225,235,.16)'; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < L.water.length; i += 2) { const x = L.water[i], y = L.water[i + 1]; if (!onS(x, y, 50)) continue; const ph = R.t * .8 + x * .013 + y * .021; for (let j = 0; j < 2; j++) { const yy = y + 10 + j * 24 + Math.sin(ph + j * 2) * 5; c.moveTo(x + 6, yy); c.quadraticCurveTo(x + 24, yy + Math.sin(ph * 1.3 + j) * 6, x + 42, yy + Math.cos(ph) * 2); } } c.stroke(); }
+    if (L.water && L.water.length) { c.strokeStyle = 'rgba(150,225,235,.16)'; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < L.water.length; i += 2) { const x = L.water[i], y = L.water[i + 1]; if (!onS(x, y, 50)) continue; const ph = sceneTime * .8 + x * .013 + y * .021; for (let j = 0; j < 2; j++) { const yy = y + 10 + j * 24 + Math.sin(ph + j * 2) * 5; c.moveTo(x + 6, yy); c.quadraticCurveTo(x + 24, yy + Math.sin(ph * 1.3 + j) * 6, x + 42, yy + Math.cos(ph) * 2); } } c.stroke(); }
     // dust hangs in every pool of lamplight indoors
-    for (const l of L.lights) { if (!l.on || !onS(l.x, l.y, l.r) || L.at(l.x, l.y).outside || !L.seen[Math.floor(l.y / T) * L.w + Math.floor(l.x / T)]) continue; c.fillStyle = HP.hexA(l.color, .3); for (let i = 0; i < (R.quality ? 9 : 3); i++) { const a = i * 2.399 + R.t * .035 * (1 + i % 3), rr = l.r * (.1 + ((i * 37) % 50) / 100), mx = l.x + Math.cos(a) * rr + Math.sin(R.t * .4 + i) * 9, my = l.y + Math.sin(a) * rr * .8 + Math.cos(R.t * .31 + i * 2) * 9; if (L.at(mx, my).floor) c.fillRect(mx, my, 1.3, 1.3); } }
+    for (const l of L.lights) { if (!l.on || !onS(l.x, l.y, l.r) || L.at(l.x, l.y).outside || !L.seen[Math.floor(l.y / T) * L.w + Math.floor(l.x / T)]) continue; c.fillStyle = HP.hexA(l.color, .3); for (let i = 0; i < (R.quality ? 9 : 3); i++) { const a = i * 2.399 + sceneTime * .035 * (1 + i % 3), rr = l.r * (.1 + ((i * 37) % 50) / 100), mx = l.x + Math.cos(a) * rr + Math.sin(sceneTime * .4 + i) * 9, my = l.y + Math.sin(a) * rr * .8 + Math.cos(sceneTime * .31 + i * 2) * 9; if (L.at(mx, my).floor) c.fillRect(mx, my, 1.3, 1.3); } }
     // tracers: a hot core inside a soft streak
     c.lineCap = 'round'; for (const b of G.bullets) { if (b.level !== p.level) continue; const col = b.team === 0 ? (b.w && b.w.tcol || '255,232,180') : '255,120,90', k = b.w && b.w.suppressed ? .012 : .02; c.strokeStyle = `rgba(${col},.22)`; c.lineWidth = b.team === 0 ? 4.5 : 5.5; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * k * 1.5, b.y - b.vy * k * 1.5); c.stroke(); c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = b.team === 0 ? 1.5 : 2; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * k, b.y - b.vy * k); c.stroke(); } c.lineCap = 'butt';
     F.draw(c, 2, p.level, 'E'); G.drawTacGlow(c, p.level, R.t); if (G.drawFoes) G.drawFoes(c, p.level, R.t);
@@ -769,13 +787,22 @@
     if (!p.nv && !p.torch && p.state !== 'dead') { const k = HP.clamp((.6 - p.light) / .4, .35, 1); c.strokeStyle = `rgba(205,218,235,${.34 * k})`; c.lineWidth = 1; c.beginPath(); c.arc(p.x, p.y, 17, p.ang + .5, p.ang + HP.TAU - .5); c.stroke(); c.beginPath(); c.moveTo(p.x + Math.cos(p.ang) * 17, p.y + Math.sin(p.ang) * 17); c.lineTo(p.x + Math.cos(p.ang) * 23, p.y + Math.sin(p.ang) * 23); c.stroke(); }
     // night vision: enemies pop, everything goes green
     if (p.nv && HP.M.eyes !== 'thermal') { for (const e of G.enemies) { if (e.dead || e.level !== p.level || e.shownA < .3 || !onS(e.x, e.y)) continue; c.strokeStyle = 'rgba(190,255,200,.8)'; c.lineWidth = 1.5; c.beginPath(); c.arc(e.x, e.y, e.r + 6, 0, 7); c.stroke(); } }
+    // Reserve a single stack per speaker, independent of map zoom.
+    const labels=[];
     // overheads: detection meters, health, marks, names
     for (const e of G.enemies) {
       if (e.dead || e.level !== p.level || e.shownA < .4 || !onS(e.x, e.y, 40)) continue; const hx = e.x, hy = e.y - 34;
       if (e.def.officer) { c.strokeStyle = '#ffcf70'; c.lineWidth = 2; for (const o2 of [0, 5]) { c.beginPath(); c.moveTo(hx - 6, hy - 20 - o2); c.lineTo(hx, hy - 25 - o2); c.lineTo(hx + 6, hy - 20 - o2); c.stroke(); } }
       if (e.state === 'combat') { if (e.an.bang > 0) { const s = HP.ease.outElastic(Math.min(1, (.9 - e.an.bang) * 2.5)); c.fillStyle = '#ff4a3a'; c.font = `900 ${22 * s}px system-ui`; c.textAlign = 'center'; c.fillText('!', hx, hy); } }
       else if (e.sus > .05) { const col = e.sus > .7 ? '#ff8040' : e.sus > .38 ? '#ffd060' : '#e8eef5'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 5; c.beginPath(); c.arc(hx, hy - 4, 8, 0, 7); c.stroke(); c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy - 4, 8, -Math.PI / 2, -Math.PI / 2 + Math.min(1, e.sus) * HP.TAU); c.stroke(); c.fillStyle = col; c.font = '900 11px system-ui'; c.textAlign = 'center'; c.fillText('?', hx, hy); }
-      HP.contactFeedback.draw(c, e, HP.contactFeedback.label(e));
+      const message=HP.contactFeedback.label(e);
+      if(message){
+        const pos=HP.worldToScreen(e.x,e.y-(e.def.officer?77:61));
+        if(!labels.some(q=>Math.abs(q.x-pos.x)<87&&Math.abs(q.y-pos.y)<17)){
+          labels.push(pos);
+          HP.contactFeedback.draw(c,e,message);
+        }
+      }
       if (e.state === 'fixpower') { c.fillStyle = '#8fd0ff'; c.font = '700 8px system-ui'; c.textAlign = 'center'; c.fillText(e.fixBox && e.fixBox.gen ? 'GENERATOR' : e.fixBox && e.fixBox.panel ? 'ALARM RESET' : 'BREAKER', hx, hy - 12); if (e.fixBox && (e.fixBox.gen || e.fixBox.panel) && e.fixProg > 0) { c.strokeStyle = '#8fd0ff'; c.lineWidth = 2.5; c.beginPath(); c.arc(e.fixBox.x, e.fixBox.y, 15, -Math.PI / 2, -Math.PI / 2 + e.fixProg * HP.TAU); c.stroke(); } }
       if (e.throwT > 0) { c.fillStyle = '#ff5a40'; c.font = '900 10px system-ui'; c.textAlign = 'center'; c.fillText(e.throwKind === 'frag' ? 'FRAG!' : 'FLASH!', hx, hy - 12); }
       if (e.stag > 0 || e.blind > 0) { c.fillStyle = e.blind > 0 ? '#fff' : '#ffd070'; for (let i = 0; i < 3; i++) { const a = R.t * 6 + i * 2.1; c.fillRect(hx + Math.cos(a) * 10 - 1.5, hy + 6 + Math.sin(a) * 4 - 1.5, 3, 3); } }
@@ -835,7 +862,14 @@
       c.restore();
     } else if (!I.touchAimMode && !mouseSight && tg && !tg.dead && tg.level === p.level) { const s = 17 + Math.sin(R.t * 8) * 1.5 + (p.bloom || 0) * 11; c.strokeStyle = tg.state === 'combat' ? 'rgba(255,90,70,.9)' : 'rgba(235,240,250,.7)'; c.lineWidth = 1.6; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + R.t * 1.2; c.beginPath(); c.arc(tg.x, tg.y, s, a + .25, a + Math.PI / 2 - .25); c.stroke(); } }
     // popup text
-    for (const t of F.texts) { if (t.level !== p.level) continue; const kk = t.t / t.life; const pop = HP.ease.outBack(Math.min(1, kk * 5)); c.globalAlpha = 1 - kk * kk; c.font = `${t.big ? 900 : 700} ${(t.big ? 15 : 11) * pop}px system-ui`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(t.s, t.x, t.y - kk * 26); c.fillStyle = t.color; c.fillText(t.s, t.x, t.y - kk * 26); } c.globalAlpha = 1;
+    for (let i=F.texts.length-1;i>=0;i--) {
+      const t=F.texts[i];
+      if (t.level !== p.level) continue;
+      const kk=t.t/t.life, at=HP.worldToScreen(t.x,t.y-kk*26);
+      if (labels.some(q=>Math.abs(q.x-at.x)<84&&Math.abs(q.y-at.y)<21))continue;
+      if (Math.abs(at.x-R.w/2)<115 && at.y<(R.h>R.w?155:86))continue;
+      labels.push(at);
+      const pop = reducedMotion.matches?1:HP.ease.outBack(Math.min(1, kk * 5)); c.globalAlpha = 1 - kk * kk; c.font = `${t.big ? 900 : 700} ${(t.big ? 15 : 11) * pop}px system-ui`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(t.s, t.x, t.y - kk * 26); c.fillStyle = t.color; c.fillText(t.s, t.x, t.y - kk * 26); } c.globalAlpha = 1;
     // interact prompt beacons: breaker boxes, bodies worth searching, usable cover, throw preview
     G.drawSecurity(c, p, L, onS, R.t);
     for (const b of G.power.boxes) { if (b.level !== p.level || !onS(b.x, b.y) || !L.seen[Math.floor(b.sy / T) * L.w + Math.floor(b.sx / T)]) continue; const on = G.power.on, tripped = !on && b === G.power.cutBox, pl = .5 + Math.sin(R.t * 4) * .5;

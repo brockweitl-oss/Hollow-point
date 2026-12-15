@@ -68,6 +68,7 @@
   }
   HP.snapshot = () => snapshot();
   function snapshot() {
+    if (G.stats?.encore) return;
     const p = G.player, D = G.dir;
     G.cp = { delivery: HP.settlement?.snapshot(), notes: G.notes ? structuredClone(G.notes) : null, done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
       approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','shot','fight','calm','ko0','le0','sp0','alarm0','reason'].map(k => [k,G.rt[k]])) : null,

@@ -3,13 +3,14 @@
 // Switching banks the current career, lays out the chosen one and reloads. Device settings (controls, sound, layout) are shared.
 'use strict';
 (function () {
-  const U = HP.ui, $ = id => document.getElementById(id), LS = localStorage;
-  const DEVICE = { hp_ctrl: 1, hp_mus: 1, hp_opt: 1, hp_snd: 1, hp_tips: 1, hp_tipsOff: 1, hp_zoom: 1, hp_q: 1 };
+  const U = HP.ui, $ = id => document.getElementById(id);
+  const recovery = HP.saveRecovery;
+  let LS;
+  try { LS = localStorage; } catch {}
   const INDEX = 'hpcareers', SLOT = id => 'hpcareer_' + id;
   const readJ = (k, d) => { try { const v = LS.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const writeJ = (k, v) => { LS.setItem(k, JSON.stringify(v)); };
-  const careerKeys = () => { const out = []; for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && k.indexOf('hp_') === 0 && !DEVICE[k]) out.push(k); } return out; };
-  const snapshot = () => { const o = {}; for (const k of careerKeys()) o[k] = LS.getItem(k); return o; };
+  const snapshot = () => Object.fromEntries(Object.keys(LS).filter(recovery.careerKey).map(k => [k, LS.getItem(k)]));
   const newId = () => 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
   const now = () => Date.now();
 
@@ -19,35 +20,86 @@
     ix = { active: 'c1', list: [{ id: 'c1', name: 'Save 1', made: now(), played: now() }] };
     // the save that 0.40 set aside becomes a career of its own, so it can be played again
     const old = readJ('hp_profile_pre040', null);
-    if (old) { old.pace = 1; delete old.paceNote; ix.list.push({ id: 'c0', name: 'Before 0.40', made: now(), played: now() - 1 }); writeJ(SLOT('c0'), { hp_profile: JSON.stringify(old) }); LS.removeItem('hp_profile_pre040'); }
-    writeJ(INDEX, ix);
+    try {
+      if (old && typeof old === 'object') {
+        old.pace = 1;
+        delete old.paceNote;
+        writeJ(SLOT('c0'), { hp_profile: JSON.stringify(old) });
+        ix.list.push({ id:'c0', name:'Before 0.40', made:now(), played:now()-1 });
+      }
+      writeJ(INDEX, ix);
+      if (old) LS.removeItem('hp_profile_pre040');
+    } catch { /* Keep the original until both writes succeed. */ }
   }
-  if (!ix.list.some(c => c.id === ix.active)) { ix.active = ix.list[0].id; writeJ(INDEX, ix); }
+  if (!ix.list.some(c => c.id === ix.active)) ix.active = ix.list[0].id;
   const active = () => ix.list.find(c => c.id === ix.active);
 
   // ------------------------------------------------------------------ switching
-  function leave(target, data) {
-    HP.saveProfile(); const bank = snapshot();
-    try { writeJ(SLOT(ix.active), bank); } catch (e) { msg('Not enough storage on this device to bank the current career.'); return; }
-    HP.saveLock = true; HP.saveProfile = () => { };   // nothing from this page may write over the career that is being laid out
-    for (const k of Object.keys(bank)) LS.removeItem(k);
-    for (const k in data || {}) if (k.indexOf('hp_') === 0 && !DEVICE[k]) LS.setItem(k, data[k]);
-    LS.removeItem(SLOT(target.id));
-    target.played = now(); ix.active = target.id; writeJ(INDEX, ix);
-    location.reload();
+  function failure() {
+    msg('Could not save. Check device storage and try again.');
+    return false;
   }
-  const switchTo = id => { const c = ix.list.find(q => q.id === id); if (!c || id === ix.active) return; leave(c, readJ(SLOT(id), {})); };
-  const create = name => { const c = { id: newId(), name: name || 'Save ' + (ix.list.length + 1), made: now(), played: now() }; ix.list.push(c); writeJ(INDEX, ix); leave(c, {}); };
-  const remove = id => { if (id === ix.active) return; ix.list = ix.list.filter(c => c.id !== id); LS.removeItem(SLOT(id)); writeJ(INDEX, ix); };
-  const rename = (id, name) => { const c = ix.list.find(q => q.id === id); if (!c) return; c.name = name.slice(0, 28) || c.name; writeJ(INDEX, ix); };
+  function update(next) {
+    if (HP.saveLock) return false;
+    try { writeJ(INDEX, next); ix = next; return true; }
+    catch { return failure(); }
+  }
+  function leave(target, data, creating = false) {
+    if (HP.saveLock || HP.saveProfile() !== true) return failure();
+    if (!creating) {
+      try {
+        const profile = JSON.parse(data.hp_profile);
+        if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw Error();
+      } catch { msg('Could not open this save. Your current game is unchanged.'); return false; }
+    }
+    const list = creating ? [...ix.list, target] : ix.list;
+    const next = { active:target.id, list:list.map(c => c.id === target.id ? {...c, played:now()} : c) };
+    try {
+      writeJ(SLOT(ix.active), snapshot());
+      LS.setItem(recovery.switchKey, ix.active);
+      HP.saveLock = true;
+      recovery.replaceCareer(data);
+      writeJ(INDEX, next);
+      ix = next;
+    } catch {
+      try {
+        recovery.recoverSwitch();
+        HP.saveLock = false;
+      } catch {
+        msg('Could not finish switching. Check storage and reload to restore your save.');
+        return false;
+      }
+      return failure();
+    }
+    try { LS.removeItem(recovery.switchKey); LS.removeItem(SLOT(target.id)); } catch {}
+    location.reload();
+    return true;
+  }
+  function switchTo(id) {
+    const c = ix.list.find(q => q.id === id);
+    return !!c && id !== ix.active && leave(c, readJ(SLOT(id), null));
+  }
+  function create(name) {
+    return leave({ id:newId(), name:name || 'Save ' + (ix.list.length+1), made:now() }, {}, true);
+  }
+  function remove(id) {
+    if (id === ix.active || !ix.list.some(c => c.id === id)) return false;
+    if (!update({...ix, list:ix.list.filter(c => c.id !== id)})) return false;
+    try { LS.removeItem(SLOT(id)); } catch {}
+    return true;
+  }
+  function rename(id, name) {
+    return update({...ix, list:ix.list.map(c => c.id === id ? {...c, name:name.slice(0,28) || c.name} : c)});
+  }
   // Imported careers stay isolated until explicitly selected. Keep device preferences
   // on this device, and never merge a foreign checkpoint into the live wallet.
   function importCode(s){
+    if(HP.saveLock) throw Error('Reload to finish switching saves.');
     if(!s.startsWith('HP1.')) throw Error('Unknown save code.');
     const obj=JSON.parse(decodeURIComponent(escape(atob(s.slice(4)))));
     const data={};
     for(const [key,value] of Object.entries(obj)){
-      if(!key.startsWith('hp_') || DEVICE[key]) continue;
+      if(!recovery.careerKey(key)) continue;
       if(typeof value!=='string')throw Error('Invalid career data.');
       JSON.parse(value); data[key]=value;
     }
@@ -62,7 +114,7 @@
       writeJ(SLOT(c.id),data);
       const next={...ix,list:[...ix.list,c]};
       writeJ(INDEX,next);ix=next;
-    }catch(err){ LS.removeItem(SLOT(c.id));throw Error('Not enough room for this career.'); }
+    }catch(err){ try { LS.removeItem(SLOT(c.id)); } catch {} throw Error('Not enough room for this career.'); }
     return c;
   }
   HP.careers = { importCode, list: () => ix.list.slice(), active: () => ix.active, switchTo, create, remove, rename };
@@ -109,7 +161,7 @@
     if (k === 'ren') editing = id;
     if (k === 'cancel') editing = null;
     if (k === 'save') { rename(id, ($('cr-name').value || '').trim()); editing = null; paintTitle(); }
-    if (k === 'del') { if (arming === id) { remove(id); arming = null; msg('Save deleted.'); } else arming = id; }
+    if (k === 'del') { if (arming === id) { if (remove(id)) msg('Save deleted.'); arming = null; } else arming = id; }
     draw();
   });
   scr.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') e.stopPropagation(); if (e.key !== 'Enter') return; if (e.target.id === 'cr-name') { rename(editing, e.target.value.trim()); editing = null; paintTitle(); draw(); } else if (e.target.id === 'cr-new-name') { msg('Starting a new career…'); create(e.target.value.trim()); } });
@@ -123,5 +175,15 @@
   paintTitle();
   { const go0 = HP.go; HP.go = w => { if (w === 'careers') { editing = arming = null; msg(''); U.show('careers'); draw(); $('cr-list').scrollTop = 0; return; } go0(w); if (w === 'title') paintTitle(); }; }
   // keep the played date of the loaded career current
-  { const sp = HP.saveProfile; HP.saveProfile = function () { const c = active(); if (c && now() - c.played > 6e4) { c.played = now(); try { writeJ(INDEX, ix); } catch (e) { } } return sp.apply(this, arguments); }; }
+  { const sp = HP.saveProfile;
+    HP.saveProfile = function () {
+      if (HP.saveLock) return false;
+      const result = sp.apply(this, arguments), c = active();
+      if (result === true && c && now() - c.played > 6e4) {
+        const played = now();
+        try { writeJ(INDEX, {...ix, list:ix.list.map(q => q === c ? {...q, played} : q)}); c.played = played; } catch {}
+      }
+      return result;
+    };
+  }
 })();

@@ -73,7 +73,8 @@ function run(goals, hz) {
     await page.evaluate(() => {
       HP.profile.fence.kit = 2;
       HP.saveProfile();
-      HP.save('resume',{mission:'tower',cp:{marker:'preserve'}});
+      HP.game.start(HP.missions.tower);HP.snapshot();
+      if(!HP.game.cp||HP.save('resume',{mission:'tower',cp:HP.game.cp})===false)throw Error('Race checkpoint setup');
       HP.save('zoom',1.1);
     });
     const original = await state();
@@ -126,6 +127,23 @@ function run(goals, hz) {
     await page.waitForSelector('#scr-circuit.on');
     assert.equal(await page.$eval('.ct-info h3',e=>e.textContent),'Out of time');
     assert.equal(await page.evaluate(() => HP.load('circuit1_0').list.length),2);
+    // One second of continuous play must cost exactly 120 simulation ticks
+    // at the most common phone refresh rates. Discard the practice runs.
+    for(const hz of [30,60,90,120,144]){
+      await start();
+      const ticks=await page.evaluate(hz=>{
+        const p=HP.game.player, before=HP.circuitTicks();
+        HP.input.move.mag=1;
+        HP.game.clockDebt=0;
+        for(let i=0;i<hz;i++) p.update(1/hz,1/hz);
+        HP.input.move.mag=0;
+        return HP.circuitTicks()-before;
+      },hz);
+      if(ticks==null)throw Error('Missing circuit clock');
+      assert.equal(ticks,120,hz+' Hz');
+      await page.evaluate(()=>HP.pause());
+      await click('#scr-circuit.on [data-go=circuit]');
+    }
     await click('#scr-circuit [data-go=title]');
     assert.deepEqual(errors,[]);
     console.log('Circuit movement, pause, scores, rematch, timeout, storage and career isolation passed.');

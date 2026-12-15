@@ -172,7 +172,9 @@ module.exports = async function galaIntel(page) {
   if (out) await page.screenshot({ path: path.join(out, 'gala-map-1.png') });
   // the briefing map shows what an earlier visit taught; a clean profile shows nothing
   await page.evaluate(() => { HP.go('back'); HP.go('title'); HP.profile.mission = 'gala'; HP.gala.briefDrawn = null; HP.go('brief'); });
-  await page.waitForSelector('#rt-map');
+  await page.click('#mission-info [data-info=map]');
+  await page.waitForSelector('#rt-map',{visible:true});
+  await page.waitForFunction(()=>HP.gala.briefDrawn!=null,{timeout:4500});
   await page.evaluate(() => { if (HP.gala.briefDrawn == null) throw Error('Briefing map has no learned route'); });
   if (out) { const el = await page.$('#rt-map'); await el.scrollIntoView(); await page.screenshot({ path: path.join(out, 'gala-brief.png') }); }
   await page.evaluate(() => {
