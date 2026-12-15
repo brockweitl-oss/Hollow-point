@@ -57,12 +57,12 @@ module.exports = async function pace(page) {
     if (!p.util.coin || p.weapons[1] || p.focus !== 0 || HP.M.eyes !== 'none') fail('starting kit is wrong');
     if (!HP.input.buttons.find(b => b.id === 'focus').hidden) fail('DEAD EYE button is on the HUD before it is earned');
     G.spawnPickup('util', p.level, p.x, p.y, 'frag'); if (G.pickups[G.pickups.length - 1].kind === 'util') fail('a locked grenade can be picked up');
-    // 5. clearing it pays exactly its unlock and opens exactly one contract
+    // 5. clearing it pays exactly its unlock and opens Pier 9 and three optional jobs
     for (const o of G.mission.objectives) G.obj[o.id].done = true; G.stats.time = 300; HP.endMission(true);
     for (let i = 0; i < 60 && HP.ui.screen !== 'result'; i++) await wait(100);
     if (HP.ui.screen !== 'result') fail('no debrief');
     if (!pc.has('focus') || pc.has('fence')) fail('first clear did not pay DEAD EYE alone');
-    if (HP.unlocked().length !== 2) fail('unlocked after one clear: ' + HP.unlocked());
+    if (HP.unlocked().length !== 5 || P.mission !== 'docks' || pc.next() !== 'docks') fail('unlocked after one clear: ' + HP.unlocked());
     if (document.getElementById('res-stats').innerText.indexOf('UNLOCKED') < 0) fail('the debrief does not show the unlock');
     if (P.gold > 1700) fail('first contract paid ' + P.gold + ' gold'); if (P.level > 2) fail('first contract gave ' + (P.level - 1) + ' levels');
     const g1 = P.gold;
@@ -87,6 +87,13 @@ module.exports = async function pace(page) {
     P.gear.kit = []; delete P.owned.soles; delete P.owned.ammo; P.marks = {};
     const s0 = P.stash[0], d0 = HP.buildWeapon(s0).dmg; s0.tune = 3; const d3 = HP.buildWeapon(s0).dmg; s0.tune = 0; if (!(d3 > d0 && d3 < d0 * 1.12)) fail('tuning steps are not small: ' + d0 + ' -> ' + d3);
     if (!HP.tuneInfo(Object.assign({}, s0, { tune: 4 })).capped) fail('a gun can be rebuilt past the tier that is unlocked');
+    // No optional job is required for the story or a progression reward.
+    for (const s of pc.story.slice(1)) {
+      if (pc.next() !== s.id || !HP.unlocked().includes(s.id)) fail('blocked story: ' + s.id);
+      P.cleared[s.id] = 1;
+    }
+    if (pc.next() || HP.unlocked().length !== chain.length) fail('final story frontier');
+    for (const k of pc.REWARDS) if (!pc.has(k)) fail('story complete but ' + k + ' is still locked');
     // 8. the whole ladder, cleared
     for (const s of chain) P.cleared[s.id] = 1; P.level = 40;
     for (const k of pc.REWARDS.concat(pc.STOCK.filter(Boolean))) if (!pc.has(k)) fail('ladder cleared but ' + k + ' is still locked');

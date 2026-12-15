@@ -240,11 +240,16 @@
     for (const a of m.anchors || []) { if (lv !== 1) continue; c.strokeStyle = '#7fd0a0'; c.lineWidth = .2; c.beginPath(); c.arc(a.tx + .5, a.ty + .5, .6, 0, 7); c.stroke(); }
     let n = 0; c.font = '700 1.5px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const o of m.objectives || []) { n++; if (o.level !== lv) continue; const x = px(o.x), y = px(o.y), z = o.kind === 'zone'; c.fillStyle = z ? '#7fe0a0' : '#ffd060'; c.beginPath(); c.moveTo(x, y - 1.15); c.lineTo(x + 1.15, y); c.lineTo(x, y + 1.15); c.lineTo(x - 1.15, y); c.fill(); c.fillStyle = '#10151b'; c.fillText(z ? 'X' : String(n), x, y + .08); }
+    for (const b of m.bonus || []) if (b.reward && b.level === lv && b.x != null) {
+      box(px(b.x), px(b.y), .82, '#8fd0ff');
+      c.fillStyle = '#10151b'; c.fillText('+', px(b.x), px(b.y) + .05);
+    }
     if (m.start && m.start.level === lv) HP.cartography.glyph(c, 'player', px(m.start.x), px(m.start.y), Math.max(2, 14 / s), m.start.ang || 0);
     HP.secroom?.intelMark?.(c, m, lv);
     // The floor plan carries the names. Place secondary labels around navigational marks and keep them inside the crop.
     const occupied = [];
     const reserve = (x, y, r = 1.4) => { if (Number.isFinite(x + y)) occupied.push([x - r, y - r, x + r, y + r]); };
+    for (const b of m.bonus || []) if (b.reward && b.level === lv && b.x != null) reserve(px(b.x), px(b.y));
     for (const o of m.objectives || []) if (o.level === lv) reserve(px(o.x), px(o.y));
     for (const q of HP.cartography.links(m, lv)) reserve(px(q.x), px(q.y));
     if (m.start?.level === lv) reserve(px(m.start.x), px(m.start.y));
@@ -270,7 +275,7 @@
     docks: [['Kessler','boss']], hospital: [['The Surgeon','surgeon']], yacht: [['Cassius Vane','vane']]
   };
   function portraits(m) {
-    return (faces[m.id] || []).map(([name, tile]) => {
+    return (m.faces || faces[m.id] || []).map(([name, tile]) => {
       const style = typeof tile === 'number' ? "background-image:url(assets/img/target_dossiers.webp);background-size:300% 200%;background-position:" +
         (tile % 3 * 50) + '% ' + (Math.floor(tile / 3) * 100) + '%' :
         "background-image:url(assets/img/port_" + tile + ".webp);background-size:cover";

@@ -139,7 +139,7 @@ module.exports = async function portraitControls(page) {
       HP.M.eyes = 'nvg'; p.w.laser = 'laser'; p.vanishT = 999;
       HP.ui.tipsOff = false;
     });
-    await until(() => HP.ui.chips.length === 4);
+    await until(() => HP.ui.chips.length === 5 && HP.ui.chips.some(q=>q.id==='wraith'));
     for (const [id, text] of [['torch','LIGHT illuminates'], ['nv','NV changes'], ['laser','The laser'], ['sig','Your class ability']]) {
       const pos = await page.evaluate(id => {
         const rect = HP.ui.chips.find(chip => chip.id === id).r;

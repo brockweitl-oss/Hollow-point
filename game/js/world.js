@@ -54,8 +54,13 @@
     // actors
     G.player = new HP.Player(mission.start);
     for (const [lv, type, tx, ty, patrol, opts] of mission.enemies) G.enemies.push(new HP.Enemy(type, lv, (tx + .5) * T, (ty + .5) * T, patrol, opts || {}));
-    { const A = HP.anim, own = () => G.player.weapons.filter(Boolean).map(w => w.up); const W = ['pistol', 'smg', 'shotgun', 'rifle'];
-      A.preload('hero', k => { const w = W.find(n => k.indexOf(n) >= 0); return !w || own().indexOf(w) >= 0; }); const used = {}; for (const e of G.enemies) used[e.spr] = 1; for (const t of mission.reinforce.squad) used[HP.ENEMY[t].spr || t] = 1; for (const ch in used) A.preload(ch); }
+    {
+      const A = HP.anim, used = new Set(G.enemies.map(e=>e.spr));
+      A.keepRigs(new Set([...used,'civa','civb','civc']));
+      A.warm('hero');
+      for(const w of G.player.weapons) if(w) A.preload('hero',k=>k.includes('_'+w.up+'_'));
+      for(const ch of used) A.warm(ch);
+    }
     for (const o of mission.objectives) G.obj[o.id] = { done: false, def: o };
     for (const b of mission.bonus) G.obj[b.id] = { done: false, bonus: true, def: b };
     if (mission.pickups) { for (const [k, lv, tx, ty, d] of mission.pickups) G.spawnPickup(k, lv, tx * T, ty * T, k === 'weapon' ? HP.makeWeapon(d[0], d[1]) : d); } else {
@@ -270,7 +275,7 @@
     if (!A.reinforced && A.t > 5 && A.t >= (A.entryRetry || 0) && G.power.on && !G.raid && G.mission.reinforce && G.stats.alarms > 0) {   // the elevator needs power
       let i = 0;
       const R0 = G.mission.reinforce, R = G.squadEntry(R0); if (!R) { A.entryRetry = A.t + 3; return; }
-      for (const type of (A.count <= 1 ? R0.squad : R0.squad.slice(0, 3))) { const pos = G.arrivalPoint(R, SQUAD_CLEAR); if (!pos) break; const e = new HP.Enemy(type, R.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); e.alertTo(G.lkp || G.player, true); i++; }
+      for (const type of (A.count <= 1 ? R0.squad : R0.squad.slice(0, 3))) { const pos = G.arrivalPoint(R, SQUAD_CLEAR); if (!pos) break; const e = new HP.Enemy(type, R.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.warm(e.spr); e.alertTo(G.lkp || G.player, true); i++; }
       if (!i) { A.entryRetry = A.t + 3; return; } A.reinforced = true; HP.ui.banner(R === R0 ? (R0.banner || ['ELEVATOR'])[0] : (R.name || 'SECOND ENTRANCE'), 'Kill squad has arrived', '#ff8040'); HP.audio.play('alert');
     }
   };

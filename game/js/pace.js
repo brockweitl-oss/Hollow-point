@@ -1,5 +1,5 @@
-// Pace: the long game. One campaign chain of story contracts with side jobs between them, and one new thing at a time:
-//   - every contract in the chain pays ONE unlock the first time it is cleared (a mechanic, a tool, a shop, a loot tier),
+// Pace: story contracts set difficulty and gate progression. Optional work pays unlocks early.
+//   - story clears grant any missed unlocks from the preceding jobs. Late jobs pay a bounty instead,
 //   - every level brings ONE new piece of stock (a gear piece or a weapon model),
 //   - every kind of opposition (rifleman, camera, alarm, officer, ...) is introduced by one named contract and is absent before it,
 //   - early contracts run with a thinned garrison, slower-noticing guards and softer hits, easing off chapter by chapter.
@@ -97,7 +97,7 @@
     { name: 'IV · THE SURGEON', trim: .9, see: .85, dmg: .9, reserve: 4 },
     { name: 'V · HOUSE MONEY', trim: 1, see: .95, dmg: 1, reserve: 6 },
     { name: 'VI · DEEP WATER', trim: 1, see: 1, dmg: 1, reserve: 6 },
-    { name: 'VII · THE TABLE', trim: 1, see: 1, dmg: 1, reserve: 6 },
+    { name: 'VII · AFTERMATH', trim: 1, see: 1, dmg: 1, reserve: 6 },
   ];
   // [chapter, 'S' story id | 'J' side job on that map, what the contract introduces]
   const TEMPLATE = [
@@ -151,13 +151,25 @@
       s.ok = Object.assign({}, seen); s.foeTier = foeTier; s.nadeTier = nadeTier; s.tier = Math.min(10, Math.round(i / 4)); s.threat = HP.clamp(1 + Math.round(i / Math.max(1, chain.length - 1) * 8 + (s.side ? ((s.grade || 3) - 3) * .4 : .5)), 1, 10); }); }
 
   // HP.CAMPAIGN is the same array object every module captured: rewrite it in place
-  if (on) HP.CAMPAIGN.splice(0, HP.CAMPAIGN.length, ...chain.map(s => s.id));
+  if (on) {
+    HP.CAMPAIGN.splice(0, HP.CAMPAIGN.length, ...chain.map(s => s.id));
+    for (const id of ['gala','grid','tenement']) if (HP.missions[id]) HP.missions[id].act = 'AFTERMATH';
+  }
   const cleared = id => !!(P.cleared || {})[id];
-  const frontier = () => { for (const s of chain) if (!cleared(s.id)) return s.i; return chain.length; };
-  if (on) HP.unlocked = () => { const f = frontier(); return chain.filter(s => s.i <= f || cleared(s.id) || P.paceContracts?.includes(s.id)).map(s => s.id); };
+  // Preserve the original slot for rewards and difficulty. Only story contracts gate progression.
+  const story = [], extras = [];
+  for (const s of chain) {
+    s.requires = story[story.length - 1]?.id;
+    s.number = (s.side ? extras : story).push(s);
+  }
+  for (const s of extras) s.catchup = story.find(q => q.i > s.i)?.id;
+  const frontier = () => story.find(s => !cleared(s.id))?.i ?? chain.length;
+  const next = () => chain[frontier()]?.id;
+  const paid = s => cleared(s.id) || (s.catchup && cleared(s.catchup));
+  if (on) HP.unlocked = () => { const f = frontier(); return chain.filter(s => s.i <= f || (s.requires && cleared(s.requires)) || P.legacy?.[s.id] || cleared(s.id) || P.paceContracts?.includes(s.id)).map(s => s.id); };
 
   // ------------------------------------------------------------------ what is unlocked
-  const have = () => { const h = {}; for (const s of chain) if (s.pay && cleared(s.id)) h[s.pay] = 1; for (let l = 2; l <= P.level && l < STOCK.length; l++) if (STOCK[l]) h[STOCK[l]] = 1; return h; };
+  const have = () => { const h = {}; for (const s of chain) if (s.pay && paid(s)) h[s.pay] = 1; for (let l = 2; l <= P.level && l < STOCK.length; l++) if (STOCK[l]) h[STOCK[l]] = 1; return h; };
   let hv = null, hvKey = ''; const owned = () => { const k = P.level + ':' + Object.keys(P.cleared || {}).length; if (!hv || k !== hvKey) { hv = have(); hvKey = k; } return hv; };
   const ALIAS = { laser: 'm:rail', disguise: null, thermal: 'thermal', 'g:thermal': 'thermal' };
   const has = k => { if (!on || P.paceLegacy) return true; if (k in ALIAS) k = ALIAS[k]; if (!k || !GATED[k]) return true; if (GATED[k] === 2) return true; return !!owned()[k]; };
@@ -165,9 +177,9 @@
   const can = k => has(k) || lesson || !!(G.mission && !G.mission.roomPractice && (G.mission.tutorial || G.mission.training));
   const rarCap = () => { if (!on) return 5; let c = 0; for (let i = 1; i <= 5; i++) if (has('rar' + i)) c = i; return c; };
   const met = t => { if (!on) return true; const f = frontier(); for (const s of chain) if (s.intro && (TYPEOF[s.intro] === t || s.intro === t)) return s.i <= f; return true; };
-  const whenText = k => { if (k in ALIAS) k = ALIAS[k]; const s = chain.find(q => q.pay === k); if (s) return 'Paid by contract ' + s.n + '.'; const l = STOCK.indexOf(k); return l > 0 ? 'Arrives at level ' + l + '.' : ''; };
+  const whenText = k => { if (k in ALIAS) k = ALIAS[k]; const s = chain.find(q => q.pay === k); if (s) return 'Clear ' + HP.missions[s.id].name + (s.catchup ? ' or ' + HP.missions[s.catchup].name : '') + '.'; const l = STOCK.indexOf(k); return l > 0 ? 'Arrives at level ' + l + '.' : ''; };
 
-  HP.pace = { on, has, can, met, rarCap, chain, step: id => stepOf[id] || null, frontier, whenText, nameOf, descOf, KEYS, INTRO, STOCK, REWARDS, CH,
+  HP.pace = { on, has, can, met, rarCap, chain, story, extras, next, step: id => stepOf[id] || null, frontier, whenText, nameOf, descOf, KEYS, INTRO, STOCK, REWARDS, CH,
     restoreOld: () => { const o = HP.load('profile_pre040', null); if (!o) return false; o.pace = 1; HP.save('profile', o); HP.saveProfile = () => { }; location.reload(); return true; } };
   if (!on && HP.grantClass) HP.grantClass(P.cls);   // unpaced runs keep the old starting kit
 
@@ -211,7 +223,7 @@
   }
   HP.pace.paced = paced;
   // the briefing, the intel sheet and the run all read the contract as this step fields it
-  { const cache = {}; HP.mission = () => { const m = HP.missions[P.mission] || HP.missions.tower; if (!on || !stepOf[m.id]) return m; return cache[m.id] || (cache[m.id] = paced(m)); }; }
+  { const cache = new WeakMap(); HP.mission = () => { const m = HP.missions[P.mission] || HP.missions.tower; if (!on || !stepOf[m.id]) return m; if (!cache.has(m)) cache.set(m, paced(m)); return cache.get(m); }; }
   const UTILS = ['flash', 'frag', 'smoke', 'gas', 'dart', 'jammer', 'pick', 'mine', 'charge'];
   const stripKit = () => { const p = G.player; if (!on || !p || !p.util) return; for (const k of UTILS) if (p.util[k] > 0 && !can(k)) p.util[k] = 0; if (!(p.util[p.utilSel] > 0)) p.utilSel = UTILS.find(k => p.util[k] > 0) || 'coin'; if (!can('focus')) p.focus = 0; };
   if (!P.paceSeen) P.paceSeen = {};
@@ -253,6 +265,10 @@
   }
   // the first skill point comes with the first level earned, not with the suit
   if (!P.paceLegacy) { const p0 = HP.points; HP.points = () => Math.max(0, p0() - 1); }
+  // Independent stories register later. Reloading their debrief should preserve
+  // an explicitly selected contract, even when the next story step is different.
+  if (P.mission?.startsWith('ah_') && P.afterReturn) P.mission = P.afterReturn;
+  if (P.mission?.startsWith('ns_') && P.nightReturn) P.mission = P.nightReturn;
   tidyStash(); HP.calcMods(); if (HP.unlocked().indexOf(P.mission) < 0 && !(HP.missions[P.mission] && (HP.missions[P.mission].training || HP.missions[P.mission].tutorial))) P.mission = chain[Math.min(frontier(), chain.length - 1)].id;
 
   // ------------------------------------------------------------------ safehouse: rooms open one at a time
@@ -278,22 +294,23 @@
   // ------------------------------------------------------------------ the contract list
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  const payLine = s => s.pay ? nameOf(s.pay) : 'a bounty of ' + bountyOf(s) + ' gold';
+  const earlyPay = s => s.pay && !P.paceBounties?.[s.id] && !(s.side && !cleared(s.id) && paid(s));
+  const payLine = s => earlyPay(s) ? nameOf(s.pay) : 'a bounty of ' + bountyOf(s) + ' gold';
   const bountyOf = s => 300 + s.tier * 40;
   HP.opsHTML = () => {
     const next = chain[frontier()], unlocked = new Set(HP.unlocked());
-    const total = chain.filter(s => cleared(s.id)).length;
+    const total = story.filter(s => cleared(s.id)).length, jobsDone = extras.filter(s => cleared(s.id)).length;
     function card(s) {
       const m = HP.missions[s.id], open = unlocked.has(s.id), done = cleared(s.id), lead = s === next;
       const state = done ? 'Replay' : lead ? 'Next contract' : open ? 'Available' : 'Locked';
-      const label = s.side ? 'Side job' : 'Story contract';
+      const label = s.side ? 'Optional job' : 'Story contract';
       const objective = lead && m.objectives?.find(o => o.text)?.text;
-      const previous = chain[s.i - 1];
-      const summary = open ? (m.brief || '').split(/(?<=[.!?])\s/)[0] :
+      const previous = stepOf[s.requires];
+      const summary = open ? HP.slip?.preview(m) || (m.brief || '').split(/(?<=[.!?])\s/)[0] :
         previous ? 'Clear ' + HP.missions[previous.id].name + ' to unlock.' : '';
       const best = P.best?.[s.id];
       return `<button type="button" class="sf-card campaign-card ${open ? P.mission === s.id ? 'on' : 'can' : 'lock'}${lead ? ' campaign-lead' : ''}" data-sf="op:${s.id}"${open ? '' : ' disabled'}>
-        <span class="campaign-state">${state} · ${label} ${s.n}</span><b>${esc(m.name)}</b>
+        <span class="campaign-state">${state} · ${label} ${s.number}</span><b>${esc(m.name)}</b>
         <em>${esc(m.type || '')} · Threat ${s.threat}/10</em><span class="campaign-copy">${esc(summary)}</span>
         ${objective ? `<span class="campaign-task"><span>First objective</span>${esc(objective)}</span>` : ''}
         ${s.intro ? `<span class="campaign-record">Introduces ${esc(INTRO[s.intro][0])}</span>` : ''}
@@ -301,25 +318,25 @@
       </button>`;
     }
     const chapters = CH.map((ch, index) => {
-      const steps = chain.filter(s => s.ch === index), remaining = steps.filter(s => s !== next);
+      const steps = chain.filter(s => s.ch === index), remaining = steps.filter(s => s !== next).sort((a,b) => a.side - b.side);
       if (!remaining.length) return '';
       return `<section class="campaign-section"><h3>Chapter ${esc(ch.name)} · ${steps.filter(s => cleared(s.id)).length}/${steps.length}</h3>
         <div class="sf-grid">${remaining.map(card).join('')}</div></section>`;
     }).join('');
-    return `<header class="campaign-progress"><div><h2>${next ? 'Campaign' : 'Campaign complete'}</h2><span>${total} of ${chain.length} cleared</span></div>
-      <progress aria-label="Contracts cleared" max="${chain.length}" value="${total}"></progress></header>${next ? card(next) : ''}${chapters}`;
+    return `<header class="campaign-progress"><div><h2>${next ? 'Campaign' : 'Campaign complete'}</h2><span>${total} of ${story.length} story · ${jobsDone}/${extras.length} optional</span></div>
+      <progress aria-label="Story contracts cleared" max="${story.length}" value="${total}"></progress></header>${next ? card(next) : ''}${chapters}`;
   };
   function brief() {
     const m = HP.mission(), s = stepOf[m.id], a = $('br-act'), o = $('br-obj'); if (!s || !a) return;
-    a.textContent = 'CONTRACT ' + s.n + ' OF ' + chain.length + ' · ' + (s.side ? 'SIDE JOB · ' : '') + (m.type || '') + ' · THREAT ' + s.threat + '/10';
-    if (o) o.insertAdjacentHTML('beforeend', (s.intro ? `<li class="bonus" style="color:#ff9a6a">NEW HERE: ${INTRO[s.intro][0]}. ${esc(INTRO[s.intro][1])}</li>` : '') + (cleared(s.id) ? '' : `<li class="bonus" style="color:#ffcf70">FIRST CLEAR PAYS: ${esc(payLine(s))}${s.pay ? '. ' + esc(descOf(s.pay)) : ''}</li>`));
+    a.textContent = (s.side ? 'OPTIONAL JOB ' : 'CONTRACT ') + s.number + ' OF ' + (s.side ? extras : story).length + ' · ' + (m.type || '') + ' · THREAT ' + s.threat + '/10';
+    if (o) o.insertAdjacentHTML('beforeend', (s.intro ? `<li class="bonus" style="color:#ff9a6a">NEW HERE: ${INTRO[s.intro][0]}. ${esc(INTRO[s.intro][1])}</li>` : '') + (cleared(s.id) ? '' : `<li class="bonus" style="color:#ffcf70">FIRST CLEAR PAYS: ${esc(payLine(s))}${earlyPay(s) ? '. ' + esc(descOf(s.pay)) : ''}</li>`));
   }
   // ------------------------------------------------------------------ the debrief: what this run opened
   { const r0 = U.results; U.results = win => {
       const m = G.mission, s = m && stepOf[m.id], before = Object.assign({}, have()), was = s && cleared(s.id), lv0 = P.level;
       r0(win); hv = null; if (!win || !m || m.training || m.tutorial) return;
       const now = have(), fresh = Object.keys(now).filter(k => !before[k]), el = $('res-stats'); let h = '';
-      if (s && !was && !s.pay) { const g = bountyOf(s); P.gold += g; h += `<div style="display:block;border:0;padding:0;color:#ffcf70">BOUNTY · +${g} gold</div>`; }
+      if (s && !was && (!s.pay || (s.side && before[s.pay]))) { const g = bountyOf(s); if (s.pay) (P.paceBounties ||= {})[s.id] = 1; P.gold += g; h += `<div style="display:block;border:0;padding:0;color:#ffcf70">BOUNTY · +${g} gold</div>`; }
       for (const k of fresh) h += `<div style="display:block;border:0;padding:2px 0;color:#ffcf70"><b style="letter-spacing:.14em">${STOCK.indexOf(k) > 0 ? 'NEW STOCK' : 'UNLOCKED'} · ${esc(nameOf(k))}</b><br><span style="color:#cfd6de">${esc(descOf(k))}</span></div>`;
       if (P.level > lv0 && STOCK[P.level + 1]) h += `<div style="display:block;border:0;padding:0;color:#7c8794">Level ${P.level + 1} brings: ${esc(nameOf(STOCK[P.level + 1]))}</div>`;
       const nx = chain[frontier()]; if (nx && s && !was) h += `<div style="display:block;border:0;padding:0;color:#8fd0ff">Next: ${esc(HP.missions[nx.id].name)} pays ${esc(payLine(nx))}${nx.intro ? ' · new there: ' + INTRO[nx.intro][0] : ''}</div>`;

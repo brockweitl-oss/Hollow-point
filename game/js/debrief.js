@@ -34,7 +34,7 @@
     const mission = HP.game.mission;
     if (!mission || mission.tutorial || mission.training) return result;
     const index = HP.CAMPAIGN.indexOf(mission.id);
-    const next = win && index >= 0 && HP.CAMPAIGN[index + 1];
+    const next = win && index >= 0 && (HP.pace?.on && HP.pace.next ? HP.pace.next() : HP.CAMPAIGN[index + 1]);
     report.scrollTop = 0;
     if (win && document.querySelector('#res-route strong')) {
       const { stats, rt } = HP.game;

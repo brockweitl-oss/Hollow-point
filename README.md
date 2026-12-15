@@ -5,7 +5,19 @@ A mobile top-down stealth shooter RPG for the browser. Vanilla JavaScript and Ca
 - `game/` is the playable game. Open `game/index.html` through any static web server.
 - `tools/` holds the asset pipeline: Blender character rendering (`tools/b3d`), sprite packing, and art and audio helpers.
 
-## Build 0.42
+## Build 0.47 · The Second Slip
+
+On Windows with Node.js installed, double-click **Play Hollow Point.cmd**. Leave its console open while you play at [127.0.0.1:8137](http://127.0.0.1:8137/). The game is free. There is no account, checkout or paid tier.
+
+1. Choose Campaign. The first playable scene teaches movement, crouching and reading a time card. You can skip it. Replay the longer prologue in Story Archive.
+2. In Glass Ceiling, take the drive. Leaving now opens the public gate and its cache at Pier 9. Collecting Ida’s slip from Payroll first starts Dead Freight inside Dispatch. The first successful extraction fixes the route for this career. Use another career to play the other outcome.
+3. Quiet movement and objectives charge Wraith State. Tap WRAITH or press Y for six seconds. Balanced reduces visibility, Runner increases movement speed and Anchor recovers health. Settings includes a Contextual touch buttons switch.
+4. Check the pause menu for cargo at risk. The debrief lists what you kept. Review full-stash sales in the Armory. Unique finds stay there until you claim them or confirm a sale.
+5. In Settings, choose **Save game offline** and wait for **Offline game ready**. A compatible browser on HTTPS or localhost needs room for roughly 71 MB of downloads plus cache overhead. Return using the same browser and address. Export a career code before clearing site data. Import creates a separate career.
+
+The development repository includes the production notes, automated tests and asset tools. The portable package contains the playable game and local launcher. To update the offline pack after a runtime edit, run **node tools/offline.cjs** from the repository root before testing or distributing it.
+
+## Previous releases · 0.42
 
 On Windows, double-click **Play Hollow Point.cmd** with Node.js installed. The launcher serves only the game folder on [this computer](http://127.0.0.1:8137/). Use the same browser and address to return to a career. Progress stored at other addresses stays there.
 
@@ -31,7 +43,7 @@ See [production passes](PRODUCTION_PASSES.md) for test commands and [screenshots
 
 ## Main campaign
 
-New operatives progress through 46 contracts, including 32 side jobs. Chapter cards show the next objective, opposition and reward. Returning operatives keep their existing equipment, wallet, contract access and checkpoint.
+As of 0.47 the campaign follows 14 main contracts. All 32 side jobs are optional. Chapter cards show the next objective, opposition and reward. Returning operatives keep their existing equipment, wallet, contract access and checkpoint.
 
 Training includes nine standalone lessons, the practice range and a 31-room Kill House. The basic wing teaches the controls. The advanced rooms and guard gallery let you practise specific encounters.
 

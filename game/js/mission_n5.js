@@ -18,7 +18,7 @@
   b.h(7, 9, 7, '=').h(13, 14, 11, '=').v(20, 8, 10, '=').h(26, 27, 5, '=').h(32, 33, 8, '=').h(37, 38, 5, '=').v(43, 3, 4, '=').h(20, 21, 14, '=');
 
   const near = (tx, ty, r) => { const p = HP.game.player; return HP.dist(p.x, p.y, (tx + .5) * T, (ty + .5) * T) < (r || 58); };
-  const spawn = (step, type, tx, ty, patrol, o) => { const G = HP.game, e = new HP.Enemy(type, 0, (tx + .5) * T, (ty + .5) * T, patrol || null, Object.assign({ hp: .6 }, o || {})); e.tut = step; e.nadeN = 0; e.flash = e.torch = false; G.enemies.push(e); HP.anim.preload(e.spr); return e; };
+  const spawn = (step, type, tx, ty, patrol, o) => { const G = HP.game, e = new HP.Enemy(type, 0, (tx + .5) * T, (ty + .5) * T, patrol || null, Object.assign({ hp: .6 }, o || {})); e.tut = step; e.nadeN = 0; e.flash = e.torch = false; G.enemies.push(e); HP.anim.warm(e.spr); return e; };
   const alive = () => HP.game.enemies.filter(e => e.tut && !e.dead);
   const hunt = (e) => { const p = HP.game.player; e.patrol = null; e.alertTo({ x: p.x, y: p.y, level: 0 }, true); };
   const LAMP = { x: 20 * T, y: 6.4 * T };

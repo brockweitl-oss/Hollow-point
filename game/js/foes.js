@@ -20,7 +20,7 @@
   const convert = (e, type) => {
     const i = G.enemies.indexOf(e), n = new HP.Enemy(type, e.level, e.x, e.y, null, { face: e.ang, reinforce: e.reinforce });
     n.patrol = e.patrol; n.pi = e.pi; n.state = e.state; n.home = e.home; n.idx = e.idx; if (e.patrol || n.def.light) n.flash = n.torch = true;
-    n.maxHp = n.hp = Math.round(n.hp * (1 + (G.tier || 0) * .05)); if (i >= 0) G.enemies[i] = n; A.preload(n.spr); return n;
+    n.maxHp = n.hp = Math.round(n.hp * (1 + (G.tier || 0) * .05)); if (i >= 0) G.enemies[i] = n; A.warm(n.spr); return n;
   };
   HP.foeConvert = convert;
   // ---------------- placement ----------------
@@ -45,7 +45,7 @@
     }
     // placement contract: mission.bossType + mission.bossAt {level, x, y} (+ bossName, bossTag, bossAt.face)
     if (m.bossType && DEF[m.bossType] && m.bossAt && !G.enemies.some(e => e.type === m.bossType)) { const b = m.bossAt, o = { name: m.bossName || undefined, tag: m.bossTag || (G.obj[m.bossType] ? m.bossType : null) }; if (b.face != null) o.face = b.face; G.enemies.push(new HP.Enemy(m.bossType, b.level || 0, b.x, b.y, null, o)); }
-    for (const e of G.enemies) if (e.def.foe) A.preload(e.spr);
+    for (const e of G.enemies) if (e.def.foe) A.warm(e.spr);
     G.enemies.forEach((e, i) => { e.idx = i; }); if (G.dir) G.dir.n0 = G.enemies.length;
   };
   const kl0 = EP.kill; EP.kill = function (o) {

@@ -45,6 +45,15 @@
   // ---- banners: nothing repeats, nothing redundant during a fight, and two never fight for the same space
   const MINOR = { 'CAMERA HAS YOU': 1, 'BODY ON CAMERA': 1, 'BODY FOUND': 1 }; const lastB = {}; const Q = [];
   const ban0 = U.banner; U.banner = function (title, sub, color, life) {
+    // A changed extraction route supersedes the previous pickup prompt.
+    if (G.mission?.id==='tower' || G.mission?.id==='docks') {
+      if (title==='DRIVE CARRIED' && G.obj.slip?.done) return;
+      if (title==='MANIFEST CARRIED' && G.obj.kessler?.done) return;
+      if (['DRIVE CARRIED','MANIFEST CARRIED','SIGNED SLIP CARRIED','EVIDENCE FILED'].includes(title)) {
+        for(let i=Q.length-1;i>=0;i--) if(/ (CARRIED|SECURED)$/.test(Q[i][0])) Q.splice(i,1);
+        return ban0.call(this,title,sub,color,life);
+      }
+    }
     const now = performance.now(); if (lastB[title] && now - lastB[title] < 12000 && MINOR[title]) return; lastB[title] = now;
     if (MINOR[title] && U.screen === 'play' && (G.alert === 3 || (G.alarm && G.alarm.on))) { U.addFeed(title + (sub ? ': ' + sub : ''), color); return; }
     if (U.ban && U.ban.t < 1.3 && U.screen === 'play') { if (Q.length < 3) Q.push([title, sub, color, life]); return; }

@@ -1,5 +1,32 @@
 # Hollow Point production passes
 
+## 2026-12-15 · Build 0.47 · The Second Slip
+
+Free local build. Keep all content accessible through play. No dogs, handlers, store, trial or paid advantages.
+
+[15-second gameplay cut](tools/playtest/evidence/build-047/The%20Second%20Slip.mp4) · [Portrait](tools/playtest/evidence/build-047/tall.png) · [Glass Ceiling](tools/playtest/evidence/build-047/chapter.png) · [Roof](tools/playtest/evidence/build-047/roof.png) · [Wraith State](tools/playtest/evidence/build-047/wraith.png) · [Receipt](tools/playtest/evidence/build-047/receipt.png) · [Public gate](tools/playtest/evidence/build-047/pier.png) · [Dispatch](tools/playtest/evidence/build-047/dispatch.png) · [Location comparisons](tools/playtest/evidence/build-043/noir/)
+
+### What changed
+
+- The Burn starts with three playable beats and a two-panel reveal. Its long tutorial remains in Story Archive. Skipping goes directly to the briefing. The 14 main contracts drive progression, with 32 optional jobs. The first three now lead from Glass Ceiling to Dead Freight to the return to Voss Tower.
+- The first successful tower exit records the slip and Voss’s fate. Leave with the drive to reach the public gate and its cache, or go back for Ida Bell’s signature to start inside Dispatch. The manifest can be filed as evidence. The return visit reflects whether Voss walked away, was unconscious, died or had no reliable legacy record. Later choices affect the case file and Whiteout’s ending.
+- Field XP, coins and recovered equipment settle on extraction. The debrief separates carried value, banked rewards, losses and full-stash sales. Recover sold overflow in the Armory. Overflow uniques stay on hold until claimed or explicitly sold. This was retested after the nine-scenario pass, including repeat confirmation and 100 swaps. Old checkpoints, active modifiers, custody, quiet timed jobs, failed writes and separate career imports have regression coverage. Circuit now accounts for elapsed time and labels interrupted attempts unranked.
+- New painted pixel art for the title, locations and cast was generated for Hollow Point. Fourteen timed chapter introductions use eight locations and local synthetic Microsoft Zira radio clips. Extraction transitions use location art and branch-specific text. Illustrations and voice lines are production candidates. The game still uses the existing Blender-rendered rigs with new runtime layering, kit silhouettes, movement and cargo cues.
+- The tower, terminal, club, casino, hospital, yacht and Whiteout have location-specific lighting, materials, signage or atmospheric effects. See the visual comparisons. Wraith State rewards quiet travel, objectives, recovery and discoveries. Its six seconds of slowed action use Veil, Rush or Mend depending on the field kit. Effects and voice now have independent gain controls.
+- Actor clips stream as needed, with common poses warmed before deployment. A fresh tower scene at 844 × 390 held about 55.3 MiB of animation source pixels at four bytes per pixel versus 271.5 MiB in the baseline. This calculation excludes temporary surfaces, masks, audio, browser and GPU allocations. Regenerate game/offline-list.js using node tools/offline.cjs after any runtime edit. The optional offline package is approximately 71 MB.
+
+### Verification
+
+- Chromium ran 34/34 scenarios, including 702 rendered pose checks, 144 stair transfers, portrait controls, fresh campaign, settlement, save handling, movement, scene art and offline restart. The separate jobs fixture also passed across the side jobs. After radio and debrief changes a nine-scenario focused retest passed. The final no-dog check started 68 top-tier contracts with 920 actors. Counts can vary with generated rosters.
+- Run node tools/playtest/run.cjs premium offline settlement pace careers story-reader debrief scene-art nodogs docks-room for focused checks. Also run node tools/playtest/second-slip.cjs, night-shift.cjs, afterhours.cjs and circuit.cjs in that directory or with their full paths. These four suites passed. The offline test stopped the server and opened a previously unseen yacht scene with art and radio after reloading.
+- The video is edited browser footage. The branch tests and capture use scripted positioning and objective setup to compare both outcomes. The receipt time reflects this. The music and Juno introduction were mixed from game audio. These are not human playthroughs.
+
+### Next local review cycle
+
+1. Profile the cold Gala floor build and transitions before optimizing more effects. A short 390 × 844 headless run recorded quiet p50/p95 of 4/367 ms and alarm 4/25 ms. The test verifies instrumentation and missing assets. A phone frame-time target remains open. Capture a sustained run, thermal behavior, suspend and resume, cache eviction and upgrade tests on iOS and Android.
+2. Test a complete continuous-input stealth extraction from both Pier starts, including 30/60/120 Hz timing, portrait layouts and a muted run. Check whether players can identify the risk, the optional signature and what a replay can change. First-time and follow-up human playtests remain open.
+3. Continue mission-specific art, facial expression and contact animation, later case consequences, rare-item presentations and voice work. Check asset provenance before external distribution. Keep working in the local repository. Preserve careers and the original profile format.
+
 ## 2026-12-15 · Build 0.42
 
 ### Changes and critique

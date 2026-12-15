@@ -18,7 +18,7 @@
 
   // ---------------- helpers for the steps ----------------
   const near = (tx, ty, r) => { const p = G.player; return HP.dist(p.x, p.y, (tx + .5) * T, (ty + .5) * T) < (r || 58); };
-  const spawn = (type, tx, ty, o, lv) => { const e = new HP.Enemy(type, lv || 0, (tx + .5) * T, (ty + .5) * T, (o && o.patrol) || null, Object.assign({ hp: .6 }, o || {})); e.tut = 'tr'; e.khRoom = kh() ? KH.room : null; e.nadeN = 0; e.flash = e.torch = false; G.enemies.push(e); try { HP.anim.preload(e.spr); } catch (er) { } return e; };
+  const spawn = (type, tx, ty, o, lv) => { const e = new HP.Enemy(type, lv || 0, (tx + .5) * T, (ty + .5) * T, (o && o.patrol) || null, Object.assign({ hp: .6 }, o || {})); e.tut = 'tr'; e.khRoom = kh() ? KH.room : null; e.nadeN = 0; e.flash = e.torch = false; G.enemies.push(e); try { HP.anim.warm(e.spr); } catch (er) { } return e; };
   const hunt = e => { const p = G.player; e.patrol = null; e.alertTo({ x: p.x, y: p.y, level: p.level }, true); return e; };
   const alive = () => G.enemies.filter(e => e.tut && !e.dead);
   const seen = S => (S.es || [S.g]).some(e => e && !e.dead && e.state === 'combat');

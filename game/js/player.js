@@ -178,7 +178,7 @@
           if (this.target && this.firing) sp = Math.min(sp, SPEED.run);
         }
       }
-      sp *= HP.M.speed * (this.kitSpeed || 1) * (this.focusOn ? 3.2 : 1);
+      sp *= HP.M.speed * (this.kitSpeed || 1) * (HP.wraith?.speed() || 1) * (this.focusOn ? 3.2 : 1);
       if (this.drag) sp = Math.min(sp, 118 - Math.max(0, this.drag.r - 13) * 4);
       if (this.hostage) sp = Math.min(sp, 92);
       const l = Math.hypot(mx, my) || 1; const tvx = mx / l * sp, tvy = my / l * sp;
@@ -946,7 +946,9 @@
       else if (same >= 0) { this.weapons[same] = w; this.wi = same; }
       else if (!this.weapons[1]) { this.weapons[1] = w; this.wi = 1; }
       else { const old = this.weapons[this.wi]; this.weapons[this.wi] = w; G.pickups.push({ kind: 'weapon', level: this.level, x: this.x, y: this.y, data: old, t: 0, bob: 0, vx: HP.rand(-90, 90), vy: HP.rand(-90, 90) }); }
-      G.pickups.splice(G.pickups.indexOf(p), 1); this.reloadT = 0; G.stats.loot++; HP.audio.play(w.rar >= 2 ? 'loot_rare' : 'pickup'); F.text(this.x, this.y - 34, w.name.toUpperCase(), HP.RARITY[w.rar].c, this.level, true);
+      G.pickups.splice(G.pickups.indexOf(p), 1); this.reloadT = 0;
+      if (!w.stash && !w.lootCounted) { w.lootCounted = true; G.stats.loot++; }
+      HP.audio.play(w.rar >= 2 ? 'loot_rare' : 'pickup'); F.text(this.x, this.y - 34, w.name.toUpperCase(), HP.RARITY[w.rar].c, this.level, true);
     }
     pickups(dt) {
       for (let i = G.pickups.length - 1; i >= 0; i--) {
@@ -995,7 +997,10 @@
       // cast shadow matches the pose and slides away from the body while airborne
       const so = this.shOff || [5, 7]; const sh = [so[0] + this.z * .3, so[1] + this.z * .9, this.noSh ? 0 : .42 * (1 - Math.min(.5, this.z * .012))];
       const o = { sq: an.sq.x, flash: an.hurt > 0 ? .3 + Math.sin(an.hurt * 60) * .22 : 0 };
-      const put = (k, f, ang, px, py) => { if (!A.get(CH, k)) k = k.replace(wk, 'pistol');
+      const put = (k, f, ang, px, py) => { if (!A.get(CH,k)) {
+          const fallback=k.replace(wk,'pistol');
+          k=A.get(CH,fallback)?fallback:k.startsWith('l_')?'l_stand':'u_pistol_low';
+        }
         const layer = k.startsWith('l_') ? 'legsFacing' : 'bodyFacing';
         const facing = an[layer] = A.facing(ang, an[layer]);
         A.draw(c, CH, k, f, ang, px, py, { facing, shadow: sh, shadowOnly: true });
@@ -1025,7 +1030,7 @@
         c.strokeStyle = 'rgba(218,202,173,' + (.5*fade) + ')'; c.lineWidth = 1.4;
         c.beginPath(); c.moveTo(-6,-6); c.lineTo(0,-6); c.lineTo(4,0); c.lineTo(0,6); c.lineTo(-6,6); c.stroke(); c.restore();
       }
-      if (full) { put(full, f, fa, x, y)(); return; }
+      if (full && A.get(CH,full)) { put(full, f, fa, x, y)(); return; }
       const crouch = this.stance === 'crouch' && !(this.cover && this.cover.low && an.pop > .5), moving = sp > 2;
       // pop out of cover when firing
       if (this.cover && !this.cover.go) { const k = this.cover.home ? 0 : 3 + (this.cover.low ? an.pop * 3 : 0); x -= this.cover.nx * k; y -= this.cover.ny * k; }
@@ -1072,6 +1077,7 @@
       const d2 = put(pre + uk, uf, a + (k && loose ? motion.yaw*k : 0),
         bx + (k ? motion.dx*k : 0), by + (k ? motion.dy*k : 0));
       d1(); d2();
+      HP.wraith?.garment(c,this,bx,by,a,sp,k ? motion : null);
     }
     drawMuzzleGlow(c) { }
   }

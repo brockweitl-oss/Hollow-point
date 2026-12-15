@@ -71,7 +71,7 @@
   function btnAt(x, y) {
     let best = null, bd = 1e9;
     for (const b of BTN) {
-      if (b.hidden) continue;
+      if (b.hidden || HP.wraith?.hideButton(b,HP.game.player)) continue;
       const d = Math.hypot(x - b.x, y - b.y);
       if (d <= b.hitR && d < bd) { bd = d; best = b; }
     }

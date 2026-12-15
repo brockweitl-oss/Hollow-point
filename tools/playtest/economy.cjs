@@ -180,8 +180,8 @@ async function verifyCheckpointCoins(page) {
     HP.endMission(false);
     return { checkpoint, first, restored, both: HP.profile.gold - wallet };
   });
-  assert.deepEqual(balances, { checkpoint: 75, first: 80, restored: 0, both: 87 },
-    'Checkpoint death must bank each loose coin exactly once');
+  assert.deepEqual(balances, { checkpoint: 75, first: 0, restored: 75, both: 0 },
+    'Checkpoint retries keep provisional cash without banking on death');
 }
 
 module.exports = async function economy(page) {

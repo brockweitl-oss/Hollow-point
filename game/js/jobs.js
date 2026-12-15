@@ -54,7 +54,7 @@
   }));
   job('j_tower_hit', 'tower', 'CONTRACT HIT', 3, (b, en) => ({
     name: 'NIGHT AUDIT', par: 360, maxAlarms: 1, alarmFail: 'The alarm went twice. Adler left in the lift with four men around him.',
-    brief: 'Nils Adler checks the books after Voss has gone to bed. He walks the living room while he thinks. One name tonight. Raise the alarm twice and he is taken out through the lobby.',
+    brief: 'Nils Adler checks the books on the graveyard shift. He walks the living room while he thinks. One name tonight. Raise the alarm twice and he is taken out through the lobby.',
     intro: 'Insertion: rooftop. 01:50 AM. One name.',
     enemies: swap(en, e => e[0] === 0 && e[1] === 'guard' && e[4] && near(0, 20, 22)(e), man(0, 20, 22, [[20, 22], [13, 22], [13, 14], [21, 14], [29, 17]], 'NILS ADLER', 'adler')),
     objectives: chain(mark('adler', 'Nils Adler', 0, 20, 22), out(b, 'Exfil from the helipad')),
@@ -90,7 +90,7 @@
   }));
   job('j_docks_hit', 'docks', 'CONTRACT HIT', 3, (b, en) => ({
     name: 'SHORT COUNT', par: 420,
-    brief: 'Kessler is away. Harbourmaster Pell signs for the pier while he is gone, and Pell has been signing for too much. He works between the dispatch office and the loading bay. One name. Out by water.',
+    brief: 'Harbourmaster Pell signs for Pier 9 on the night shift. He has been signing for too much. He works between the dispatch office and the loading bay. One name. Out by water.',
     intro: 'Insertion: by water. 03:55 AM. One name.',
     enemies: swap(en, e => e[1] === 'officer' && near(0, 45, 9.6)(e), [0, 'officer', 45, 9.6, [[45, 9.6], [46, 11.6], [46, 14], [39, 14.4], [46, 14]], { name: 'HARBOURMASTER PELL', tag: 'pell', hp: 1.5 }]),
     objectives: chain(mark('pell', 'Harbourmaster Pell', 0, 45, 10), out(b, 'Exfil at the water')),

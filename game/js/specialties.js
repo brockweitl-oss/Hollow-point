@@ -130,14 +130,14 @@
 
   function hud(c,x,y,scale) {
     const s=G.stats;
-    if (!s.specialty || G.player.keycard || G.done) return;
+    if (!s.specialty || G.done) return;
     const opt=find(s.fieldKit,s.specialty);
     if (!opt) return;
     const left = Math.max(0,Math.ceil(s.specTime-G.time));
     const active = G.time<s.specUntil;
     const suffix = opt.id==='shelter' ? ' '+(2-s.specUses)+'/2' : active ? ' '+Math.ceil(s.specUntil-G.time)+'s' : left ? ' '+left+'s' : '';
     c.save();
-    c.font='700 '+8*scale+'px Bahnschrift,system-ui';
+    c.font='700 '+Math.max(9,9*scale)+'px Bahnschrift,system-ui';
     c.textAlign='left'; c.fillStyle=left&&!active ? '#afbdc9' : color;
     c.fillText(opt.name.toUpperCase()+suffix,x,y,78*scale);
     const progress = opt.id==='flow' ? s.specProgress/(15*HP.T) : opt.id==='shelter' ? s.specProgress/2 : 0;

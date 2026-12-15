@@ -107,6 +107,7 @@
     // time dilation eases in and out (slow in / slow out)
     if (F.slowT > 0) { F.slowT -= rdt; F.timeScale = HP.lerp(F.timeScale, F.slowTarget, Math.min(1, rdt * 14)); }
     else { F.slowTarget = 1; F.timeScale = HP.lerp(F.timeScale, 1, Math.min(1, rdt * 5)); }
+    if (HP.wraith?.active()) F.timeScale = Math.min(F.timeScale, .60);
     F.shake *= Math.pow(.0015, rdt); if (F.shake < .05) F.shake = 0;
     if (F.shake) {
       // A continuous camera impulse also samples smoothly on high-refresh displays.

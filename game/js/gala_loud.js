@@ -324,7 +324,7 @@
     for (const q of order) {
       if (far(q) < CLEAR) continue; const out = [];
       for (const type of types) { const pos = G.arrivalPoint(q, CLEAR); if (!pos || (!relax && sees(pos))) break;
-        const e = new HP.Enemy(type, q.level, pos.x, pos.y, null, { reinforce: 1 }); e.glTeam = tag; G.enemies.push(e); HP.anim.preload(e.spr); e.alertTo(G.lkp || p, true); out.push(e); }
+        const e = new HP.Enemy(type, q.level, pos.x, pos.y, null, { reinforce: 1 }); e.glTeam = tag; G.enemies.push(e); HP.anim.warm(e.spr); e.alertTo(G.lkp || p, true); out.push(e); }
       if (!out.length) continue;
       if (out.length < types.length) S.queue.push({ types: types.slice(out.length), tag, at: G.alarm.t + 1.5 });
       return { entry: q, men: out, first: q === R0 };

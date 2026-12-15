@@ -179,7 +179,7 @@
   U.hudTap = (x, y) => {
     if (U.screen !== 'play') return false; const w = HP.render.w;
     if (U.pauseR && x >= U.pauseR[0] && x <= U.pauseR[2] && y >= U.pauseR[1] && y <= U.pauseR[3]) { U.hintOnUse('pause'); HP.pause(); return true; }
-    { const r = U.wpR, n = U.nvR, pl = G.player; if (r && x > r[0] && x < r[2] && y > r[1] && y < r[3]) { U.hintOnUse('swap'); pl.swap(); return true; } for (const q of (U.chips || [])) { const n = q.r; if (x > n[0] && x < n[2] && y > n[1] && y < n[3]) { U.hintOnUse(q.id); if (q.id === 'sig') HP.sigUse(); else if (q.id === 'nv') pl.toggleNV(); else if (q.id === 'torch') pl.toggleTorch(); else pl.toggleLaser(); return true; } } }
+    { const r = U.wpR, n = U.nvR, pl = G.player; if (r && x > r[0] && x < r[2] && y > r[1] && y < r[3]) { U.hintOnUse('swap'); pl.swap(); return true; } for (const q of (U.chips || [])) { const n = q.r; if (x > n[0] && x < n[2] && y > n[1] && y < n[3]) { U.hintOnUse(q.id); if (q.id === 'wraith') HP.wraith.activate(); else if (q.id === 'sig') HP.sigUse(); else if (q.id === 'nv') pl.toggleNV(); else if (q.id === 'torch') pl.toggleTorch(); else pl.toggleLaser(); return true; } } }
     const p = G.player, wp = HP.screenToWorld(x, y), L = G.levels[p.level];
     let be = null, bd = 44; for (const e of G.enemies) { if (e.dead || e.level !== p.level || !(e.shownA > .3)) continue; const d = HP.dist(e.x, e.y, wp.x, wp.y); if (d < bd) { bd = d; be = e; } }
     if (p.focusOn) {
@@ -279,7 +279,7 @@
     U.lightS = HP.lerp(U.lightS, p.vis, Math.min(1, rdt * 8)); const ly = Y0 + 22 * s; const lw = bw;
     c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(X0, ly, lw, 7 * s); const n = 12; for (let i = 0; i < n; i++) { const on = i / n < U.lightS; c.fillStyle = on ? (i / n > .6 ? '#ffd27a' : i / n > .3 ? '#cfd8e2' : '#6f8296') : 'rgba(255,255,255,.07)'; c.fillRect(X0 + i * (lw / n) + 1, ly + 1, lw / n - 2, 7 * s - 2); }
     txt(c, p.disguised ? 'DISGUISED' : p.guest ? 'BLENDING IN' : p.inCrowd ? 'IN THE CROWD' : p.concealed ? 'BEHIND COVER' : U.lightS < .18 ? 'HIDDEN' : U.lightS < .5 ? 'LOW PROFILE' : 'EXPOSED', X0, ly + 18 * s, 9 * s, p.inCrowd || p.concealed || U.lightS < .18 ? '#7fd0a0' : U.lightS < .5 ? '#cfd8e2' : '#ffb060');
-    txt(c, p.stance.toUpperCase() + (p.cover ? ' · COVER' : ''), X0 + lw, ly + 18 * s, 9 * s, '#8b97a5', 'right');
+    if (!p.keycard) txt(c, p.stance.toUpperCase() + (p.cover ? ' · COVER' : ''), X0 + lw, ly + 18 * s, 9 * s, '#8b97a5', 'right');
     // how loud you are: your footfall radius on this floor
     U.noiseS = HP.lerp(U.noiseS || 0, HP.clamp(p.noiseR / 230, 0, 1), Math.min(1, rdt * 7)); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, ly + 23 * s, lw, 3 * s); c.fillStyle = U.noiseS > .6 ? '#ff9040' : '#9aa5b2'; c.fillRect(X0, ly + 23 * s, lw * U.noiseS, 3 * s);
     if (G.thunderT > 0) txt(c, 'THUNDER', X0 + lw, ly + 35 * s, 8 * s, '#8fd0ff', 'right', 800); else if (HP.SURF[p.surf] > 1.1 || HP.SURF[p.surf] < .7) txt(c, HP.SURF[p.surf] > 1 ? 'LOUD FLOOR' : 'QUIET FLOOR', X0 + lw, ly + 35 * s, 8 * s, HP.SURF[p.surf] > 1 ? '#ffb060' : '#7fd0a0', 'right', 700);
@@ -293,6 +293,9 @@
     let headerBottom = Y0;
     { const list = [{ id: 'torch', t: 'LIGHT', on: p.torch, col: '255,233,168' }]; if (HP.M.eyes !== 'none') list.push({ id: 'nv', t: HP.M.eyes === 'thermal' ? 'THRM' : 'NV', on: p.nv, col: HP.M.eyes === 'thermal' ? '255,170,90' : '88,255,134' }); if (p.w.laser) list.push({ id: 'laser', t: p.w.laser === 'ir' ? 'IR' : 'LASER', on: p.laserOn, col: p.w.laser === 'ir' ? '190,255,200' : '255,90,80' });
       { const sc = HP.sigChip && HP.sigChip(p); if (sc) list.push(sc); }
+      const phase = HP.wraith?.chip();
+      if (phase) list.push(phase);
+      if (HP.story?.tut.on && HP.opt.guidedHUD && HP.story.tut.i < 4) list.length=0;
       let nx = W < H ? X0 : X0 + bw + 22 * s; const nh = portrait ? Math.max(26, 23 * s) : 20 * s;
       const chipWidth = q => portrait ? Math.max(44, (q.t.length > 3 ? 46 : 34) * s) : (q.t.length > 3 ? 46 : 34) * s;
       const stripEnd = nx + list.reduce((n, q) => n + chipWidth(q), Math.max(0, list.length - 1) * 7 * s);
@@ -310,7 +313,7 @@
         U.chips.push({ id: q.id, r: portrait ? [nx, ny - (hitH - nh) / 2, nx + nw, ny + (hitH + nh) / 2] : [nx - 4, ny - 8, nx + nw + 4, ny + nh + 10] }); c.fillStyle = q.on ? `rgba(${q.col},.2)` : 'rgba(0,0,0,.4)'; c.fillRect(nx, ny, nw, nh); c.strokeStyle = q.on ? `rgb(${q.col})` : 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; c.strokeRect(nx, ny, nw, nh); txt(c, q.t, nx + nw / 2, ny + nh / 2 + 3.5 * s, 9.5 * s, q.on ? `rgb(${q.col})` : '#b9c2cd', 'center', 800); nx += nw + 7 * s; } }
     if (p.maxArmor > 0) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(X0, Y0 - 5 * s, bw, 3 * s); c.fillStyle = '#8fd0ff'; c.fillRect(X0, Y0 - 5 * s, bw * HP.clamp(p.armor / p.maxArmor, 0, 1), 3 * s); }
     // Keep the alert badge clear of the last equipment chip at wide UI scales.
-    const statusY = portrait ? headerBottom + 4 : U.chips.at(-1).r[2] > W/2 - 62*s ? Y0 + 25*s : Y0;
+    const statusY = portrait ? headerBottom + 4 : (U.chips.at(-1)?.r[2] || 0) > W/2 - 62*s ? Y0 + 25*s : Y0;
     // ---- top-centre: alert state + objective ----
     const al = G.alert, an = ['UNDETECTED', 'SUSPICIOUS', 'SEARCHING', 'COMBAT'][al], ac = ['#7fd0a0', '#ffd060', '#ff9040', '#ff4a3a'][al];
     const aw = 112 * s, ax = (W - aw) / 2;
@@ -333,7 +336,7 @@
     if (G.dir && G.dir.timer) { const tt = Math.max(0, G.dir.timer.t); txt(c, G.dir.timer.text + ' ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0'), W / 2, statusY + yBig * s, 15 * s, tt < 15 && tt % 1 > .5 ? '#fff' : '#ff5a40', 'center', 800); }
     if (p.overkillT > 0 && !(G.dir && G.dir.timer)) txt(c, 'OVERKILL', W / 2, statusY + yBig * s, 14 * s, '#ffcf70', 'center', 800);
     HP.specialties.hud(c, X0, Y0 + 57*s, s);
-    if (p.keycard) txt(c, 'KEYCARD', X0, Y0 + 62 * s, 8 * s, '#8fd0ff', 'left', 800);
+    if (p.keycard) txt(c, 'KEY', X0 + bw, Y0 + 42 * s, 9 * s, '#8fd0ff', 'right', 800);
     const o = G.objective();
     if (o) {
       const floor = (G.mission.levelNames || ['PENTHOUSE','ROOF'])[o.level];
@@ -442,6 +445,7 @@
     }
     if (!I.desktop) for (const b of I.buttons) {
       if (b.id === 'action') b.hidden = !p.ctx;
+      if (HP.wraith?.hideButton(b,p)) continue;
       if (b.hidden) continue; let label = b.label, on = !!I.held[b.id], col = '255,255,255', dim = false;
       if (b.id === 'action') { label = action ? action.label : '·'; dim = !p.ctx; if (p.ctx) col = p.ctx.kind === 'power' ? '143,208,255' : p.ctx.kind === 'loot' ? '255,217,138' : '160,220,255'; }
       if (b.id === 'melee') { const m = p.meleeCtx; label = m ? m.label : 'MELEE'; if (m && m.kind !== 'strike') col = '255,207,112'; else if (m) col = '255,150,120'; }
@@ -537,7 +541,7 @@
     // ---- tips ----
     // one quiet line, low and out of the way; each tip is shown once, ever, when it first matters
     if (U.screen === 'play') {
-      const hintVisible = !(portrait && p.focusOn) && !HP.bag?.open;
+      const hintVisible = !(G.mission.id==='tower' && G.obj.drive?.done) && !(HP.story?.tut.on && U.ban) && !(portrait && p.focusOn) && !HP.bag?.open;
       if (U.tipsOff) { pendingHints.clear(); U.showingUseHint = false; }
       if (!U.showingUseHint || hintVisible) U.tipT -= rdt;
       if (U.tipT <= 0) U.showingUseHint = false;
@@ -552,7 +556,7 @@
         const a = Math.min(1, U.tipT * 2) * Math.min(1, (5.5 - U.tipT) * 3), fs = 9.5 * s; c.globalAlpha = a * .92; c.font = `500 ${fs}px system-ui`;
         const mw = portrait ? Math.min(roomWidth - 24, 310 * s) : Math.min(W * .3, 250 * s), words = U.tip.split(' '), lines = []; let line = ''; for (const wd of words) { if (line && c.measureText(line + wd).width > mw) { lines.push(line.trim()); line = ''; } line += wd + ' '; } lines.push(line.trim());
         const tw = Math.max(...lines.map(l => c.measureText(l).width)) + 14 * s, th = lines.length * fs * 1.25 + 7 * s, tx = portrait ? (X0 + right - tw) / 2 : W * .44 - tw / 2;
-        const controlTop = portrait && !I.desktop ? Math.min(...I.buttons.filter(b => !b.hidden).map(b => b.y - b.rr)) : H;
+        const controlTop = portrait && !I.desktop ? Math.min(H,...I.buttons.filter(b => !b.hidden && !HP.wraith?.hideButton(b,p)).map(b => b.y - b.rr)) : H;
         const ty = Math.min(H - 6 * s, controlTop - 8) - th;
         c.fillStyle = '#061017ed'; c.fillRect(tx, ty, tw, th); c.fillStyle = '#ffba58'; c.fillRect(tx, ty, 2, th); c.textAlign = 'left'; c.fillStyle = '#dfe5ec'; lines.forEach((l, i) => c.fillText(l, tx + 8 * s, ty + fs * 1.05 + 2 * s + i * fs * 1.25)); c.globalAlpha = 1;
       }
@@ -579,7 +583,9 @@
     const S = G.stats, P = HP.profile; const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
     let rating = 'PROFESSIONAL', rc = '#cfd8e2';
     if (!win) { rating = 'CONTRACT FAILED'; rc = '#ff4a3a'; } else if (HP.cleanGhost(S)) { rating = 'GHOST'; rc = '#7fd0a0'; } else if (S.spotted === 0) { rating = 'SHADOW'; rc = '#7fd0a0'; } else if (S.alarms === 0 && !S.fought && S.spotted <= 2) { rating = 'PROFESSIONAL'; } else if (S.kills >= 12) { rating = 'ONE MAN ARMY'; rc = '#ffcf70'; } else { rating = 'LOUD'; rc = '#ff9040'; }
-    const lv0 = P.level, rows = [];
+    const paid = HP.APPROACH?.[G.rt?.settlement?.key];
+    if (win && paid) { rating = paid.name; rc = paid.col; }
+    const lv0 = G.delivery?.levelBefore ?? P.level, rows = [];
     function awardXP(label, amount) {
       const before = G.xp || 0;
       HP.addXP(amount, null, true);
@@ -599,10 +605,19 @@
     }
     if (win) { let g = 120; if (S.spotted === 0) g += 100; if (S.vipKilled) g += 80; if (HP.contractFee) g = HP.contractFee(S, g); P.gold += g; rows.push(['Contract fee', '+' + g + ' gold']); }
     const got = HP.extract(win); HP.saveProfile();
-    if (win) { const B = P.best || (P.best = {}), b = B[G.mission.id]; if (!b || S.time < b.time) B[G.mission.id] = { rating, time: Math.round(S.time) }; HP.saveProfile(); }
+    if (win) {
+      const best = P.best ||= {}, b = best[G.mission.id] ||= {};
+      const time = S.time || G.time || 0, grade = G.rt?.settlement;
+      if (b.time == null || time < b.time) Object.assign(b, { rating, time });
+      if (grade && (!b.bestGrade || grade.rate > b.bestRate ||
+          (grade.rate === b.bestRate && time < b.gradeTime))) {
+        Object.assign(b, { bestGrade: rating, bestRate: grade.rate, gradeTime: time });
+      }
+      HP.saveProfile();
+    }
     $('res-title').textContent = rating; $('res-title').style.color = rc; $('res-sub').textContent = win ? G.mission.name + ' · ' + fmt(S.time) : (G.raid ? 'Fell on wave ' + G.raid.wave + ' of ' + G.mission.raid.waves.length + '.' : 'The Wraith fell: ' + G.mission.name + '.');
     $('res-stats').innerHTML = [['Kills', S.kills], ['Headshots', S.headshots], ['Takedowns', S.takedowns], ['Finishers', S.finishers], ['Times spotted', S.spotted], ['Accuracy', S.shots ? acc + '%' : 'No shots'], ['Coins collected', G.player.coins]].map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('') + rows.map(r => `<div class="bonus"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
-    $('res-loot').innerHTML = (win ? (got.length ? 'EXTRACTED: ' + got.map(w => `<b style="color:${HP.RARITY[w.uniq ? 5 : w.rar].c}">${w.uniq && HP.UNIQUES ? HP.UNIQUES[w.uniq].name : HP.WEAPONS[w.id].name}</b>`).join(' · ') : 'No new weapons extracted') : 'Weapons found this run were lost') + (P.level > lv0 ? ' &nbsp;·&nbsp; <b style="color:#8fd0ff">LEVEL UP: ' + HP.points() + ' skill point' + (HP.points() === 1 ? '' : 's') + ' to spend</b>' : '');
+    $('res-loot').innerHTML = (win ? (got.length ? 'EXTRACTED: ' + got.map(w => `<b style="color:${HP.RARITY[w.uniq ? 5 : w.rar].c}">${w.uniq && HP.UNIQUES ? HP.UNIQUES[w.uniq].name : HP.WEAPONS[w.id].name}</b>`).join(' · ') : G.delivery?.overflow.count ? 'Full stash · overflow sold' : 'No new weapons extracted') : G.cp ? 'Retry restores your checkpoint loadout' : 'Field finds were lost') + (P.level > lv0 ? ' &nbsp;·&nbsp; <b style="color:#8fd0ff">LEVEL UP: ' + HP.points() + ' skill point' + (HP.points() === 1 ? '' : 's') + ' to spend</b>' : '');
     $('res-xp').textContent = `LEVEL ${P.level} · ${P.xp} / ${HP.xpFor(P.level)} XP`; $('res-xpbar').style.width = Math.min(100, P.xp / HP.xpFor(P.level) * 100) + '%';
     U.show('result');
   };

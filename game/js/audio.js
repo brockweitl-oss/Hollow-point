@@ -2,7 +2,7 @@
 'use strict';
 (function () {
   const AU = HP.audio = { ctx: null, buf: {}, on: HP.load('snd', true), musicOn: HP.load('mus', true), tension: 0, lastPlay: {} };
-  let ctx, master, sfxBus, musBus, comp;
+  let ctx, master, sfxBus, musBus, voiceBus, scoreDuck, comp;
   // files: id -> [variants]; filled by audio_manifest.js when real assets exist
   HP.audioFiles = HP.audioFiles || {};
   AU.init = () => {
@@ -15,7 +15,8 @@
     { const sr = ctx.sampleRate, n = (sr * 1.5) | 0, ir = ctx.createBuffer(2, n, sr); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n, w = (Math.random() * 2 - 1) * Math.pow(1 - k, 3.2); lp += (w - lp) * (.55 - k * .4); d[i] = lp * (i < sr * .012 ? i / (sr * .012) : 1); } }
       AU.rev = ctx.createConvolver(); AU.rev.buffer = ir; AU.revG = ctx.createGain(); AU.revG.gain.value = .5; AU.rev.connect(AU.revG); AU.revG.connect(sfxBus);
     }
-    musBus = ctx.createGain(); musBus.gain.value = AU.musicOn ? .5 : 0; musBus.connect(master);
+    musBus = ctx.createGain(); musBus.gain.value = AU.musicOn ? .5 : 0; scoreDuck = ctx.createGain(); musBus.connect(scoreDuck); scoreDuck.connect(master);
+    voiceBus = ctx.createGain(); voiceBus.connect(master);
     // processed variants made offline from the same recordings (pitch a few percent, EQ tilt, transient and tail). Listed here as well as in
     // the manifest so a regenerated manifest cannot drop them.
     { const X = { shot: ['shot_b.mp3', 'shot_c.mp3'], shot_rifle: ['shot_rifle_b.mp3', 'shot_rifle_c.mp3'], shot_shotgun: ['shot_shotgun_b.mp3', 'shot_shotgun_c.mp3'], shot_smg: ['shot_smg_b.mp3', 'shot_smg_c.mp3'], shot_sup: ['shot_sup_b.mp3', 'shot_sup_c.mp3'], hit: ['hit_b.mp3', 'hit_c.mp3'], impact: ['impact_3.mp3', 'impact_4.mp3'], step: ['step_3.mp3', 'step_4.mp3'] };
@@ -40,8 +41,9 @@
       }
       (AU.buf[id] = AU.buf[id] || []).push(b); if (id.startsWith('mus_')) startMusic(); }).catch(() => { });
   }
-  AU.applyVol = () => { const o = HP.opt || {}, f = (k) => o[k] == null ? 1 : o[k]; if (master) master.gain.value = AU.on ? .9 * f('vMaster') : 0; if (musBus) musBus.gain.value = AU.musicOn ? .5 * f('vMusic') : 0; if (sfxBus) sfxBus.gain.value = f('vSfx'); };
+  AU.applyVol = () => { const o = HP.opt || {}, f = (k) => o[k] == null ? 1 : o[k]; if (master) master.gain.value = AU.on ? .9 * f('vMaster') : 0; if (musBus) musBus.gain.value = AU.musicOn ? .5 * f('vMusic') : 0; if (voiceBus) voiceBus.gain.value = f('vVoice'); if (sfxBus) sfxBus.gain.value = f('vSfx'); };
   // what the three sliders currently come to on each bus (for tests)
+  AU.speechLevel = () => voiceBus?.gain.value || 0;
   AU.levels = () => ctx ? { master: +master.gain.value.toFixed(3), music: +musBus.gain.value.toFixed(3), sfx: +sfxBus.gain.value.toFixed(3) } : null;
   AU.setOn = v => { AU.on = v; HP.save('snd', v); AU.applyVol(); };
   AU.setMusic = v => { AU.musicOn = v; HP.save('mus', v); AU.applyVol(); };
@@ -85,12 +87,19 @@
       // air and walls take the top end off: far sounds are duller, and anything behind a wall is a thud
       const L = HP.game.levels[p.level], occ = d > 60 && L && !L.los(x, y, p.x, p.y); cut = Math.min(cut, Math.max(700, 17000 - d * 13) * (occ ? .09 : 1)); if (occ) v *= .62;
     }
+    const speech = id.startsWith('vo_'), bus = speech ? voiceBus : sfxBus;
     const g = ctx.createGain(); g.gain.value = v; let out = g, tail = g;
     if (cut < 15000) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; g.connect(lp); tail = lp; }
-    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; tail.connect(pn); pn.connect(sfxBus); } else tail.connect(sfxBus);
+    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; tail.connect(pn); pn.connect(bus); } else tail.connect(bus);
     { const wet = foot ? foot[3] : WET[id] != null ? WET[id] : id.indexOf('shot') === 0 ? .5 : id.indexOf('vo_') === 0 || id.indexOf('mus') === 0 ? 0 : .16; if (wet > 0 && AU.rev) { const sg = ctx.createGain(); sg.gain.value = wet; tail.connect(sg); sg.connect(AU.rev); } }
     const s = ctx.createBufferSource(); s.buffer = HP.pick(clips);
-    s.playbackRate.value = (rate || 1) * HP.rand(.96, 1.04) * (HP.fx.timeScale < .7 ? .7 : 1);
+    if (speech) {
+      const g = scoreDuck.gain;
+      g.cancelScheduledValues(now);
+      g.setTargetAtTime(.43, now, .055);
+      g.setTargetAtTime(1, now+s.buffer.duration, .2);
+    }
+    s.playbackRate.value = speech ? 1 : (rate || 1) * HP.rand(.96, 1.04) * (HP.fx.timeScale < .7 ? .7 : 1);
     s.connect(out);
     if (!AU.buf[id] && alt) s.start(0,0,Math.min(s.buffer.duration,alt[1])); else s.start();
     return s;

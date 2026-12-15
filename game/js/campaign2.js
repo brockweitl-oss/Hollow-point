@@ -44,7 +44,7 @@
     return progress + (next ? card(next, true) : '') + acts + section('Independent contracts · Play in any order', independent);
   };
   // ---------------- side objectives ----------------
-  const sides = () => (G.mission && G.mission.bonus || []).filter(b => b.reward);
+  const sides = () => (G.mission && G.mission.bonus || []).filter(b => b.reward && (!b.requires || G.obj[b.requires]?.done));
   const pay = (b) => { const p = G.player, r = b.reward || {}; if (G.obj[b.id]) G.obj[b.id].done = true; if (r.gold) p.coins += r.gold; HP.addXP(r.xp || 90, 'Side objective'); U.addFeed('SIDE OBJECTIVE: ' + (b.label || b.text).toUpperCase() + (r.gold ? '  +' + r.gold + ' GOLD' : ''), '#8fd0ff'); HP.audio.play('loot_rare'); };
   const k0 = EP.kill; EP.kill = function (o) { const was = this.dead, r = k0.call(this, o); if (!was && this.dead && this.tag) { const b = sides().find(q => q.id === this.tag); if (b) pay(b); } return r; };
   const up0 = PP.update; PP.update = function (dt, rdt) {
@@ -130,7 +130,7 @@
     if (m.bossType && m.bossAt) { const id = m.bossObj || (m.objectives.find(o => o.kind === 'kill') || {}).id, st = id && G.obj[id];
       if (st && !st.done) { const lv = m.bossAt.level, bosses = G.enemies.filter(e => e.def && e.def.boss && e.level === lv);
         if (bosses.some(e => e.dead)) { st.done = true; U.banner((m.bossName || 'TARGET') + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); }
-        else if (!bosses.length && !S.fb && S.t > 2.2) { S.fb = true; const f = m.bossFallback || {}, e = new HP.Enemy(f.type || 'officer', lv, m.bossAt.x, m.bossAt.y, null, { name: m.bossName || 'TARGET', tag: id, hp: f.hp || 3, face: f.face == null ? Math.PI : f.face }); e.standIn = true; G.enemies.push(e); HP.anim.preload(e.spr); } } }
+        else if (!bosses.length && !S.fb && S.t > 2.2) { S.fb = true; const f = m.bossFallback || {}, e = new HP.Enemy(f.type || 'officer', lv, m.bossAt.x, m.bossAt.y, null, { name: m.bossName || 'TARGET', tag: id, hp: f.hp || 3, face: f.face == null ? Math.PI : f.face }); e.standIn = true; G.enemies.push(e); HP.anim.warm(e.spr); } } }
   };
   // ---------------- screens ----------------
   const go0 = HP.go; HP.go = (w) => {

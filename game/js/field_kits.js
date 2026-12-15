@@ -107,7 +107,8 @@
     }
     panel.querySelector('span').textContent = earned.length === 3 ? 'Aurora suit earned' :
       'Aurora suit · ' + earned.length + '/3 mastered';
-    panel.querySelector('p').textContent = kits[id].detail;
+    const power = HP.wraith?.powers[id];
+    panel.querySelector('p').textContent = kits[id].detail + (power ? '  ·  Wraith / '+power[0]+' — '+power[1] : '');
     const active = spec.current(id), rank = spec.rank(spec.wins(id).length);
     openButton.querySelector('span').textContent = active ? active.name : 'Choose a specialty';
     openButton.querySelector('b').textContent = 'Rank '+(rank+1)+'  ›';

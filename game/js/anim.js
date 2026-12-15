@@ -18,6 +18,9 @@
     const id = key(ch, k), e = D.chars[ch] && D.chars[ch][k]; if (!e) return null; let im = A.img[id];
     // atlases ship merged into a few sheets per character (tools/b3d/sheet.py); an atlas is then a view {src, x, y, width, height} into its sheet
     const SH = HP.animSheets, at = SH && SH.at[id];
+    // Large actor sheets pack infrequent interactions alongside common steps.
+    // Civilians fit a single small sheet. Stream all other rigs clip by clip.
+    if (!im && !ch.startsWith('civ')) im=loadAtlas(id);
     if (!im && at) { im = A.img[id] = { view: 1, x: at[1], y: at[2], width: at[3], height: at[4], ok: false }; const fn = SH.files[at[0]]; let sh = A.sheet[fn];
       if (!sh) { sh = A.sheet[fn] = new Image(); sh.wait = []; A.pending++; sh.onload = () => { A.pending--; sh.ok = true; for (const w of sh.wait) w(); sh.wait = null; }; sh.onerror = () => {
         A.pending--; sh.failed = true;
@@ -28,6 +31,16 @@
       if (sh.ok || sh.failed) done(); else sh.wait.push(done); }
     if (!im) im = loadAtlas(id);
     return im.ok ? e : null;
+  };
+  const core = new Set(['l_stand','l_walk','l_run','l_cstand','l_cwalk','u_pistol_low','u_pistol_aim','uc_pistol_low',
+    'u_stride','u_sprint','u_low','u_aim','u_fire','f_hit','u_scan','uc_aim']);
+  A.warm = ch => A.preload(ch,k=>core.has(k));
+  A.keepRigs = used => {
+    // Remove both the source images and the dependent masks. Outstanding loads
+    // still finish their counters but cannot replace a newer view.
+    const keep=id=>id.startsWith('hero_') ? core.has(id.slice(5)) : used.has(id.split('_')[0]);
+    for(const id of Object.keys(A.img)) if(!keep(id)){delete A.img[id];delete A.sh[id];}
+    for(const fn of Object.keys(A.sheet)) if(!keep(fn)) delete A.sheet[fn];
   };
   A.preload = (ch, keep) => { for (const k of Object.keys(D.chars[ch] || {})) if (!keep || keep(k)) A.get(ch, k); };
   // quarter-res black silhouette of the atlas: drawn offset under the character as a soft cast shadow that matches the pose

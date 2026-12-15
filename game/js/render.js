@@ -447,7 +447,9 @@
     const wave = Math.sin(t*2.05+b.seed);
     const breath = b.idle * (.7*wave + .35*Math.sin(t*4.1+b.seed) + b.effort*Math.sin(t*6.1));
     const weight = Math.sin(gait*HP.TAU);
-    const lift = (1-Math.cos(gait*HP.TAU*2))*.65*effort;
+    const hurt = hero && actor.hp < actor.maxHp*.35;
+    const load = hero && G.stats?.fieldKit==='anchor' ? .68 : hero && G.stats?.fieldKit==='runner' ? 1.18 : 1;
+    const lift = (1-Math.cos(gait*HP.TAU*2))*.65*effort*load + (hurt ? Math.max(0,weight)*effort*1.7 : 0);
     const land = hero ? (an.land || 0) : 0;
     const strength = reducedMotion.matches ? .28 : 1;
     // Follow-through on braking, compression on landing and a subtle inward
@@ -455,7 +457,7 @@
     b.dx = strength*(1.8*b.vx + (b.vx-vx)*1.15 + cos*(breath+land));
     b.dy = strength*(1.8*b.vy + (b.vy-vy)*1.15 + sin*(breath+land) - lift - breath*.48 + land*1.4);
     b.yaw = strength*(HP.clamp(b.vx*vy-b.vy*vx,-.6,.6)*.23 +
-      weight*effort*(hero ? .08 : .023) + b.idle*.033*Math.sin(t*1.39+b.seed));
+      weight*effort*(hero ? .08*load : .023) + (hurt ? .06*effort : 0) + b.idle*.033*Math.sin(t*1.39+b.seed));
 
     if (hero && moving && Math.floor(gait*2)!==Math.floor(b.gait*2)) {
       // Each sole leaves a temporary wet impression, fading within a few
@@ -531,7 +533,7 @@
     const city = HP.assets.img.b_city; if (city && city.width) { const s = 1.7 * R.dpr * cam.zoom, px = -cam.x * .18 * s - 200 * s, py = -cam.y * .18 * s - 200 * s; c.globalAlpha = .75; c.drawImage(city, px + cv.width / 2 - city.width * s / 2 + 300 * s, py + cv.height / 2 - city.height * s / 2 + 300 * s, city.width * s, city.height * s); c.globalAlpha = 1; }
     // 2. lower floor seen from the roof (darker, slight parallax)
     const drawLevelBase = (lv, alpha, par) => { const l = R.ensureLevel(G.levels[lv]); c.globalAlpha = alpha; const z2 = Z * par; c.setTransform(z2, 0, 0, z2, (R.w / 2) * R.dpr - (cam.x + F.shakeX) * z2, (R.h / 2) * R.dpr - (cam.y + F.shakeY) * z2); c.drawImage(l.floorC, 0, 0); c.drawImage(l.lowC, 0, 0); c.drawImage(l.wallC, 0, 0); c.globalAlpha = 1; };
-    if (p.level === 1) { drawLevelBase(0, 1, .93); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(3,5,9,.72)'; c.fillRect(0, 0, cv.width, cv.height); }
+    if (p.level === 1 && G.mission.id !== 'tower') { drawLevelBase(0, 1, .93); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(3,5,9,.72)'; c.fillRect(0, 0, cv.width, cv.height); }
     c.setTransform(Z, 0, 0, Z, ox, oy);
     // 3. floor + decals
     const sx = Math.max(0, vx0), sy = Math.max(0, vy0), sw = Math.min(L.pw, vx1) - sx, sh = Math.min(L.ph, vy1) - sy;
@@ -707,7 +709,7 @@
     // pool water moves
     if (L.water && L.water.length) { c.strokeStyle = 'rgba(150,225,235,.16)'; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i < L.water.length; i += 2) { const x = L.water[i], y = L.water[i + 1]; if (!onS(x, y, 50)) continue; const ph = R.t * .8 + x * .013 + y * .021; for (let j = 0; j < 2; j++) { const yy = y + 10 + j * 24 + Math.sin(ph + j * 2) * 5; c.moveTo(x + 6, yy); c.quadraticCurveTo(x + 24, yy + Math.sin(ph * 1.3 + j) * 6, x + 42, yy + Math.cos(ph) * 2); } } c.stroke(); }
     // dust hangs in every pool of lamplight indoors
-    for (const l of L.lights) { if (!l.on || !onS(l.x, l.y, l.r) || L.at(l.x, l.y).outside || !L.seen[Math.floor(l.y / T) * L.w + Math.floor(l.x / T)]) continue; c.fillStyle = HP.hexA(l.color, .3); for (let i = 0; i < 9; i++) { const a = i * 2.399 + R.t * .035 * (1 + i % 3), rr = l.r * (.1 + ((i * 37) % 50) / 100), mx = l.x + Math.cos(a) * rr + Math.sin(R.t * .4 + i) * 9, my = l.y + Math.sin(a) * rr * .8 + Math.cos(R.t * .31 + i * 2) * 9; if (L.at(mx, my).floor) c.fillRect(mx, my, 1.3, 1.3); } }
+    for (const l of L.lights) { if (!l.on || !onS(l.x, l.y, l.r) || L.at(l.x, l.y).outside || !L.seen[Math.floor(l.y / T) * L.w + Math.floor(l.x / T)]) continue; c.fillStyle = HP.hexA(l.color, .3); for (let i = 0; i < (R.quality ? 9 : 3); i++) { const a = i * 2.399 + R.t * .035 * (1 + i % 3), rr = l.r * (.1 + ((i * 37) % 50) / 100), mx = l.x + Math.cos(a) * rr + Math.sin(R.t * .4 + i) * 9, my = l.y + Math.sin(a) * rr * .8 + Math.cos(R.t * .31 + i * 2) * 9; if (L.at(mx, my).floor) c.fillRect(mx, my, 1.3, 1.3); } }
     // tracers: a hot core inside a soft streak
     c.lineCap = 'round'; for (const b of G.bullets) { if (b.level !== p.level) continue; const col = b.team === 0 ? (b.w && b.w.tcol || '255,232,180') : '255,120,90', k = b.w && b.w.suppressed ? .012 : .02; c.strokeStyle = `rgba(${col},.22)`; c.lineWidth = b.team === 0 ? 4.5 : 5.5; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * k * 1.5, b.y - b.vy * k * 1.5); c.stroke(); c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = b.team === 0 ? 1.5 : 2; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * k, b.y - b.vy * k); c.stroke(); } c.lineCap = 'butt';
     F.draw(c, 2, p.level, 'E'); G.drawTacGlow(c, p.level, R.t); if (G.drawFoes) G.drawFoes(c, p.level, R.t);
@@ -827,6 +829,16 @@
     for (const b of G.power.boxes) { if (b.level !== p.level || !onS(b.x, b.y) || !L.seen[Math.floor(b.sy / T) * L.w + Math.floor(b.sx / T)]) continue; const on = G.power.on, tripped = !on && b === G.power.cutBox, pl = .5 + Math.sin(R.t * 4) * .5;
       c.fillStyle = '#1c2026'; c.fillRect(b.x - 9, b.y - 7, 18, 14); c.strokeStyle = '#59626e'; c.lineWidth = 1; c.strokeRect(b.x - 9, b.y - 7, 18, 14); c.fillStyle = '#f2c230'; c.fillRect(b.x - 6, b.y + (tripped ? 0 : -4), 5, 4); c.fillStyle = on ? '#58ff86' : tripped ? '#ff4a3a' : '#4a5058'; c.fillRect(b.x + 2, b.y - 4, 4, 3);
       if (on) { c.strokeStyle = `rgba(143,208,255,${.25 + pl * .4})`; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, 15 + pl * 5, 0, 7); c.stroke(); } else if (tripped && G.power.fixer) { c.strokeStyle = '#8fd0ff'; c.lineWidth = 3; c.beginPath(); c.arc(b.x, b.y, 16, -Math.PI / 2, -Math.PI / 2 + G.power.prog * HP.TAU); c.stroke(); } }
+    const tut=HP.story?.tut;
+    if (tut?.on && tut.short && tut.i===2) {
+      const card=G.mission.objectives[0];
+      c.save(); c.translate(card.x,card.y); c.rotate(-.2);
+      c.fillStyle='#17101d'; c.fillRect(-11,-7,26,20);
+      c.fillStyle='#ffe6af';c.fillRect(-12,-10,25,19);
+      c.fillStyle='#942d20';c.fillRect(-12,-10,25,4);c.fillRect(4,1,6,5);
+      c.fillStyle='#624535';for(let i=-3;i<6;i+=3)c.fillRect(-9,i,11,1);
+      c.restore();
+    }
     HP.drawFacilityMarkers?.(c, p, L, onS);
     for (const b of G.bodies) { const e = b.e; if (!e || e.looted || !e.loot || e.level !== p.level || e.shownA < .5 || !onS(e.x, e.y)) continue; const pl = .5 + Math.sin(R.t * 4 + e.x) * .5, y = e.y - 20 - pl * 3; c.fillStyle = `rgba(255,217,138,${.55 + pl * .4})`; c.beginPath(); c.moveTo(e.x, y - 5); c.lineTo(e.x + 4, y); c.lineTo(e.x, y + 5); c.lineTo(e.x - 4, y); c.closePath(); c.fill(); }
     if (p.state === 'normal' && !p.hidden && !p.cover?.go) {
@@ -891,13 +903,19 @@
     const outside = L.at(p.x, p.y).outside || L.at(p.x, p.y).void ? 1 : 0; R.inside = HP.lerp(R.inside, 1 - outside, Math.min(1, rdt * 3));
     if (G.mission.rain && outside && rdt > 0) {
       const al = (1 - R.inside) * .24; c.strokeStyle = `rgba(170,195,225,${al})`; c.lineWidth = 1; c.beginPath(); const ts = F.timeScale;
-      for (const r of R.rain) { r.y += rdt * 1.9 * r.s * ts; r.x -= rdt * .28 * r.s * ts; if (r.y > 1.05) { r.y = -.05; r.x = Math.random() * 1.2; } const x = r.x * R.w, y = r.y * R.h; c.moveTo(x, y); c.lineTo(x - 4 * r.l * (ts < .6 ? .4 : 1), y + 26 * r.l * (ts < .6 ? .35 : 1)); } c.stroke();
-      for (let i = 0; i < 3; i++) { const w = HP.screenToWorld(Math.random() * R.w, Math.random() * R.h); if (L.at(w.x, w.y).outside) F.splash(w.x, w.y, p.level); }
+      for (let i = 0, n = R.quality ? R.rain.length : 68; i < n; i++) { const r = R.rain[i]; r.y += rdt * 1.9 * r.s * ts; r.x -= rdt * .28 * r.s * ts; if (r.y > 1.05) { r.y = -.05; r.x = Math.random() * 1.2; } const x = r.x * R.w, y = r.y * R.h; c.moveTo(x, y); c.lineTo(x - 4 * r.l * (ts < .6 ? .4 : 1), y + 26 * r.l * (ts < .6 ? .35 : 1)); } c.stroke();
+      // Spend particles per second so a 120 Hz panel doesn't get twice the rain.
+      R.splashCredit = (R.splashCredit || 0) + Math.min(.05, rdt) * (R.quality ? 84 : 24);
+      while (R.splashCredit >= 1) {
+        R.splashCredit--;
+        const w = HP.screenToWorld(Math.random() * R.w, Math.random() * R.h);
+        if (L.at(w.x, w.y).outside) F.splash(w.x, w.y, p.level);
+      }
     }
     if (G.mission.rain) {
       R.bolt -= rdt; if (R.bolt <= 0) { R.bolt = HP.rand(14, 32); F.flash = .7; HP.audio.play('thunder', null, null, .5); G.thunderT = 2.2; }
     }
-    { // bloom: the brightest parts of the frame bleed a little
+    if (R.quality) { // bloom: the brightest parts of the frame bleed a little
       const bC = R.bloomC || (R.bloomC = document.createElement('canvas')), bw = Math.ceil(cv.width / 7), bh = Math.ceil(cv.height / 7); if (bC.width !== bw || bC.height !== bh) { bC.width = bw; bC.height = bh; } const bc = bC.getContext('2d');
       bc.globalCompositeOperation = 'copy'; bc.imageSmoothingEnabled = true; bc.drawImage(cv, 0, 0, bw, bh); bc.globalCompositeOperation = 'multiply'; bc.drawImage(bC, 0, 0); bc.drawImage(bC, 0, 0);
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .55; c.imageSmoothingEnabled = true; c.drawImage(bC, 0, 0, cv.width, cv.height); c.restore(); }
@@ -918,6 +936,7 @@
     }
     if (G.whiteout > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(1, G.whiteout * .9)})`; c.fillRect(0, 0, R.w, R.h); }
     if (p.lastStand > 0) { c.fillStyle = 'rgba(120,0,0,.2)'; c.fillRect(0, 0, R.w, R.h); }
+    HP.wraith?.grade(c,R.w,R.h);
     HP.ui.draw(c, R.w, R.h, rdt);
   };
 })();

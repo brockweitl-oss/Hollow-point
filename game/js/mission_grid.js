@@ -325,6 +325,16 @@
       ['WAY OUT', ['roof stair from the west landing, then across the roof between the flood sweeps to the line at the south-east corner', 'down the west ladder, out the yard\'s north gate to the dock apron', 'the fire escape, then round the north side to the apron', 'back up a rope you left hanging']],
     ],
     story: {
+      pre: [
+        { who: 'JUNO', text: 'Lot nineteen. A painting of a tenement. The buyer paid a million for it.' },
+        { who: 'WRAITH', text: 'Where is it now?' },
+        { who: 'JUNO', text: 'Still on the wall at the museum. Halden keeps the sales records on C-14. I need a line in.' },
+      ],
+      post: [
+        { who: 'JUNO', text: 'Found the invoice. They bought the building in the picture. The Larkin, on Pruett Street.' },
+        { who: 'WRAITH', text: 'Who signed for the tenants?' },
+        { who: 'JUNO', text: 'Ada Brenner. I called her number. A detective picked up.' },
+      ],
       radio: [
         { at: 'start', who: 'JUNO', text: 'Front is lit and watched. The yard on the west side is neither.' },
         { at: 'obj:token', who: 'JUNO', text: 'Token is good. Cage is the north-east corner of the hall.' },

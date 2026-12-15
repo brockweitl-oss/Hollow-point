@@ -117,7 +117,36 @@
   HP.buildWeapon = build;
   HP.loadoutWeapons = () => { const a = P.stash[P.equip[0]] || P.stash[0], b = open('second') ? P.stash[P.equip[1]] : null; return [build(a), b && b !== a ? build(b) : null]; };
   // weapons carried out of a won contract join the stash
-  HP.extract = (win) => { const got = []; if (!win || !G.player) return got; for (const w of G.player.weapons) { if (!w || w.stash || P.stash.length >= STASH_MAX) continue; w.stash = true; const s = { id: w.id, rar: w.rar, affix: w.affix || null }; if (w.fieldGold != null) s.fieldGold = prices.resale(w); if (w.uniq) s.uniq = w.uniq; P.stash.push(s); got.push(s); } return got; };
+  // Hands and pack share the same capacity and overflow rule.
+  HP.storeFind = w => {
+    if (!w || w.stash) return null;
+    w.stash = true;
+    const item = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null };
+    if (w.fieldGold != null) item.fieldGold = prices.resale(w);
+    if (w.uniq) item.uniq = w.uniq;
+    if (P.stash.length >= STASH_MAX) {
+      const held = !!item.uniq, amount = held ? 0 : prices.resale(item);
+      // Group matching auto-sales. Their original roll and price remain reclaimable.
+      const queue = P.overflowSales ||= [];
+      const prior = queue.find(q => !!q.held === held && q.amount === amount && q.item.id === item.id &&
+        q.item.rar === item.rar && q.item.affix === item.affix && q.item.uniq === item.uniq &&
+        q.item.fieldGold === item.fieldGold);
+      if (prior) prior.count++; else queue.push({item, amount, count:1, held});
+      if (held) {
+        if (G.delivery?.settling) G.delivery.overflow.held = (G.delivery.overflow.held || 0) + 1;
+        return null;
+      }
+      if (G.delivery?.settling) {
+        G.delivery.overflow.count++;
+        G.delivery.overflow.gold += amount;
+      } else P.gold += amount;
+      return null;
+    }
+    if (w.uniq) (P.uniq || (P.uniq = {}))[w.uniq] = 1;
+    P.stash.push(item);
+    return item;
+  };
+  HP.extract = win => win && G.player ? G.player.weapons.map(HP.storeFind).filter(Boolean) : [];
   // ---- safehouse ----
   let tab = 'class', sel = -1;
   const wcard = (s, i) => { const w = build(s), r = HP.RARITY[s.rar], slot = P.equip.indexOf(i), ms = Object.keys(HP.WMODS).map(sl => (HP.WMODS[sl][(s.mods || {})[sl]] || {}).name).filter(Boolean); return `<div class="sf-card${slot >= 0 ? ' on' : ''}${sel === i ? ' sel' : ''}" data-sf="wsel:${i}"><b style="color:${r.c}">${w.name}${slot >= 0 ? `<span class="tagk">SLOT ${slot + 1}</span>` : ''}</b><em>${r.n}${w.affix ? ' · ' + w.affix : ''}</em>DMG ${w.dmg}${w.pellets ? '×' + w.pellets : ''} · ROF ${w.rof.toFixed(1)} · MAG ${w.mag}<br>${w.suppressed ? 'Suppressed' : 'Loud'} · range ${Math.round(w.range)}${ms.length ? '<br><span style="color:#8fd0ff">' + ms.join(' · ') + '</span>' : ''}${HP.handlingLine ? HP.handlingLine(w) : ''}</div>`; };
@@ -147,6 +176,77 @@
       b.classList.toggle('sel', b.dataset.sf === 'group:' + ids[0]);
     }
   }
+  let reclaim = 0;
+  function reviewOverflow(body) {
+    const queue = P.overflowSales;
+    if (!queue?.length) return;
+    const panel = document.createElement('section'), hint = document.createElement('div');
+    const select = document.createElement('select'), action = document.createElement('button');
+    const label = s => (HP.UNIQUES?.[s.uniq] || HP.WEAPONS[s.id])?.name + ' · ' + HP.RARITY[s.rar].n;
+    panel.id = 'sf-overflow';
+    panel.style.cssText = 'padding:10px 12px;margin:6px 0 12px;background:#0c1924;border-left:3px solid #ffba58;color:#f5efe1;text-align:left;font:13px/1.45 system-ui';
+    select.setAttribute('aria-label', 'Held finds and overflow sales');
+    select.style.cssText = 'max-width:100%;font:inherit;color:#f5efe1;background:#081018;padding:9px;margin:6px 8px 0 0';
+    action.style.cssText = 'font-size:12px;margin:4px 0;padding:10px;max-width:100%;white-space:normal';
+    for (const q of queue) select.add(new Option(label(q.item) + (q.item.affix ? ' · ' + q.item.affix : '') +
+        (q.held ? ' · Held' : ' · ' + q.amount + ' gold') + (q.count > 1 ? ' ×' + q.count : '')));
+    select.selectedIndex = Math.min(reclaim, queue.length-1);
+    const sell = document.createElement('button');
+    sell.style.cssText=action.style.cssText;
+    let confirmation=null;
+    function refresh() {
+      reclaim = select.selectedIndex;
+      const q = queue[reclaim], full = P.stash.length >= STASH_MAX;
+      const old = full && P.stash[sel], refund = old ? prices.resale(old) : 0;
+      const blocked = full && (!old || P.equip.includes(sel));
+      const locked = HP.pace?.on && (q.item.rar > HP.pace.rarCap() || !HP.pace.has('w:' + q.item.id));
+      const short = q.amount - refund - P.gold;
+      sell.hidden = !q.held;
+      sell.textContent = 'Sell for ' + prices.resale(q.item) + ' gold';
+      sell.onclick = () => {
+        if (!sell.isConnected || !q.held || queue[reclaim]!==q) return;
+        if (confirmation!==q) {
+          confirmation=q;
+          sell.textContent='Confirm sale of '+label(q.item);
+          return;
+        }
+        P.gold+=prices.resale(q.item);
+        if (--q.count===0) queue.splice(reclaim,1);
+        HP.saveProfile(); render();
+      };
+      hint.textContent = (q.held ? 'UNIQUE HELD  ·  ' : 'OVERFLOW SALES  ·  ') + (locked ? 'Reclaim when this tier and model unlock.' :
+        blocked ? 'Select an unequipped item below to exchange, or free a slot.' :
+        short > 0 ? 'Need ' + short + ' more gold.' : q.held ? 'Move to your stash for free.' : 'Reclaim at the original sale price.');
+      action.disabled = blocked || locked || short > 0;
+      action.textContent = !blocked && old ? 'Sell ' + label(old) + ' for ' + refund + ' · Reclaim for ' + q.amount : 'Reclaim for ' + q.amount;
+    }
+    select.onchange = () => { confirmation=null;refresh(); };
+    refresh();
+    action.onclick = () => {
+      if (!action.isConnected) return;
+      refresh();
+      if (action.disabled) return;
+      const q = queue[reclaim], item = {...q.item};
+      if (P.stash.length >= STASH_MAX) {
+        const old = P.stash[sel];
+        if (old.uniq && confirmation!==old) {
+          confirmation=old; action.textContent='Confirm exchange of '+label(old); return;
+        }
+        P.gold += prices.resale(old);
+        P.salv += prices.sellSalvage[old.rar] || 2;
+        P.stash[sel] = item;
+      } else { sel = P.stash.length; P.stash.push(item); }
+      if (item.uniq) (P.uniq ||= {})[item.uniq] = 1;
+      P.gold -= q.amount;
+      if (--q.count === 0) queue.splice(reclaim, 1);
+      HP.audio.play('pickup');
+      HP.calcMods();
+      HP.saveProfile();
+      render();
+    };
+    panel.append(hint, select, action, sell);
+    body.prepend(panel);
+  }
   function render() {
     groupNav();
     const need = HP.xpFor(P.level); $('sf-id').innerHTML = `${HP.CLASSES[P.cls].name.toUpperCase()} · LEVEL ${P.level}<span>${P.gold} GOLD</span>${HP.points() ? `<i>${HP.points()} SKILL POINT${HP.points() === 1 ? '' : 'S'}</i>` : ''}`; $('sf-xp').style.width = Math.min(100, P.xp / need * 100) + '%';
@@ -169,6 +269,7 @@
       h = `<div class="sf-bar">${bar}</div>${mods}${HP.sfArmExtra ? HP.sfArmExtra(s, sel) : ''}<div class="sf-arm">` + P.stash.map(wcard).join('') + `</div><p style="max-width:none;font-size:11px;color:#7c8794">${P.stash.length}/${STASH_MAX} weapons</p>`;
     }
     $('sf-body').innerHTML = h;
+    if (tab === 'armory') reviewOverflow($('sf-body'));
   }
   function act(a) {
     const [k, v] = a.split(':');
@@ -196,6 +297,16 @@
   HP.go = (where) => {
     if (where === 'safe') { HP.audio.init(); HP.audio.stopAmbience(); if (HP.points() > 0 && tab === 'class') tab = 'skills'; render(); U.show('safe'); return; }
     go0(where);
-    if (where === 'brief') { const w = HP.loadoutWeapons(); $('br-load').textContent = HP.CLASSES[P.cls].name + ' · ' + HP.GEAR.armor[P.gear.armor].name + ' · ' + w.filter(Boolean).map(x => x.name).join(' + ') + (HP.points() ? ' · ' + HP.points() + ' unspent skill point' + (HP.points() === 1 ? '' : 's') : '') + ((P.best || {})[HP.mission().id] ? ' · best: ' + P.best[HP.mission().id].rating + ' ' + Math.floor(P.best[HP.mission().id].time / 60) + ':' + String(P.best[HP.mission().id].time % 60).padStart(2, '0') : ''); }
+    if (where === 'brief') {
+      const w = HP.loadoutWeapons(), record = P.best?.[HP.mission().id];
+      const load = [HP.CLASSES[P.cls].name, HP.GEAR.armor[P.gear.armor].name, w.filter(Boolean).map(x => x.name).join(' + ')];
+      if (HP.points()) load.push(HP.points() + ' unspent skill point' + (HP.points() === 1 ? '' : 's'));
+      if (Number.isFinite(record?.time)) {
+        const time = Math.floor(record.time / 60) + ':' + String(Math.floor(record.time % 60)).padStart(2, '0');
+        load.push('Fastest ' + time + ' ' + record.rating);
+        if (record.bestGrade && record.bestGrade !== record.rating) load.push('Top grade ' + record.bestGrade);
+      }
+      $('br-load').textContent = load.join(' · ');
+    }
   };
 })();

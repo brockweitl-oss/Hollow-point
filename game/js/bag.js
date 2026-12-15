@@ -372,14 +372,31 @@
         if (p.dead || G.done || U.screen !== 'play' || p.state !== 'normal' || p.hp < B.hp - .01 || (G.alert === 3 && B.alert < 3) || (I.move.mag > .35 && B.t > .3) || I.pressed.fire || I.pressed.roll || I.pressed.melee || HP.dist(p.x, p.y, s.x, s.y) > 100) { const hit = p.hp < B.hp - .01; closeP(); if (hit && !p.dead) F.text(p.x, p.y - 44, 'BAG CLOSED', '#ff9a6a', p.level); }
         else { B.hp = p.hp; B.alert = Math.min(B.alert, G.alert); } }
       // the siege has no exfil: the bag is secured each time a wave is cleared, and only what came after that is at risk
-      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead && !e.gdSurr) ? 1 : 0); if (cl > B.secW) { B.secW = cl; let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n += cnt(it); } if (n) { compact(); U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
-      // a checkpoint remembers the bag, every container, and what is still on the bodies (they are gone after a reload, so their pockets become piles where they lay)
-      if (G.cp && !G.cp.bag) { try { const bx = (G.boxes || []).map(b => ({ level: b.level, x: b.x, y: b.y, ax: b.ax, ay: b.ay, k: b.k, out: b.out, type: b.type, items: b.items, opened: b.opened, seen: b.seen || 0, coins: b.coins || 0, prog: 0 })), pile = (level, x, y, items, seen) => bx.push({ level, x, y, ax: x, ay: y, type: 'pile', items, opened: true, seen: seen ? 1 : 0, coins: 0, prog: 0 });
-          for (const e of G.enemies) if (e.dead && !e.gdStash && e.loot && e.loot.items && e.loot.items.length) pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
-          if (B.open && B.src && B.src.kind === 'ground' && B.src.items.length) pile(B.src.level, B.src.x, B.src.y, B.src.items, 1);
-          G.cp.bag = JSON.parse(JSON.stringify({ items: G.bag.items, boxes: bx })); if (!G.raid) HP.save('resume', { mission: G.mission.id, cp: JSON.parse(JSON.stringify(G.cp)) }); } catch (e) { } }
+      if (siege() && !G.done && !p.dead) { const cl = G.raid.wave - (G.enemies.some(e => !e.dead && !e.gdSurr) ? 1 : 0); if (cl > B.secW) { B.secW = cl; HP.settlement?.secure(cl); let n = 0; for (const it of G.bag.items) if (!it.sec) { it.sec = 1; n += cnt(it); } if (n) { compact(); U.addFeed('BAG SECURED  ' + n + ' item' + (n > 1 ? 's' : ''), '#7fe0a0'); if (B.open) paint(); } } }
     }; }
-  { const go0 = HP.go; HP.go = (w) => { closeP(); const cpGo = w === 'checkpoint' || w === 'continue'; B.noKit = cpGo; try { go0(w); } finally { B.noKit = false; } const cp = G.cp; if (cpGo && cp && cp.bag && G.bag && U.screen === 'play') { const q = JSON.parse(JSON.stringify(cp.bag)); G.bag.items = q.items; G.boxes = q.boxes; } };
+  // Capture the pack and world in the same frame as cash, stats and position.
+  // The first checkpoint write already contains everything needed to recover.
+  B.snapshot = cp => {
+    if (!G.bag) return null;
+    const boxes = (G.boxes || []).map(b => ({
+      level:b.level, x:b.x, y:b.y, ax:b.ax, ay:b.ay, k:b.k, out:b.out, type:b.type,
+      items:b.items, opened:b.opened, seen:b.seen || 0, coins:b.coins || 0, prog:0
+    }));
+    const pile = (level, x, y, items, seen) => boxes.push({
+      level, x, y, ax:x, ay:y, type:'pile', items, opened:true, seen:seen ? 1 : 0, coins:0, prog:0
+    });
+    // Only untracked bodies need a fallback pile. Tracked bodies keep their pockets.
+    const tracked = new Set(cp.contacts?.bodies?.map(b => b.idx) || []);
+    for (const e of G.enemies) {
+      if (e.dead && !tracked.has(e.idx) && !e.gdStash && e.loot?.items?.length)
+        pile(e.level, e.x, e.y, e.loot.items, e.bagSeen);
+    }
+    if (B.open && B.src?.kind === 'ground' && B.src.items.length)
+      pile(B.src.level, B.src.x, B.src.y, B.src.items, 1);
+    const pending = B.pend.map(q => ({ ...q, e:{level:q.e.level, x:q.e.x, y:q.e.y} }));
+    return structuredClone({ items:G.bag.items, boxes, pending });
+  };
+  { const go0 = HP.go; HP.go = (w) => { closeP(); const cpGo = w === 'checkpoint' || w === 'continue'; B.noKit = cpGo; try { go0(w); } finally { B.noKit = false; } const cp = G.cp; if (cpGo && cp && cp.bag && G.bag && U.screen === 'play') { const q = JSON.parse(JSON.stringify(cp.bag)); G.bag.items = q.items; G.boxes = q.boxes; B.pend = q.pending || []; } };
     const pa0 = HP.pause; HP.pause = () => { closeP(); pa0(); }; }
 
   // ---------- HUD: tap the vitals to open the bag; a quiet count beneath them ----------
@@ -413,17 +430,20 @@
   const goalTxt = g => [g[4] ? g[4] + ' gold' : '', g[5] ? g[5] + ' salvage' : '', g[6] ? g[6] + ' upgrade token' + (g[6] > 1 ? 's' : '') : ''].filter(Boolean).join(' · ');
   const checkGoals = () => { const f = fen(), got = []; for (const g of GOALS) if (!f.goals[g[0]] && g[3]()) { f.goals[g[0]] = 1; P.gold += g[4]; P.salv = (P.salv || 0) + g[5]; f.tokens += g[6]; got.push(g); } return got; };
   { const r0 = U.results; U.results = (win) => {
-      closeP(); const f = fen(), b = G.bag, all = b ? b.items : [], sg = !win && siege(), items = win ? all : sg ? all.filter(it => it.sec) : [], n = total(items), lost = total(all) - n, val = worth(items), keep = win || n > 0; let extra = '';
+      closeP(); const f = fen(), b = G.bag, all = b ? b.items.filter(it => !it.wd?.stash) : [], sg = !win && siege(), items = win ? all : sg ? all.filter(it => it.sec) : [], n = total(items), lost = total(all) - n, val = worth(items), keep = win || n > 0; let extra = '';
       if (keep && n) { let sold = 0;
-        for (const it of items) { if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + cnt(it); continue; } const w = it.wd; if (w.stash) continue; if (P.stash.length < STASH_MAX) { const s = { id: w.id, rar: Math.min(w.rar, w.uniq ? 5 : 4), affix: w.affix || null }; if (w.fieldGold != null) s.fieldGold = w.fieldGold; if (w.uniq) { s.uniq = w.uniq; (P.uniq || (P.uniq = {}))[w.uniq] = 1; } P.stash.push(s); } else { P.gold += HP.weaponPrices.resale(w); sold++; } }
+        for (const it of items) {
+          if (!it.wd) { P.loot[it.id] = (P.loot[it.id] || 0) + cnt(it); continue; }
+          if (!HP.storeFind(it.wd)) sold++;
+        }
         f.ext += n; f.val += val; f.best = Math.max(f.best, n); const C = HP.career ? HP.career() : null; if (C) { C.loot = (C.loot || 0) + n; C.lootVal = (C.lootVal || 0) + val; } if (sold) extra = ' · stash full, ' + sold + ' weapon' + (sold > 1 ? 's' : '') + ' sold';
       }
       const goals = keep ? checkGoals() : []; if (b) b.items = [];
       r0(win);
       const rl = $('res-loot'), rs = $('res-stats');
       if (rl && n) rl.insertAdjacentHTML('beforeend', `<br>${sg ? 'SECURED' : 'EXTRACTED'}: <b style="color:#ffcf70">${n} item${n > 1 ? 's' : ''}</b> worth <b style="color:#ffcf70">${val} gold</b>${extra} · sell them at the Fence`);
-      if (rl && lost) rl.insertAdjacentHTML('beforeend', `<br><b style="color:#ff6a5a">LOST IN THE FIELD: ${lost} item${lost > 1 ? 's' : ''}</b>${sg ? ' · picked up after the last cleared wave' : ''}`);
-      if (rs) rs.insertAdjacentHTML('beforeend', (n ? `<div class="bonus"><span>${sg ? 'Loot secured' : 'Loot extracted'}</span><b>${n} · ${val} gold</b></div>` : '') + (lost ? `<div class="bonus"><span>Loot lost</span><b>${lost}</b></div>` : '') + goals.map(g => `<div class="bonus"><span>LOOT GOAL · ${g[1]}</span><b>+${goalTxt(g)}</b></div>`).join(''));
+      if (rl && lost) rl.insertAdjacentHTML('beforeend', `<br><b style="color:#ff6a5a">${G.cp ? 'AT FAILURE' : 'LOST IN THE FIELD'}: ${lost} item${lost > 1 ? 's' : ''}</b>${sg ? ' · picked up after the last cleared wave' : ''}`);
+      if (rs) rs.insertAdjacentHTML('beforeend', (n ? `<div class="bonus"><span>${sg ? 'Loot secured' : 'Loot extracted'}</span><b>${n} · ${val} gold</b></div>` : '') + (lost ? `<div class="bonus"><span>${G.cp ? 'Bag at failure' : 'Loot lost'}</span><b>${lost}</b></div>` : '') + goals.map(g => `<div class="bonus"><span>LOOT GOAL · ${g[1]}</span><b>+${goalTxt(g)}</b></div>`).join(''));
       HP.saveProfile();
     }; }
 

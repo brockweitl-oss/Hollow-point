@@ -40,7 +40,32 @@
   const create = name => { const c = { id: newId(), name: name || 'Career ' + (ix.list.length + 1), made: now(), played: now() }; ix.list.push(c); writeJ(INDEX, ix); leave(c, {}); };
   const remove = id => { if (id === ix.active) return; ix.list = ix.list.filter(c => c.id !== id); LS.removeItem(SLOT(id)); writeJ(INDEX, ix); };
   const rename = (id, name) => { const c = ix.list.find(q => q.id === id); if (!c) return; c.name = name.slice(0, 28) || c.name; writeJ(INDEX, ix); };
-  HP.careers = { list: () => ix.list.slice(), active: () => ix.active, switchTo, create, remove, rename };
+  // Imported careers stay isolated until explicitly selected. Keep device preferences
+  // on this device, and never merge a foreign checkpoint into the live wallet.
+  function importCode(s){
+    if(!s.startsWith('HP1.')) throw Error('Unknown save code.');
+    const obj=JSON.parse(decodeURIComponent(escape(atob(s.slice(4)))));
+    const data={};
+    for(const [key,value] of Object.entries(obj)){
+      if(!key.startsWith('hp_') || DEVICE[key]) continue;
+      if(typeof value!=='string')throw Error('Invalid career data.');
+      JSON.parse(value); data[key]=value;
+    }
+    const p=JSON.parse(data.hp_profile);
+    if(!p||!Number.isSafeInteger(p.level)||p.level<1||p.level>10000||!Number.isFinite(p.gold)||p.gold<0||
+      !Number.isFinite(p.xp)||p.xp<0||(p.stash&&!Array.isArray(p.stash))||
+      (p.mission&&!Object.hasOwn(HP.missions,p.mission))) throw Error('Invalid profile.');
+    const resume=JSON.parse(data.hp_resume||'null');
+    if(resume&&(!Object.hasOwn(HP.missions,resume.mission)||!resume.cp?.stats))throw Error('Invalid checkpoint.');
+    const c={id:newId(),name:'Imported · Level '+p.level,made:now(),played:now()};
+    try {
+      writeJ(SLOT(c.id),data);
+      const next={...ix,list:[...ix.list,c]};
+      writeJ(INDEX,next);ix=next;
+    }catch(err){ LS.removeItem(SLOT(c.id));throw Error('Not enough room for this career.'); }
+    return c;
+  }
+  HP.careers = { importCode, list: () => ix.list.slice(), active: () => ix.active, switchTo, create, remove, rename };
 
   // ------------------------------------------------------------------ what each career holds
   const profileOf = c => c.id === ix.active ? HP.profile : (() => { const d = readJ(SLOT(c.id), {}); try { return d.hp_profile ? JSON.parse(d.hp_profile) : null; } catch (e) { return null; } })();

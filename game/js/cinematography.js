@@ -137,6 +137,7 @@
       stencil(c,7.55*T,13.94*T,26,'H A R R O W   /   0 7','#d0c6a6');
       stencil(c,8.5*T,5.9*T,16,'D E P O T   /   0 7','#dfc693');
     }
+    HP.noir.bake(L,c,rand);
   };
   Art.wall = (L,w,lw,finish) => {
     for(const e of L.wallEdges.concat(L.rimLights.filter(k=>k.parapet))) {
@@ -161,6 +162,7 @@
       }
       c.restore();
     }
+    HP.noir.furniture(L,w,lw);
   };
   Art.door = (c,x,y,horiz,o,glass) => {
     c.save(); c.translate(x+T/2,y+T/2); if(!horiz)c.rotate(Math.PI/2);
@@ -220,7 +222,7 @@
       const u=q.x+Math.sin(q.y+Math.floor(cycle)*2.4)*q.w*.32;
       c.strokeStyle=HP.hexA('#c7edff',.39*(1-f)); c.lineWidth=.85; c.beginPath();
       c.ellipse(u,q.y,1+f*13,.6+f*9,0,0,TAU); c.stroke();
-      for(const l of L.lights) {
+      for(const l of q.near) {
         if(!l.on)continue;
         const dx=l.x-q.x,dy=l.y-q.y,d=Math.hypot(dx,dy); if(d>l.r)continue;
         c.globalAlpha=(1-d/l.r)*l.int;
@@ -233,6 +235,7 @@
   // Only the exterior of the playable envelope receives a view of the city.
   // All inside pixels, including undiscovered rooms, retain their original fog.
   Art.backdrop = (c,L,ox,oy,z,w,h) => {
+    if(HP.noir.backdrop(c,L,ox,oy,z,w,h))return;
     const img=HP.assets.img.b_city, m=HP.game.mission.id;
     if(!img?.width || !['prologue','tower','club','tenement','grid','audit','gala','hospital','casino','raid','circuit'].includes(m))return;
     const pad=m==='tower'&&L.idx===1?2.1*T:0;
@@ -249,9 +252,10 @@
   };
   Art.bounce = (c,L,onS) => {
     c.save();
+    HP.noir.bounce(c,L,onS);
     for(const l of L.rimLights) {
       if(!onS(l.x,l.y,112))continue;
-      fade(c,l.x,l.y,110,'#66e4ff',.41);
+      fade(c,l.x,l.y,124,l.tint||'#66e4ff',l.tint?.56:.41);
     }
     c.restore();
   };
@@ -283,16 +287,18 @@
     for(const l of L.rimLights) {
       if(!L.seen[l.tile]||!onS(l.x,l.y,70))continue;
       c.save(); c.translate(l.x,l.y); c.rotate(l.angle);
-      fade(c,0,0,45,'#5dd5ef',.33); rect(c,'#b6f8fc',-11,-1,22,2);
-      c.globalAlpha=.16+.025*Math.sin(t*2.4+l.y);
-      c.drawImage(reflection('#8bdff7'),-28,-2,56,78); c.restore();
+      fade(c,0,0,48,l.tint||'#5dd5ef',.41); rect(c,l.tint||'#b6f8fc',-11,-1,22,2);
+      c.globalAlpha=.28+.025*Math.sin(t*2.4+l.y);
+      c.drawImage(reflection(l.tint||'#8bdff7'),-35,-2,70,112); c.restore();
     }
+    HP.noir.rims(c,L,onS,cx,cy,top);
     c.restore();
   };
   Art.lamp = (c,l,t,rich) => {
     c.save(); c.translate(l.x,l.y);
     const pulse=l.flicker?1-.11*Math.sin(t*6+l.x):1;
-    c.globalAlpha=pulse;
+    const venue=HP.game.mission.id;
+    c.globalAlpha=pulse*(venue==='casino'||venue==='hospital'?.39:.75);
     fade(c,0,0,l.breakable?34:52,l.color,.74);
     if(rich) {
       c.save(); c.scale(1,.11);

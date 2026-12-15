@@ -266,15 +266,15 @@
       }
       const delta = old ? score-old.score : 0;
       const splits = r.tags.map((i,j) => 'ABC'[i]+' '+clock(r.splits[j])+'s').join(' · ');
-      const detail = win ? route(result)+' · '+clock(ticks)+'s' : 'Clock expired · '+r.tags.length+' of 3 relays';
-      const advice = !persisted ? 'Local storage unavailable. This run could not be saved.' :
+      const detail = r.stalled ? 'Timing interrupted · Unranked' : win ? route(result)+' · '+clock(ticks)+'s' : 'Clock expired · '+r.tags.length+' of 3 relays';
+      const advice = r.stalled ? 'A delay interrupted timing. Retry to record a fair result.' : !persisted ? 'Local storage unavailable. This run could not be saved.' :
         r.faults ? 'Burst through a red pulse to keep your time.' :
         !win ? 'Try banking the first two relays before pushing for three.' :
         r.tags.length === 2 ? 'The third relay is worth another 1,400 points.' :
         'Clean sweep. Try reversing your route.';
       HP.audio.play(win ? 'loot_rare' : 'alert');
       menu(`<small>${record ? 'New personal best' : detail}</small>
-        <h3>${win ? score+' pts' : 'Out of time'}</h3>
+        <h3>${win ? score+' pts' : r.stalled ? 'Run interrupted' : 'Out of time'}</h3>
         <p>${record ? detail+'<br>' : ''}${splits ? 'Splits · '+splits+'<br>' : ''}
         ${r.faults ? 'Pulse penalties · +'+(r.faults*2)+'s' : 'No penalties'}
         ${old && win ? ' · '+(delta>0 ? '+' : '')+delta+' vs best' : ''}</p><p>${advice}</p>`);
@@ -309,7 +309,9 @@
       HP.audio.play('whoosh');
     }
     r.trigger = false;
-    r.fractional += rdt;
+    // Count dropped frame time once the race is underway, with a bounded catch-up.
+    if (r.ticks && G.clockDebt > .5) { r.stalled = true; return finish(r,false); }
+    r.fractional += rdt + (r.ticks ? G.clockDebt || 0 : 0);
     while (r.fractional >= step && !r.finished) {
       r.fractional -= step; tick(r,p,m);
     }

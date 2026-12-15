@@ -129,7 +129,7 @@
     },
     burn: {
       pre: sc('SCORCHED LEDGER', [
-        n('d_wide', 'full', 'Pier 9 again. With Kessler gone it only moves money.', { lb: 1 }),
+        n('d_wide', 'full', 'Pier 9 again. The last shipment cleared. Now the pier only moves money.', { lb: 1 }),
         j('d_door', 'red', 'Three charges. Fuel, bay, office. Eighty seconds from the third to the gate.'),
         n('d_tower', 'ink', 'The Table counts everything. Tonight it counts down.')], 1),
       post: sc('SCORCHED LEDGER · AFTER', [
@@ -198,11 +198,11 @@
         n('d_door', 'red', 'The safehouse was Pier 9 all along. The one place they had already burned.'),
         j('e_line', 'ink', 'Six cars. Everyone the Table has left. They have chained the doors from outside.'),
         n('k_hero', 'cold', 'They think they have locked me in with them. They have it backwards.')], 2),
-      post: sc('EPILOGUE · HOLLOW POINT', [
-        n('d_wide', 'cold', 'By morning the pier was quiet. Nine chairs. Nobody left to sit in them.', { lb: 1, gain: 1.3 }),
-        j('e_hood', 'amber', VO.end, { vo: 'end' }),
-        n('c_down', 'cold', 'I tried. But the city keeps a list, and somebody always needs a cleaner.'),
-        n('k_face', 'ink', 'This time I choose the names.')], 3),
+      post: sc('PIER 9 · DAYBREAK', [
+        n('d_wide', 'cold', 'By morning the pier was quiet. Nine empty chairs. A tenth place set for breakfast.', { lb: 1, gain: 1.3 }),
+        j('e_hood', 'amber', 'The Table made one last payment. A charity auction at the Aldermoor. Lot nineteen.'),
+        n('c_down', 'cold', 'Inside the envelope, two tickets. One is in the name they carved on my stone.'),
+        n('k_face', 'ink', 'I put on my good suit.')], 3),
       radio: { start: 'They\'re at the doors. Hold the bay. Make them come to you.', 'obj:waves': 'That was the last of them. Go to the water.' },
     },
   };
@@ -421,7 +421,9 @@
     const acts = [['act1', 0, 4], ['act2', 4, 8], ['act3', 8, 11]];
     let h = group('Prologue', ['prologue']);
     for (const [act, start, end] of acts) h += group(ACTS[act].title, ORDER.slice(start, end), act);
-    const sides = HP.CAMPAIGN.filter(id => !ORDER.includes(id) && (S.scene('pre', id) || S.scene('post', id)));
+    const aftermath = ['gala','grid','tenement'].filter(id => HP.missions[id]);
+    if (aftermath.length) h += group('Aftermath', aftermath);
+    const sides = HP.CAMPAIGN.filter(id => !ORDER.includes(id) && !aftermath.includes(id) && (S.scene('pre', id) || S.scene('post', id)));
     if (sides.length) h += group('Side contracts', sides);
     const night = HP.nightShift?.chapters.flat().filter(id => cleared[id] || seen('pre:' + id));
     if (night?.length) h += group('Night Shift', night);
@@ -440,17 +442,20 @@
 
   // ------------------------------------------------------------------ radio: one line at a time, queued, with a gap
   const RQ = { q: [], next: 0 };
-  S.say = (line, front) => { line = normLine(line); if (!line || !line.text) return; line.t = performance.now(); if (front) RQ.q.unshift(line); else RQ.q.push(line); if (RQ.q.length > 3) RQ.q.splice(front ? 3 : 0, 1); };
+  S.say = (line, front, cue) => { line = normLine(line); if (!line || !line.text) return; line.cue=cue; line.t = performance.now(); if (front) RQ.q.unshift(line); else RQ.q.push(line); if (RQ.q.length > 3) RQ.q.splice(front ? 3 : 0, 1); };
   function pump() {
     if (!RQ.q.length) return; const now = performance.now(); if (now < RQ.next || (U.ban && U.ban.t < 1.2) || G.time < 1) return;
-    const l = RQ.q.shift(); if (now - l.t > 14000 && !l.keep) return;
+    const l = RQ.q.shift();
+    if (l.cue==='obj:drive' && G.obj.slip?.done || l.cue==='obj:manifest' && G.obj.kessler?.done) return;
+    if (now - l.t > 14000 && !l.keep) return;
     const buf = l.vo && AU.buf && AU.buf[l.vo] && AU.buf[l.vo][0], dur = buf ? buf.duration : Math.max(2.4, l.text.length * .06);
     HP.sub(l.who, l.text, dur + .7); if (buf) AU.play(l.vo, null, null, 1); else AU.play('radio', null, null, .5);
     RQ.next = now + (dur + S.gap) * 1000; S.last = l; (S.log = S.log || []).push(l.text);
   }
-  function fire(key, front) { const R0 = G.rad; if (!R0 || R0.fired[key]) return false; const l = S.line(G.mission, key); if (!l) return false; R0.fired[key] = 1; S.say(l, front); return true; }
+  function fire(key, front) { const R0 = G.rad; if (!R0 || R0.fired[key]) return false; const l = S.line(G.mission, key); if (!l) return false; R0.fired[key] = 1; S.say(l, front, key); return true; }
   function radioTick() {
     const m = G.mission, p = G.player, R0 = G.rad; if (!R0 || G.done) return;
+    if (G.obj.drive?.done || G.obj.manifest?.done) R0.fired.start=1;
     if (!R0.fired.start && G.time > (m.id === 'tower' ? 9 : 3.6)) fire('start');
     for (const o of m.objectives) { if (!G.obj[o.id].done || R0.seen[o.id]) continue; R0.seen[o.id] = 1; if (o.kind === 'zone') continue; const nx = G.objective(), ex = nx && nx.kind === 'zone'; if (fire('obj:' + o.id)) { if (ex && S.line(m, 'exfil') && S.line(m, 'exfil').text !== VO.exfil) fire('exfil'); continue; } if (ex) fire('exfil'); else fire('obj'); }
     if (!G.raid) { if (G.alarm.on) { if (fire('alarm')) R0.fired.combat = 1; } else if (G.alert === 3 && G.time > 2) fire('combat'); }
@@ -473,11 +478,16 @@
   const cpOf = () => { const t = G.mission.tutorial; return Tut.over ? t.endCp : t.steps[Tut.i].cp; };
   function enter(i) {
     const st = G.mission.tutorial.steps[i], o = G.mission.objectives[0]; Tut.S = { t: 0 }; o.text = st.obj; if (st.at) { o.x = (st.at[0] + .5) * T; o.y = (st.at[1] + .5) * T; } Tut.tip = st.tip || '';
+    if (Tut.short && i === 2) {
+      Object.assign(o,{x:9.5*T,y:6.5*T,text:'Read the time card by the crates'});
+      Tut.tip = HP.input.desktop ? 'Press E beside the time card.' : 'Tap READ beside the time card.';
+      return;
+    }
     if (st.enter) st.enter(Tut.S, api); if (st.line) tsay(st.line);
   }
   function next() { const t = G.mission.tutorial; Tut.i++; if (Tut.i >= t.steps.length) { Tut.over = true; G.obj.tut.done = true; Tut.tip = t.endTip || ''; tsay('p11'); return; } enter(Tut.i); }
   Tut.begin = () => {
-    const t = G.mission.tutorial; Tut.on = true; Tut.i = -1; Tut.over = false; Tut.said = {}; Tut.hp = G.player.hp; if (G.dir) G.dir.seen.tut = 1; G.hides = (t.hides || []).map(h => Object.assign({}, h));
+    const t = G.mission.tutorial; Tut.short = !Tut.replay && !ST().pro && G.mission.id === 'prologue'; Tut.on = true; Tut.i = -1; Tut.over = false; Tut.said = {}; Tut.hp = G.player.hp; if (G.dir) G.dir.seen.tut = 1; G.hides = (t.hides || []).map(h => Object.assign({}, h));
     U.tip = null; next();
   };
   Tut.fail = (why, died) => {
@@ -501,6 +511,14 @@
     // hard to fail: he takes less than half of what lands
     if (!G.mission.roomPractice && p.hp < Tut.hp) p.hp = Tut.hp - (Tut.hp - p.hp) * .4; Tut.hp = p.hp;
     if (Tut.over) return; const st = G.mission.tutorial.steps[Tut.i]; Tut.S.t += dt;
+    if (Tut.short && Tut.i === 2) {
+      const card = G.mission.objectives[0];
+      if (HP.dist(p.x,p.y,card.x,card.y)<85) {
+        p.ctx={kind:'timecard',label:'READ',sub:'Time card'};
+        if (HP.input.pressed.action) Tut.finish(false);
+      }
+      return;
+    }
     const r = st.tick(Tut.S, api, dt); if (r === 'reset') { Tut.fail(st.fail); return; }
     if (r) { F.text(p.x, p.y - 48, 'GOOD', '#7fe0a0', p.level); AU.play('ui', null, null, .7, 1.4); next(); }
   }
@@ -508,7 +526,8 @@
     if (!HP.missions.prologue) return; Tut.replay = !!replay; if (HP.profile.mission !== 'prologue') Tut.prev = HP.profile.mission || 'tower';
     const run = () => { CS.close(); HP.profile.mission = 'prologue'; HP.go('play'); };
     if (replay || seen('pre:prologue')) { run(); return; }
-    mark('pre:prologue'); HP.saveProfile(); CS.play([S.scene('pre', 'prologue')], run, { alt: { label: 'Skip tutorial', fn: () => Tut.finish(true) } });
+    mark('pre:prologue'); HP.saveProfile(); const intro=S.scene('pre','prologue');
+    CS.play([{...intro,panels:[intro.panels[0],intro.panels[2]]}], run, { alt: { label: 'Skip tutorial', fn: () => Tut.finish(true) } });
   }
   S.startPrologue = startPrologue;
   // finished (walked out) or skipped: flag it, give the campaign its contract back, then Act I
@@ -517,8 +536,21 @@
     HP.profile.mission = !first && Tut.prev && Tut.prev !== 'prologue' ? Tut.prev : 'tower';
     if (!replay) HP.save('resume', null);
     HP.saveProfile(); go0('title');
-    const after = () => { if (first) HP.go(HP.training ? 'trainintro' : 'brief'); };
-    if (skipped) { after(); return; }
+    const after = () => { if (first) HP.go('brief'); };
+    if (skipped) {
+      // Keep the opening pages in the archive without starting another reader.
+      if (first) pendingPre(HP.mission());
+      after(); return;
+    }
+    if (first && Tut.short) {
+      pendingPre(HP.mission());
+      mark('post:prologue'); HP.saveProfile();
+      CS.play([sc('THE SECOND SLIP',[
+        n('d_water','cold','My time card said I died at eleven. It was ten past ten when I crawled out of the river.'),
+        j('e_hood','amber','They paid twice for your funeral. Get the drive from Voss. Then decide if a second slip is worth staying for.')
+      ])],after);
+      return;
+    }
     const post = S.scene('post', 'prologue'); mark('post:prologue'); HP.saveProfile(); CS.play([post], after);
   };
 

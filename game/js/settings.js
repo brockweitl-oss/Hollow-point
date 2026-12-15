@@ -2,7 +2,7 @@
 'use strict';
 (function () {
   const G = HP.game, F = HP.fx, I = HP.input, U = HP.ui, R = HP.render, AU = HP.audio;
-  const DEF = { vMaster: 1, vMusic: 1, vSfx: 1, vVoice: 1, shake: 1, flash: 1, hudScale: 1, btnAlpha: 1, dmgNum: true, aim: 1, lefty: false, fps: 60, quality: 'high', haptics: true, cb: 'off', text: 1, subs: true, layout: null };
+  const DEF = { vMaster: 1, vMusic: 1, vSfx: 1, vVoice: 1, shake: 1, flash: 1, hudScale: 1, btnAlpha: 1, dmgNum: true, aim: 1, guidedHUD:true, lefty: false, fps: 60, quality: 'high', haptics: true, cb: 'off', text: 1, subs: true, layout: null };
   const O = HP.opt = Object.assign({}, DEF, HP.load('opt', {}));
   const saveOpt = () => HP.save('opt', O);
   const $ = id => document.getElementById(id);
@@ -63,7 +63,7 @@
     }; }
   { const sh0 = F.addShake; F.addShake = a => sh0(a * O.shake); const up0 = F.update; F.update = (dt, rdt) => { if (F.flash > O.flash) F.flash = O.flash; up0(dt, rdt); };
     const tx0 = F.text; F.text = (x, y, s, col, lvl, big) => { if (!O.dmgNum && /^\d+!?$/.test(String(s))) return; tx0(x, y, s, col, lvl, big); };
-    const pl0 = AU.play; AU.play = function (id, x, y, v, r) { if (typeof id === 'string' && id.indexOf('vo_') === 0) v = (v == null ? 1 : v) * O.vVoice / Math.max(.05, O.vSfx); return pl0.call(AU, id, x, y, v, r); }; }
+  }
   // haptics
   HP.buzz = (ms) => { if (!O.haptics) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
   { const PP = HP.Player.prototype, EP = HP.Enemy.prototype;
@@ -77,7 +77,7 @@
   // ---------- settings screen ----------
   const ROWS = [
     ['h', 'AUDIO'], ['s', 'vMaster', 'Master volume', 0, 1], ['s', 'vMusic', 'Music', 0, 1], ['s', 'vSfx', 'Effects', 0, 1], ['s', 'vVoice', 'Voice', 0, 1], ['t', 'subs', 'Subtitles'],
-    ['h', 'CONTROLS'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
+    ['h', 'CONTROLS'], ['t','guidedHUD','Contextual touch buttons'], ['c', 'mode', 'Touch aiming', [['hold', 'Aim pad only'], ['twin', 'Aim pad + free drag']]], ['t', 'lefty', 'Left-handed layout'], ['s', 'aim', 'Controller aim assist', 0, 2], ['s', 'hudScale', 'HUD size', .7, 1.3], ['s', 'btnAlpha', 'Button opacity', .25, 1], ['t', 'haptics', 'Vibration'],
     ['h', 'DISPLAY'], ['s', 'shake', 'Screen shake', 0, 1], ['s', 'flash', 'Flash intensity', .1, 1], ['t', 'dmgNum', 'Damage numbers'], ['c', 'cb', 'Colour filter', [['off', 'Off'], ['deut', 'Deuteranopia'], ['prot', 'Protanopia'], ['trit', 'Tritanopia']]], ['s', 'text', 'Menu text size', .85, 1.3],
     ['h', 'PERFORMANCE'], ['c', 'quality', 'Quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']]], ['c', 'fps', 'Frame rate', [[30, '30'], [60, '60']]],
   ];
@@ -138,6 +138,7 @@
       group.appendChild(row);
     }
     body.insertAdjacentHTML('beforeend', '<div class="opt-career"><button data-go="career">Career &amp; save code</button></div>');
+    HP.offlinePanel?.(body);
     U.modeButtons();
   }
   // ---------- control layout editor ----------
@@ -285,17 +286,23 @@
   window.addEventListener('resize', () => { if (U.screen === 'map') drawMap(); });
   // ---------- career ----------
   HP.career = () => { const P = HP.profile; return P.career || (P.career = { kills: 0, heads: 0, takedowns: 0, shots: 0, hits: 0, time: 0, runs: 0, wins: 0, deaths: 0, ghost: 0, gold: 0, wk: {} }); };
-  { const r0 = U.results; U.results = (win) => { const C = HP.career(), S = G.stats; C.runs++; if (win) C.wins++; else C.deaths++; C.shots += S.shots || 0; C.hits += S.hits || 0; C.time += S.time || G.time || 0; if (win && !S.spotted) C.ghost++; HP.save('resume', null); r0(win); HP.saveProfile(); }; }
+  { const r0 = U.results; U.results = (win) => { const C = HP.career(), S = G.stats; C.runs++; if (win) C.wins++; else C.deaths++; C.shots += S.shots || 0; C.hits += S.hits || 0; C.time += S.time || G.time || 0; if (win && (G.rt?.settlement ? G.rt.settlement.key === 'ghost' : !S.spotted)) C.ghost++; HP.save('resume', null); r0(win); HP.saveProfile(); }; }
   function drawCareer() {
     const C = HP.career(), P = HP.profile, fav = Object.keys(C.wk).sort((a, b) => C.wk[b] - C.wk[a])[0], tm = Math.floor(C.time / 60);
-    const rows = [['Level', P.level], ['Contracts run', C.runs], ['Completed', C.wins], ['Never spotted', C.ghost], ['Kills', C.kills], ['Headshots', C.heads], ['Takedowns', C.takedowns], ['Accuracy', C.shots ? Math.round(C.hits / C.shots * 100) + '%' : '-'], ['Favourite weapon', fav || '-'], ['Time in the field', (tm >= 60 ? Math.floor(tm / 60) + 'h ' : '') + (tm % 60) + 'm'], ['Deaths', C.deaths], ['Gold on hand', P.gold]];
+    const rows = [['Level', P.level], ['Contracts run', C.runs], ['Completed', C.wins], ['Ghost finishes', C.ghost], ['Kills', C.kills], ['Headshots', C.heads], ['Takedowns', C.takedowns], ['Accuracy', C.shots ? Math.round(C.hits / C.shots * 100) + '%' : '-'], ['Favourite weapon', fav || '-'], ['Time in the field', (tm >= 60 ? Math.floor(tm / 60) + 'h ' : '') + (tm % 60) + 'm'], ['Deaths', C.deaths], ['Gold on hand', P.gold]];
     $('cr-body').innerHTML = rows.map(r => `<div class="cr-c"><em>${r[0]}</em><b style="${String(r[1]).length > 9 ? 'font-size:13px' : ''}">${r[1]}</b></div>`).join(''); $('code-ta').value = ''; $('code-msg').textContent = '';
   }
   const saveKeys = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('hp_') === 0) o[k] = localStorage.getItem(k); } return o; };
   document.body.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.code === 'export') { HP.saveProfile(); const s = 'HP1.' + btoa(unescape(encodeURIComponent(JSON.stringify(saveKeys())))); $('code-ta').value = s; $('code-ta').select(); try { navigator.clipboard && navigator.clipboard.writeText(s); } catch (er) { } $('code-msg').textContent = 'Copied. Keep it somewhere safe.'; }
-    if (b.dataset.code === 'import') { try { const s = $('code-ta').value.trim(); if (s.indexOf('HP1.') !== 0) throw 0; const o = JSON.parse(decodeURIComponent(escape(atob(s.slice(4))))); if (!o.hp_profile) throw 0; for (const k in o) if (k.indexOf('hp_') === 0) localStorage.setItem(k, o[k]); $('code-msg').textContent = 'Imported. Reloading.'; setTimeout(() => location.reload(), 600); } catch (er) { $('code-msg').textContent = 'That code is not valid.'; } }
+    if(b.dataset.code==='import'){
+      try {
+        const entry=HP.careers.importCode($('code-ta').value.trim());
+        $('code-msg').textContent=entry.name+' saved separately. Select it under Careers on the title screen.';
+        $('code-ta').value='';
+      }catch(e){$('code-msg').textContent='Import failed. Verify the code and available storage. Your active career is unchanged.';}
+    }
     if (b.dataset.lay === 'reset') {
       O[layoutKey(R.w, R.h)] = null; laySel = null; saveOpt(); R.resize();
     } else if (b.dataset.lay && laySel) {
@@ -329,7 +336,11 @@
   // subtitles: one line at a time, with the speaker's name
   let subT = null; HP.sub = (who, text, dur) => { const d = $('hp-sub'); if (!O.subs) return; const face = { JUNO: 'juno', VANE: 'vane', 'THE SURGEON': 'surgeon', KESSLER: 'boss' }[String(who).toUpperCase()];
     d.replaceChildren();
-    if (face) { const im = document.createElement('img'); im.src = 'assets/img/port_' + face + '.webp'; im.alt = ''; im.style.cssText = 'float:left;width:28px;height:28px;object-fit:cover;margin-right:8px'; d.appendChild(im); }
+    if (/^(JUNO|IDA|IDA BELL|WRAITH)$/i.test(who)){
+        const avatar=document.createElement('i');avatar.className='cast';
+        avatar.style.backgroundPosition=/^IDA/i.test(who)?'100% 0':/^WRAITH/i.test(who)?'0 100%':'0 0';
+        d.append(avatar);
+      } else if (face) { const im = document.createElement('img'); im.src = 'assets/img/port_' + face + '.webp'; im.alt = ''; im.style.cssText = 'float:left;width:28px;height:28px;object-fit:cover;margin-right:8px'; d.appendChild(im); }
     if (who) { const name = document.createElement('b'); name.textContent = who; d.appendChild(name); }
     d.appendChild(document.createTextNode(text)); d.style.display = 'block'; clearTimeout(subT); subT = setTimeout(() => { d.style.display = 'none'; }, (dur || Math.max(2.4, text.length * .06)) * 1000); };
   HP.applyOpt();

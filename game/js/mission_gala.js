@@ -293,7 +293,7 @@
       post: [
         { who: 'JUNO', text: 'Lot nineteen went unsold. The auctioneer had left the building.' },
         { who: 'WRAITH', text: 'The file in his office. Every sale, every buyer.' },
-        { who: 'JUNO', text: 'Then the Table just lost its laundry. Come home.' },
+        { who: 'JUNO', text: 'All the buyer records point to Halden Vault. Cabinet C-14. Someone bought the lot before the auction opened.' },
       ],
       radio: [
         { at: 'start', who: 'JUNO', text: 'You are a guest. Walk in the front. Gun stays under the coat.' },
@@ -403,7 +403,7 @@
     for (const e of G.enemies) {
       if (e.tag !== 'corvin' && e.tag !== 'hale' && e.name !== 'CORVIN\'S MAN') continue; e.gh = null; e.galaT = true; e.flash = e.torch = false;
       const k = e.tag || 'man', st = k === 'man' ? SCHED.corvin.stops[0].bg : SCHED[k].stops[0]; S.who[k] = e; e.gs = { i: 0, phase: 'dwell', t: k === 'hale' ? 14 : 0, goT: 0, lure: null, stop: st }; e.home = { x: e.x, y: e.y, ang: st.face };
-      e.patrol = [{ x: e.x, y: e.y }]; e.pi = 0; if (e.tag === 'corvin') { e.spr = 'vip'; HP.anim.preload('vip'); }
+      e.patrol = [{ x: e.x, y: e.y }]; e.pi = 0; if (e.tag === 'corvin') { e.spr = 'vip'; HP.anim.warm('vip'); }
     }
     // authored lockers, vents and radios replace the scattered ones
     G.hides = LOCKERS.map(([lv, tx, ty]) => ({ level: lv, x: (tx + .5) * T, y: (ty + .5) * T - 12, ex: (tx + .5) * T, ey: (ty + .5) * T + 26, open: 0 }));

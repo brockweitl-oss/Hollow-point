@@ -49,10 +49,13 @@
     { id: 'cell', name: 'Inside Source', text: () => 'Interrogate a guard', ok: S => (S.intel || 0) >= 1, stealth: 1 },
     { id: 'clean', name: 'Untouched', text: () => 'Never use a LAST STAND', ok: () => G.player.lsN === 0 && !G.stats.checkpointDeath },
   ];
-  HP.challenges = m => CH.filter(q => !(m.raid && q.stealth));
+  // A Ghost challenge forbids all contact. An evidence alternative may become
+  // available only in play, so test for the property without invoking its getter.
+  HP.challenges = m => CH.filter(q => !(m.raid && q.stealth) &&
+    !(q.id === 'ghost' && m.objectives?.some(o => o.kind === 'kill' && !('alt' in o))));
   let REWARD = 500; HP.setChallengePay = amount => { REWARD = amount; };
   // ---------------- director ----------------
-  const spawn = (types, at, to, hostile) => { const squad = at && at === G.mission.reinforce; if (squad) at = G.squadEntry(at) || at; for (const t of types) { const pos = G.arrivalPoint(at, squad ? 8 * HP.T : undefined); if (!pos) break; const e = new HP.Enemy(t, at.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.preload(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); } };
+  const spawn = (types, at, to, hostile) => { const squad = at && at === G.mission.reinforce; if (squad) at = G.squadEntry(at) || at; for (const t of types) { const pos = G.arrivalPoint(at, squad ? 8 * HP.T : undefined); if (!pos) break; const e = new HP.Enemy(t, at.level, pos.x, pos.y, null, { reinforce: 1 }); G.enemies.push(e); HP.anim.warm(e.spr); if (to) e.alertTo(to, !!hostile); else if (hostile) e.alertTo(G.lkp || G.player, true); } };
   const st0 = G.start; G.start = (m) => { st0(m); G.cp = null; G.tier = m.tier != null ? m.tier : Math.max(0, HP.CAMPAIGN.indexOf(m.id)); G.nadeTier = m.nadeTier != null ? m.nadeTier : G.tier; for (const e of G.enemies) { if (!e.def.boss) e.maxHp = e.hp = Math.round(e.hp * (1 + G.tier * .03)); if (G.nadeTier >= 6 && e.nadeN) e.nadeN = 2; if (G.nadeTier < 3) e.nadeN = 0; } G.enemies.forEach((e, i) => { e.idx = i; }); G.dir = { n0: G.enemies.length, reserve: m.raid ? 0 : (m.reserve == null ? 6 : m.reserve), t: 0, seen: {}, fired: {}, timer: null, unlocked: {}, hack: null, resp: null, kills: 0, killAt: -9, prevAlert: 0, ok: false, cpT: 0 }; };
   function fire(ev) {
     const D = G.dir, p = G.player; if (ev.banner) U.banner(ev.banner[0], ev.banner[1], '#ff9040', 3);
@@ -66,7 +69,7 @@
   HP.snapshot = () => snapshot();
   function snapshot() {
     const p = G.player, D = G.dir;
-    G.cp = { notes: G.notes ? structuredClone(G.notes) : null, done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
+    G.cp = { delivery: HP.settlement?.snapshot(), notes: G.notes ? structuredClone(G.notes) : null, done: Object.keys(G.obj).filter(k => G.obj[k].done), x: p.x, y: p.y, level: p.level, hp: Math.max(p.hp, 60), armor: p.armor, focus: p.focus, util: Object.assign({}, p.util), weapons: p.weapons.map(w => w ? Object.assign({}, w) : null), wi: p.wi, keycard: !!p.keycard, coins: p.coins, pk: Math.max(p.painkillers, 1),
       approach: G.rt?.on ? Object.fromEntries(['tier','key','ko','lethal','shot','fight','calm','ko0','le0','sp0','alarm0','reason'].map(k => [k,G.rt[k]])) : null,
       contacts: G.rt?.on ? {
         history: structuredClone(G.rt.history), lastReport: G.gd?.radioAt, clock: G.cautionT || 0,
@@ -95,12 +98,13 @@
         strikes: G.sec.strikes, loops: G.cams.map(c => c.loop || 0) },
       roomUsed: !!G.roomControl?.used, disguiseRank: p.disguised ? (p.disguiseRank || 'guard') : null,
       lsN: p.lsN, switches: G.roomSwitches.map(sw => sw.off), breached: G.levels.map(L => Array.from(L.doors).filter(([,d]) => d.breached).map(([i])=>i)),
-      lamps: G.levels.map(L => L.lights.map(l => !!l.broken)), anchors: G.anchors.map(a => !!a.used), missionRopes: G.te?.ropes.map(a => !!a.used), ropes: G.mvS ? G.mvS.ropes.slice() : [],
+      lamps: G.levels.map(L => L.lights.map(l => !!l.broken)), anchors: G.anchors.map(a => !!a.used), teInCustody: !!G.te?.inCustody, missionRopes: G.te?.ropes.map(a => !!a.used), ropes: G.mvS ? G.mvS.ropes.slice() : [],
       cards: p.keycard ? [] : G.bodies.filter(b => b.e && b.e.idx != null && !b.e.looted && HP.carriesKeycard(b.e)).map(b => ({
         idx: b.e.idx, x: b.x, y: b.y, level: b.level, found: b.found, tuck: b.tuck, stash: b.stash, deadAng: b.e.deadAng, noBlood: b.e.noBlood,
       })),
       posts: G.enemies.filter(e => !e.dead && e.idx != null).map(e => ({ idx: e.idx, x: e.x, y: e.y, level: e.level, ang: e.ang })),
       dead: G.enemies.filter(e => e.dead && e.idx != null).map(e => e.idx), fired: Object.assign({}, D.fired), unlocked: Object.assign({}, D.unlocked), reserve: D.reserve, cut: !!D.cut, fleeTag: D.flee ? D.flee.tag : null, timer: D.timer ? Object.assign({}, D.timer) : null, stats: Object.assign({}, G.stats), time: G.time, gen: !!(G.power.gen && G.power.gen.dead), panels: G.panels.map(q => !!q.dead), cams: G.cams.map(q => !!q.dead) };
+    G.cp.bag = HP.bag?.snapshot?.(G.cp);
     U.addFeed('CHECKPOINT', '#7fe0a0');
   }
   function restore(cp) {
@@ -121,6 +125,7 @@
     (cp.lamps || []).forEach((lamps, lv) => { if (!lamps.some(Boolean)) return; lamps.forEach((broken,i) => { const l = G.levels[lv].lights[i]; if (l && broken) { l.broken = true; l.on = false; } }); G.bakeLight(G.levels[lv]); });
     (cp.switches || []).forEach((off,i) => { const sw = G.roomSwitches[i]; if (sw && off) G.setRoomLight(sw,false); });
     (cp.anchors || []).forEach((used, i) => { const a = G.anchors[i]; if (used && a) { a.used = true; G.ropes.push(a); } });
+    if (G.te) G.te.inCustody = !!cp.teInCustody;
     if (G.te) (cp.missionRopes || []).forEach((used, i) => { if (G.te.ropes[i]) G.te.ropes[i].used = used; });
     if (G.mvS) G.mvS.ropes = (cp.ropes || []).slice();
     if (cp.posts) {
@@ -147,7 +152,7 @@
       for (const q of C.guards) {
         let e = q.idx == null ? null : G.enemies.find(e => e.idx === q.idx);
         if (!e && q.idx == null && HP.ENEMY[q.type]) {   // a type cut from the game since the save is left out
-          e = new HP.Enemy(q.type,q.level,q.x,q.y,null,{reinforce:1}); G.enemies.push(e); HP.anim.preload(e.spr);
+          e = new HP.Enemy(q.type,q.level,q.x,q.y,null,{reinforce:1}); G.enemies.push(e); HP.anim.warm(e.spr);
         }
         if (!e) continue;
         e.talked=!!q.talked; e.gknow=q.knows; e.witnessVia=q.via; e.contact=q.contact ? {...q.contact} : null; e.callT=q.call; e.gdCall0=q.initial; e.gdShout=q.shout; e.gdSurr=q.surrendered;
@@ -167,7 +172,7 @@
         const e = originalPosts.get(q.idx) || new HP.Enemy(q.type,q.level,q.x,q.y,null,{});
         e.x=q.x; e.y=q.y; e.level=q.level;
         if (q.idx != null) e.idx = q.idx;
-        G.enemies.push(e); HP.anim.preload(e.spr);
+        G.enemies.push(e); HP.anim.warm(e.spr);
         b = { e, x:q.x, y:q.y, level:q.level }; G.bodies.push(b);
       }
       Object.assign(b, {found:q.found, located:q.located ?? (q.found && !q.stash && !q.tuck), reported:!!q.reported, stash:q.stash, tuck:q.tuck});
@@ -180,6 +185,7 @@
       }
     }
     Object.assign(D.fired, cp.fired); Object.assign(D.unlocked, cp.unlocked); D.reserve = cp.reserve; D.timer = cp.timer ? Object.assign({}, cp.timer) : null; Object.assign(G.stats, cp.stats, { combo: 0 }); G.time = cp.time; D.kills = G.stats.kills;
+    HP.settlement?.restore(cp.delivery);
     // Previous builds counted every neutralization as a kill, including nonlethal ones.
     if (cp.stats.knockouts == null) {
       const bodies = cp.contacts?.bodies || [];
@@ -193,7 +199,7 @@
       }
     }
     if (cp.gen && G.power.gen) G.power.gen.dead = true; G.panels.forEach((q, i) => { if (cp.panels[i]) q.dead = true; }); G.cams.forEach((q, i) => { if (cp.cams[i]) { q.dead = true; q.live = false; } });
-    if (D.timer) for (const e of G.enemies) if (!e.dead) e.alertTo(p, true);
+    if (D.timer && !G.mission.night) for (const e of G.enemies) if (!e.dead) e.alertTo(p, true);
     if (cp.cut) { D.cut = true; for (const q of G.panels) { q.dead = true; q.known = true; } } if (cp.fleeTag) { const ev = (G.mission.events || []).find(q => q.flee === cp.fleeTag); if (ev) { D.fired.alert = 0; } }
     if (cp.facility) {
       const f = cp.facility;
@@ -277,6 +283,7 @@
       const at = e.home && HP.dist(e.home.x, e.home.y, p.x, p.y) >= 5 * T ? e.home : e, pos = G.arrivalPoint({ x: at.x, y: at.y, level: e.level }, 6 * T); if (pos) { e.x = pos.x; e.y = pos.y; e.path = null; } } };
   const go1 = HP.go; HP.go = (w) => {
     if (w === 'checkpoint') { const cp = G.cp; if (cp && G.player && G.mission && G.mission.id === HP.profile.mission && (G.player.lsN || G.player.dead)) cp.stats.checkpointDeath = true;
+      HP.settlement?.prepareRetry(cp?.delivery);
       G.restoringPosts = !!(cp && cp.posts);
       try { go1('play'); if (cp) { restore(cp); clearRetry(); } } finally { G.restoringPosts = false; } return; }
     go1(w);
@@ -287,7 +294,7 @@
     if (!win) { if (G.cp && G.player.dead) G.cp.stats.checkpointDeath = true; if (G.failWhy) $('res-sub').textContent = G.failWhy; G.failWhy = null; return; }
     P.cleared[m.id] = 1; const mine = P.chal[m.id] || (P.chal[m.id] = {}); let h = '<div style="display:block;grid-column:1/-1;margin-top:8px;border-top:1px solid rgba(255,255,255,.15);border-bottom:0;padding-top:6px;text-align:left;font-size:12px;line-height:1.6">';
     for (const q of HP.challenges(m)) { const ok = q.ok(G.stats, m), fresh = ok && !mine[q.id]; if (fresh) { mine[q.id] = 1; P.gold += REWARD; } h += `<div style="display:block;border:0;padding:0;color:${ok ? '#ffcf70' : '#6b7684'}">${ok ? '◆' : '◇'} ${q.name.toUpperCase()} · ${q.text(m)}${fresh ? ' · +' + REWARD + ' gold' : mine[q.id] && !ok ? ' · done before' : ''}</div>`; }
-    const nx = !m.night && !m.afterHours && HP.CAMPAIGN[HP.CAMPAIGN.indexOf(m.id) + 1]; if (nx) { h += `<div style="display:block;border:0;padding:0;color:#8fd0ff;margin-top:4px">Next contract: ${HP.missions[nx].name} · ${HP.missions[nx].type}</div>`; P.mission = nx; }
+    const nx = !m.night && !m.afterHours && (HP.pace?.on ? HP.pace.next() : HP.CAMPAIGN[HP.CAMPAIGN.indexOf(m.id) + 1]); if (nx) { h += `<div style="display:block;border:0;padding:0;color:#8fd0ff;margin-top:4px">Next contract: ${HP.missions[nx].name} · ${HP.missions[nx].type}</div>`; P.mission = nx; }
     el.insertAdjacentHTML('beforeend', h + '</div>'); HP.saveProfile();
   };
 })();

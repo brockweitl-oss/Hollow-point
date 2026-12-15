@@ -422,11 +422,11 @@
       const downKind = this.gko ? 'knockouts' : 'lethalKills';
       S[downKind] = (S[downKind] || 0) + 1;
       if (o.gunX != null && HP.dist(o.gunX, o.gunY, this.x, this.y) <= 2 * T) S.closeGunKills = (S.closeGunKills || 0) + 1;
-      S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + ' ELIMINATED', (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
+      S.kills++; if (o.head) S.headshots++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo); const p = G.player; p.comboT = 4; if (!p.execSeq && !p.focusOn) p.focus = Math.min(100, p.focus + (o.head ? 8 : 4)); if (this.tag && G.obj[this.tag]) { G.obj[this.tag].done = true; HP.ui.banner(this.name + (this.gko ? ' UNCONSCIOUS' : ' ELIMINATED'), (G.objective() || {}).text || '', '#ffcf70', 3); F.slowmo(.25, 1.4); } if (this.vip) {
         S.vipKilled = true;
         if (!this.tag && G.obj.voss && G.obj.voss.bonus) {
           G.obj.voss.done = true;
-          HP.ui.banner(this.name + ' ELIMINATED', 'Bonus objective complete', '#ffcf70');
+          HP.ui.banner(this.name + (this.gko ? ' UNCONSCIOUS' : ' ELIMINATED'), 'Bonus objective complete', '#ffcf70');
         } else if (!this.tag) HP.ui.addFeed(this.name + ' DOWN', '#ffcf70');
       }
       
@@ -450,6 +450,10 @@
       if (G.player.drag === this && A.get(CH, 'carried') && A.get('hero', 'carry_e')) return;   // on the hero's shoulder: player.js draws him there
       const sp = an.travelSpeed, sh = [so[0], so[1], this.noSh ? 0 : .4 * al], o = { sq: an.sq.x * this.sq, flash: an.hurt > 0 ? .55 : 0, alpha: al, sc: this.def.big || 1 };
       const put = (k, f, ang, px, py) => {
+        if (!A.get(CH,k)) {
+          k=k.startsWith('l_')?'l_stand':k.startsWith('u')?'u_low':'f_hit';
+          f=0;
+        }
         const layer = k.startsWith('l_') ? 'legFacing' : 'bodyFacing';
         const facing = an[layer] = A.facing(ang, an[layer]);
         A.draw(c, CH, k, f, ang, px, py, { facing, shadow: sh, shadowOnly: true, sc: o.sc });

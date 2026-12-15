@@ -58,10 +58,10 @@
     const S = G.sr = { d, lv: d.level, seat, con, door, out, visit, face, up: true, dead: false, q: [], awayT: 0, backT: 0, hold: 0, relT: RELIEF * .5, relief: null, finder: null, fixT: 0, doorT: 0, t: 0, strikes: 0 };
     const desk = e => plain(e) && e.level === S.lv && !e.patrol && !e.def.hold && !e.def.frontArmor && !e.def.shield && !e.def.droneop;   // a man who can be moved to a chair or a door
     const near = (pt, r, skip) => G.enemies.filter(e => desk(e) && e !== skip && dist(e.x, e.y, pt.x, pt.y) < r).sort((a, b) => dist(a.x, a.y, pt.x, pt.y) - dist(b.x, b.y, pt.x, pt.y))[0];
-    const add = (pt, ang) => { const e = new HP.Enemy('guard', S.lv, pt.x, pt.y, null, { face: ang }); if (G.enemies.some(q => q.idx != null)) e.idx = G.enemies.reduce((n, q) => Math.max(n, q.idx == null ? -1 : q.idx), -1) + 1; G.enemies.push(e); try { HP.anim.preload(e.spr); } catch (err) { } return e; };
+    const add = (pt, ang) => { const e = new HP.Enemy('guard', S.lv, pt.x, pt.y, null, { face: ang }); if (G.enemies.some(q => q.idx != null)) e.idx = G.enemies.reduce((n, q) => Math.max(n, q.idx == null ? -1 : q.idx), -1) + 1; G.enemies.push(e); try { HP.anim.warm(e.spr); } catch (err) { } return e; };
     // the operator: a man already posted in the room takes the chair, else one is added
     let op = G.enemies.filter(e => desk(e) && dist(e.x, e.y, seat.x, seat.y) < 5 * T && L.los(e.x, e.y, seat.x, seat.y)).sort((a, b) => (a.type === 'guard' ? 0 : 1e4) + dist(a.x, a.y, seat.x, seat.y) - (b.type === 'guard' ? 0 : 1e4) - dist(b.x, b.y, seat.x, seat.y))[0] || add(seat, face);
-    if (op.type !== 'guard') { op.type = 'guard'; op.def = HP.ENEMY.guard; op.spr = op.def.spr || 'guard'; op.trait = null; try { HP.anim.preload(op.spr); } catch (err) { } }   // a specialist posted in the room is the operator tonight, nothing else
+    if (op.type !== 'guard') { op.type = 'guard'; op.def = HP.ENEMY.guard; op.spr = op.def.spr || 'guard'; op.trait = null; try { HP.anim.warm(op.spr); } catch (err) { } }   // a specialist posted in the room is the operator tonight, nothing else
     seatOp(S, op); op.x = seat.x; op.y = seat.y; op.ang = op.aim = op.lookBase = face; op.name = 'Security Operator'; op.setState('idle');
     // the door man
     if (out) { const g = near(out, 2.2 * T, op) || add(out, Math.atan2(out.y - door.y, out.x - door.x)); g.secDoor = true; S.doorG = g; }

@@ -447,10 +447,12 @@
           const sel = HP.sfSel(), s = P.stash[sel], list = el('div', { class: 'pz-list' }), det = el('div', { class: 'pz-det' }), bars = [];
           for (const k of Array.from(body.children)) { if (k === arm || k.tagName === 'P') list.appendChild(k); else { det.appendChild(k); if (k.classList.contains('sf-bar')) bars.push(k); else k.classList.add('pz-cmp'); } }
           qa('.sf-card', list).forEach(c => { const i = +(c.dataset.sf || '').split(':')[1], st = P.stash[i], k = st && HP.SKINS[skinId(st)], b = qs('b', c); if (k && b) b.insertAdjacentHTML('beforeend', `<i class="pz-skin" style="background:rgb(${k.col})" title="${k.name}"></i>`); });
+          const overflow = qs('#sf-overflow', det);
           let card = null;
           if (s) { card = previewCard(s, sel); det.insertBefore(card, det.firstChild); if (bars[0]) bars[0].classList.add('pz-acts');
             const mb = bars[1]; if (mb) { mb.classList.add('pz-mods'); let slot = null; for (const k of Array.from(mb.children)) { if (k.tagName === 'SPAN') { slot = el('div', { class: 'pz-slot' }); mb.insertBefore(slot, k); } if (slot) slot.appendChild(k); } }
           } else { det.innerHTML = '<div class="pz-empty"><b>SELECT A WEAPON</b>Tap one on the left to see it on the bench: equip it, upgrade it, fit attachments or sell it. Weapons you carry out of a contract are added to the list.</div>'; }
+          if (overflow) det.prepend(overflow);
           body.appendChild(list); body.appendChild(det); if (card) card.pzDraw();
           if (keep.tab === 'armory') { list.scrollTop = keep.list; det.scrollTop = keep.det; }
         }
